@@ -1,0 +1,1 @@
+"""Mail intelligence: in-memory privacy gate and BEC defense."""

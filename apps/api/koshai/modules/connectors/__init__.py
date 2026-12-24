@@ -1,0 +1,1 @@
+"""Connectors: HMAC-signed inbound webhooks, checkpointed sync runs, and Tally/JSON exports."""
