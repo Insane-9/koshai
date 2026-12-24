@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from koshai.ai import models
 from koshai.core.container import Container
 from koshai.core.deps import Principal, container, org_principal, require, require_any
-from koshai.core.errors import AppError, Invalid
+from koshai.core.errors import AppError, Forbidden, Invalid
 from koshai.modules.assistant import fill, history, layout, service, tasks
 from koshai.modules.assistant.caller import Caller
 from koshai.modules.capture import config, ingest
@@ -63,6 +63,29 @@ async def suggest_layout(body: LayoutIn, p: Principal = Depends(TALK), c: Contai
 async def credits(p: Principal = Depends(require("org.manage")), c: Container = Depends(container)) -> dict[str, Any]:
     """Estimated spend on the Sarvam key, across the whole server. Sarvam itself has no balance endpoint."""
     return {"provider": c.ai.provider, **await c.spend.summary(), "model": models.chosen(), "models": models.catalogue()}
+
+
+class CreditsIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    balance_micro: int | None = Field(default=None, ge=0, le=10**13)  # millionths of a rupee, up to one crore
+    stop_percent: int | None = Field(default=None, ge=1, le=100)
+
+
+@router.put("/credits")
+async def set_credits(body: CreditsIn, p: Principal = Depends(require("org.manage")), c: Container = Depends(container)) -> dict[str, Any]:
+    """The balance as Sarvam's billing page shows it now (counting goes on from there), and the share of it at which to stop."""
+    if not c.spend.editable:
+        raise Forbidden("Sarvam credits are set by whoever runs this server.", code="credits_not_editable")
+    changes = body.model_dump(exclude_none=True)
+    if not changes:
+        raise Invalid("Give a balance or a stopping point.", code="nothing_to_change")
+    if body.balance_micro is not None:
+        await c.spend.set_balance(body.balance_micro)
+    if body.stop_percent is not None:
+        await c.spend.set_stop_percent(body.stop_percent)
+    async with capture.scope(c, p) as tx:
+        await tx.audit("ai.credits_set", "organization", p.org_id, changes)
+    return await credits(p, c)
 
 
 class ModelIn(BaseModel):

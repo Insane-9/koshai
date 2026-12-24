@@ -39,7 +39,7 @@ async def test_spend_is_saved_and_the_limit_blocks_the_next_call(world, api):
     db = world.container.db
     meter = SpendMeter(_settings(sarvam_credit_inr=100), db)
     await meter.load()
-    meter.stop_at = meter.spent + 1000
+    meter._credit = (meter.spent + 1000) * 100 // 80 + 1
     route = api.post("/v2/chat/completions").mock(return_value=httpx.Response(200, json={
         "id": "1", "model": "sarvam-105b", "usage": {"prompt_tokens": 100, "completion_tokens": 10},
         "choices": [{"finish_reason": "stop", "message": {"content": "hi"}}]}))
@@ -56,9 +56,63 @@ async def test_spend_is_saved_and_the_limit_blocks_the_next_call(world, api):
     assert after_restart.stop_at == 480_000_000  # topped up from 100 to 600: the 80% limit moves too
 
 
+def _forget_choices(world) -> None:
+    """The tests share one database, so a choice made by another test is still there."""
+    world.sql("DELETE FROM ai_balance RETURNING 1")
+    world.sql("DELETE FROM ai_limit RETURNING 1")
+
+
+async def test_a_typed_balance_wins_and_counting_goes_on_from_it(world):
+    _forget_choices(world)
+    db = world.container.db
+    meter = SpendMeter(_settings(sarvam_credit_inr=100, sarvam_spent_before_inr=90), db)
+    await meter.load()
+    assert meter.paused
+    await meter.set_balance(1_089_790_000)
+    assert (meter.credit, meter.spent, meter.paused, meter.stop_at) == (1_089_790_000, 0, False, 871_832_000)
+    await meter.record(Usage("speak", "bulbul:v4-flash", characters=1000))
+    assert meter.spent == 2_000_000
+
+    after_restart = SpendMeter(_settings(sarvam_credit_inr=100), db)
+    await after_restart.load()
+    assert (after_restart.credit, after_restart.spent) == (1_089_790_000, 2_000_000)
+    new_key = SpendMeter(Settings(env="test", sarvam_api_key="sk_test_another_0123456789", ai_provider="sarvam", sarvam_credit_inr=100), db)
+    await new_key.load()
+    assert new_key.credit == 100_000_000, "another key does not inherit the balance"
+
+
+async def test_the_stopping_point_can_be_changed_and_is_kept(world):
+    _forget_choices(world)
+    db = world.container.db
+    meter = SpendMeter(_settings(sarvam_credit_inr=100, sarvam_spent_before_inr=85), db)
+    await meter.load()
+    assert (meter.stop_percent, meter.paused) == (80, True)
+    await meter.set_stop_percent(95)
+    assert (meter.stop_at, meter.paused) == (95_000_000, False)
+    after_restart = SpendMeter(_settings(sarvam_credit_inr=100), db)
+    await after_restart.load()
+    assert after_restart.stop_percent == 95
+
+
+async def test_who_may_type_the_balance(world, monkeypatch):
+    _forget_choices(world)
+    founder = await world.founder()
+    monkeypatch.setattr(world.container, "spend", SpendMeter(_settings(sarvam_credit_inr=100), world.container.db))
+    seen = await founder.ok("put", "/assistant/credits", {"balance_micro": 500_000_000})
+    assert (seen["credit_micro"], seen["spent_micro"], seen["editable"]) == (500_000_000, 0, True)
+    assert (await founder.ok("put", "/assistant/credits", {"stop_percent": 50}))["stop_at_micro"] == 250_000_000
+    for bad in ({"balance_micro": -1}, {"stop_percent": 0}, {"stop_percent": 101}, {}):
+        assert (await founder.put("/assistant/credits", bad)).status_code in (400, 422)
+    hosted = SpendMeter(_settings(sarvam_credit_inr=100), world.container.db)
+    hosted.editable = False
+    monkeypatch.setattr(world.container, "spend", hosted)
+    assert (await founder.put("/assistant/credits", {"balance_micro": 1})).status_code == 403
+
+
 async def test_the_app_role_cannot_rewrite_the_meter(world):
     for verb in ("SELECT", "INSERT", "UPDATE", "DELETE"):
-        assert world.sql("SELECT has_table_privilege('koshai_app', 'public.ai_spend', %s)", (verb,))[0][0] is False
+        for table in ("ai_spend", "ai_balance", "ai_limit"):
+            assert world.sql("SELECT has_table_privilege('koshai_app', %s, %s)", (f"public.{table}", verb))[0][0] is False
 
 
 class _Model:

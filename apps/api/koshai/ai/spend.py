@@ -2,7 +2,8 @@
 
 Sarvam has no endpoint for the remaining balance, so this is an estimate: every call's billable units
 times the published price. It leans high (failed calls count, unknown audio length counts as the
-maximum). The exact balance is on Sarvam's own billing page.
+maximum). The exact balance is on Sarvam's own billing page;
+someone can type it in the app (``set_balance``) and counting goes on from there.
 
 Prices: https://docs.sarvam.ai/api/getting-started/pricing.md, read 24 Dec 2026, pay-as-you-go, without GST.
 Money here is in micro-rupees (millionths of a rupee), whole numbers only.
@@ -10,6 +11,7 @@ Money here is in micro-rupees (millionths of a rupee), whole numbers only.
 
 from __future__ import annotations
 
+import hashlib
 from typing import Any
 
 import structlog
@@ -54,16 +56,29 @@ def cost_micro(u: Usage) -> int:
 class SpendMeter:
     def __init__(self, settings: Settings, db: Database) -> None:
         self._db = db
-        self.credit = _micro(settings.sarvam_credit_inr)
+        self._credit = _micro(settings.sarvam_credit_inr)
         # A share of the credits, so the limit rises with a top-up. Some is left over because the count is an estimate.
-        self.stop_percent = settings.sarvam_stop_at_percent
-        self.stop_at = None if self.credit is None else self.credit * self.stop_percent // 100
+        # A percentage chosen in the app wins over the settings.
+        self.stop_percent = self._default_percent = settings.sarvam_stop_at_percent
         self._before = _micro(settings.sarvam_spent_before_inr) or 0
         self._counted = 0
+        key = settings.sarvam_api_key
+        self._key_mark = hashlib.sha256(key.get_secret_value().encode()).hexdigest()[:16] if key else ""
+        self._typed: dict[str, Any] | None = None  # the balance someone read off Sarvam's billing page; it wins over the settings
+        # One key serves every workspace on the server, so on a hosted server only its operator (the settings) sets these.
+        self.editable = settings.env in ("dev", "test") and bool(self._key_mark)
+
+    @property
+    def credit(self) -> int | None:
+        return self._typed["balance_micro"] if self._typed else self._credit
+
+    @property
+    def stop_at(self) -> int | None:
+        return None if self.credit is None else self.credit * self.stop_percent // 100
 
     @property
     def spent(self) -> int:
-        return self._before + self._counted
+        return self._counted - self._typed["counted_micro"] if self._typed else self._before + self._counted
 
     @property
     def paused(self) -> bool:
@@ -72,6 +87,23 @@ class SpendMeter:
     async def load(self) -> None:
         async with self._db.system() as tx:
             self._counted = int(await tx.fetch_val("SELECT app.ai_spend_total()"))
+            await self._read_choices(tx)
+
+    async def _read_choices(self, tx: Any) -> None:
+        self._typed = await tx.fetch_one("SELECT balance_micro, counted_micro, set_at FROM app.ai_balance_get(%(k)s)", {"k": self._key_mark})
+        chosen = await tx.fetch_val("SELECT app.ai_limit_get()")
+        self.stop_percent = self._default_percent if chosen is None else int(chosen)
+
+    async def set_stop_percent(self, percent: int) -> None:
+        async with self._db.system() as tx:
+            await tx.execute("SELECT app.ai_limit_set(%(p)s::smallint)", {"p": percent})
+        await self.load()
+
+    async def set_balance(self, balance_micro: int) -> None:
+        """What Sarvam's billing page says is left right now."""
+        async with self._db.system() as tx:
+            await tx.execute("SELECT app.ai_balance_set(%(k)s, %(b)s)", {"k": self._key_mark, "b": balance_micro})
+        await self.load()
 
     def check(self) -> None:
         if self.paused:
@@ -94,9 +126,11 @@ class SpendMeter:
     async def summary(self) -> dict[str, Any]:
         async with self._db.system() as tx:
             rows = await tx.fetch_all("SELECT capability, calls, cost_micro FROM app.ai_spend_by_capability()")
+            await self._read_choices(tx)
         self._counted = max(self._counted, sum(int(r["cost_micro"]) for r in rows))
         return {"credit_micro": self.credit, "spent_micro": self.spent, "stop_at_micro": self.stop_at, "stop_percent": self.stop_percent,
-                "spent_before_micro": self._before, "paused": self.paused, "items": rows}
+                "spent_before_micro": 0 if self._typed else self._before, "editable": self.editable,
+                "balance_set_at": self._typed["set_at"] if self._typed else None, "paused": self.paused, "items": rows}
 
 
 def _micro(rupees: float | None) -> int | None:
