@@ -10,7 +10,7 @@
 | **What it is** | The place your business's money records are kept | The assistant you talk to |
 | **What it does for you** | Keeps your books, bills, payroll, contracts and approvals together, in a ledger that shows if anyone has tampered with it | Takes down what you spent or earned, and answers questions about your cash, dues and profit |
 
-**Just say it, in English, Hindi or Hinglish:**
+**Just say it, in English, Hindi, Hinglish, Bengali, Tamil, Telugu or Marathi:**
 
 - "Hey Mira, who owes me money?"
 - "Paid 5,000 for office chairs"
@@ -135,6 +135,7 @@ pass through the same rules. That endpoint sees the request and card names, and 
 | Organisation | Entities, departments/cost centres, positions, reporting lines, custom roles, invitations (token kept out of the URL) | `/org`, `/invite/accept` |
 | Approvals | Solo self-approval (marked in the audit trail), maker-checker when a second approver joins, quorum, delegation, escalation | `/approvals` |
 | Ledger & accounting | Double-entry kernel in SQL, SHA-256 hash chain with an independent verifier, periods and checklist-driven close, year-end close, opening balances, FX rates, budgets, cost centres, forecast, ratios | Journal, chart of accounts, reports (TB, P&L, BS, cash flow, GL, Schedule III, budget vs actual, cost centres), `/ledger/close` |
+| Languages | Mira picks up the language from what you say and answers in it. Yes, no and cancel use fixed word lists, and a figure that changes in translation is asked again (`capture/languages.py`) | Everywhere Mira is |
 | Capture | Voice and text to a drafted journal with deterministic checks; Hinglish amounts; prompt-injection refusal; document capture | Capture dock, `/capture` |
 | Reminders | Missing details and invoices added after logging, natural-language times, snooze, in-app alerts; private to each person | `/reminders` |
 | Commerce | Vendors and customers, bank-change freeze with call-back and cooling-off, bills with GST and TDS, duplicate and 3-way match, payments with allocations, invoices, credit/debit notes, agings tied to the ledger, cards (last four digits only), statement import, reconciliation, subscriptions | `/payables`, `/receivables`, `/cards` |
