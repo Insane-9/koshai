@@ -1,0 +1,30 @@
+# pip install pre-commit && pre-commit install
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.21.2
+    hooks:
+      - id: gitleaks
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.4
+    hooks:
+      - id: ruff
+        args: [--fix]
+        files: ^apps/api/
+  - repo: https://github.com/semgrep/pre-commit
+    rev: v1.99.0
+    hooks:
+      - id: semgrep
+        args: [--config, infra/security/semgrep.yml, --error, --skip-unknown-extensions]
+  - repo: local
+    hooks:
+      - id: web-typecheck
+        name: web typecheck
+        entry: bash -c 'cd apps/web && npx tsc --noEmit'
+        language: system
+        files: ^apps/web/src/.*\.(ts|tsx)$
+        pass_filenames: false
+      - id: no-edited-migrations
+        name: applied migrations are immutable (add a new file instead)
+        entry: bash -c 'git diff --cached --name-status | grep -E "^M\s+apps/api/koshai/db/migrations/" && exit 1 || exit 0'
+        language: system
+        pass_filenames: false

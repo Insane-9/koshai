@@ -1,0 +1,21 @@
+title = "KoshAI secret scanning"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "koshai-api-key"
+description = "KoshAI API key"
+regex = '''ksk_[0-9a-f]{12}_[A-Za-z0-9_-]{20,}'''
+keywords = ["ksk_"]
+
+[[rules]]
+id = "sarvam-api-key-assignment"
+description = "Sarvam API key committed in code or config"
+regex = '''(?i)(sarvam[_-]?api[_-]?key|api-subscription-key)\s*[:=]\s*["']?[A-Za-z0-9_\-]{24,}'''
+keywords = ["sarvam", "api-subscription-key"]
+
+[allowlist]
+description = "Public development-only values and test fixtures"
+paths = ['''apps/api/tests/''', '''apps/web/e2e/''', '''docs/''']
+regexes = ['''koshai-dev-only-[a-z-]+''']
