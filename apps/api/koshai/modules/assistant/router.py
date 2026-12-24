@@ -22,6 +22,7 @@ from koshai.modules.assistant import fill, history, layout, service, tasks
 from koshai.modules.assistant.caller import Caller
 from koshai.modules.capture import config, ingest
 from koshai.modules.capture import service as capture
+from koshai.modules.capture.languages import Choice
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
 TALK = require_any("capture.create", "copilot.ask")
@@ -34,6 +35,8 @@ class TurnIn(BaseModel):
     choice: str | None = Field(default=None, max_length=64)   # the value of an option that was just offered
     draft_id: uuid.UUID | None = None                          # continue with this capture draft
     reminder_id: uuid.UUID | None = None                       # answer this reminder now
+
+    language: Choice = "auto"                                 # what to answer in; auto follows the person
 
     @model_validator(mode="after")
     def _something(self) -> TurnIn:
@@ -109,16 +112,16 @@ async def choose_model(body: ModelIn, p: Principal = Depends(require("org.manage
 @router.post("/turn")
 async def take_turn(body: TurnIn, request: Request, p: Principal = Depends(TALK), c: Container = Depends(container)) -> dict[str, Any]:
     return await service.turn(c, p, body.text, session_id=body.session_id, choice=body.choice, draft_id=body.draft_id,
-                              reminder_id=body.reminder_id, call=Caller(request))
+                              reminder_id=body.reminder_id, call=Caller(request), language=body.language)
 
 
 @router.post("/turn/voice")
 async def take_voice_turn(request: Request, audio: UploadFile = File(...), session_id: uuid.UUID | None = Form(default=None),
-                          p: Principal = Depends(TALK), c: Container = Depends(container)) -> dict[str, Any]:
+                          language: Choice = Form(default="auto"), p: Principal = Depends(TALK), c: Container = Depends(container)) -> dict[str, Any]:
     data = await audio.read(config.MAX_AUDIO_BYTES + 1)
     if len(data) > config.MAX_AUDIO_BYTES:
         raise Invalid(f"Recordings are limited to {config.MAX_AUDIO_BYTES // (1024 * 1024)} MB.", code="payload_too_large", status=413)
-    return await service.turn_voice(c, p, data, session_id=session_id, call=Caller(request))
+    return await service.turn_voice(c, p, data, session_id=session_id, call=Caller(request), language=language)
 
 
 @router.post("/attach")

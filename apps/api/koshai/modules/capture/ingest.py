@@ -27,7 +27,7 @@ from koshai.core.container import Container
 from koshai.core.db import J, Tx
 from koshai.core.deps import Principal
 from koshai.core.errors import AppError, Invalid, Unavailable
-from koshai.modules.capture import assist, config, documents, review, service
+from koshai.modules.capture import assist, config, documents, languages, review, service
 from koshai.modules.capture.nlu import dates
 from koshai.modules.capture.nlu import intent as nlu
 from koshai.modules.capture.nlu.intent import Analysis, CaptureIntent, WorkspaceContext
@@ -165,6 +165,11 @@ async def ingest_transcript(c: Container, p: Principal, text: str, *, source: st
     assert ctx is not None
     ctx.today = today
     with collect_usage() as assist_used:
+        code = languages.detect(text, hint=language_hint) if source in ("text", "voice", "sync") and use_models else None
+        if code in languages.LANGUAGES and c.ai.available:
+            read = await languages.to_english(c.ai, p.org_id, text, code, today=today)
+            if read.problem is None:
+                text, language_hint = read.text, "en-IN"
         analysis = nlu.analyse(text, ctx, language_hint=language_hint)
         if use_models:
             await assist.refine(c.ai, analysis, ctx)

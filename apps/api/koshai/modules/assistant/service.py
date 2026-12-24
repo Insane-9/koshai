@@ -44,7 +44,7 @@ from koshai.core.money import format_inr
 from koshai.modules.assistant import dialogue, history, tasks, topic
 from koshai.modules.assistant.caller import Caller
 from koshai.modules.assistant.phrases import field_name, join, question, say, thing
-from koshai.modules.capture import ingest, readback
+from koshai.modules.capture import ingest, languages, readback
 from koshai.modules.capture import service as capture
 from koshai.modules.capture.nlu import guard as capture_guard
 from koshai.modules.capture.nlu import intent as nlu
@@ -1131,7 +1131,7 @@ async def _load(c: Container, p: Principal, session_id: uuid.UUID | None) -> dic
 
 async def turn(c: Container, p: Principal, text: str, *, session_id: uuid.UUID | None = None, choice: str | None = None,
                draft_id: uuid.UUID | None = None, reminder_id: uuid.UUID | None = None, attached: tuple[str, str] | None = None,
-               heard: ingest.Heard | None = None, call: Caller | None = None) -> dict[str, Any]:
+               heard: ingest.Heard | None = None, call: Caller | None = None, language: str = "auto") -> dict[str, Any]:
     allowed, retry = await c.limiter.hit(f"assistant:{p.user_id}", 40, 60)
     if not allowed:
         raise AppError("You're going a little fast. Try again in a moment.", code="rate_limited", status=429, details={"retry_after": retry})
@@ -1144,11 +1144,24 @@ async def turn(c: Container, p: Principal, text: str, *, session_id: uuid.UUID |
             ctx = await capture.load_context(tx)
 
     original = nlu.normalise_text(text, MAX_TEXT)
-    clean, _addressed = dialogue.strip_wake(original)
-    hinglish = dialogue.is_hinglish(clean, heard.language if heard else None, state["lang"])
-    state["lang"] = "hi-Latn" if hinglish else "en-IN"
+    hint = heard.language if heard else None
+    written = languages.detect(original, hint=hint, chosen=language, previous=state["lang"]) if original and not choice else None
+    regional = languages.reply_in(original, written, language, state["lang"])
+    problem: str | None = None
+    english = original
+    translated: list[Usage] = []
+    if written in languages.LANGUAGES:
+        with collect_usage() as translated:
+            read = await languages.to_english(c.ai, p.org_id, original, written, today=ctx.today)
+        english, problem = nlu.normalise_text(read.text, MAX_TEXT), read.problem
+        if heard is not None:
+            heard.language = "en-IN"
+    clean, _addressed = dialogue.strip_wake(english)
+    hinglish = regional is None and language != "en-IN" and (language == "hi-IN" or dialogue.is_hinglish(clean, hint, state["lang"]))
+    state["lang"] = regional or ("hi-Latn" if hinglish else "en-IN")
     t = Turn(c, p, clean, state, session["strikes"], session["is_flagged"], ctx, source="voice" if heard else "text",
              hinglish=hinglish, choice=choice, heard=heard, call=call)
+    t.used += translated
 
     if draft_id is not None:  # a bill was just uploaded, or "finish this" was pressed on a draft
         async with capture.scope(c, p) as tx:
@@ -1162,11 +1175,22 @@ async def turn(c: Container, p: Principal, text: str, *, session_id: uuid.UUID |
         await _pick_up(t, reminder_id)
     elif attached is not None:
         await _attached(t, *attached)
+    elif written in languages.NOT_YET:
+        t.respond("help", f"I don't work in {languages.NOT_YET[written]} yet. You can use English, Hindi, Bengali, Tamil, Telugu or Marathi.")
+    elif problem and written:   # nothing in the conversation moves until the person says it again
+        t.respond("ask", languages.LANGUAGES[written].says[problem])
     else:
         await _route(t)
 
-    speech = t.speech or _spoken(t.reply)
-    state["speech"] = {"text": speech[:900], "language": "hi-IN" if t.hinglish else "en-IN"}
+    if regional:
+        if not problem:
+            with collect_usage() as translated:
+                t.reply = await languages.from_english(c.ai, p.org_id, t.reply, regional)
+            t.used += translated
+        t.quick = [{**q, "label": languages.button(q["label"], regional)} for q in t.quick]
+        state["speech"] = {"text": languages.spoken(t.reply, regional), "language": regional}
+    else:
+        state["speech"] = {"text": (t.speech or _spoken(t.reply))[:900], "language": "hi-IN" if t.hinglish else "en-IN"}
     said = original or (f"📎 {attached[1]}" if attached else "")
     if original:
         state["turns"].append({"role": "user", "text": original[:500]})
@@ -1198,15 +1222,16 @@ async def attach(c: Container, p: Principal, session_id: uuid.UUID, data: bytes,
     return await turn(c, p, "", session_id=session_id, attached=(target, name))
 
 
-async def turn_voice(c: Container, p: Principal, audio: bytes, *, session_id: uuid.UUID | None = None, call: Caller | None = None) -> dict[str, Any]:
+async def turn_voice(c: Container, p: Principal, audio: bytes, *, session_id: uuid.UUID | None = None, call: Caller | None = None,
+                     language: str = "auto") -> dict[str, Any]:
     """Transcribe, then take the turn. Names just offered are passed as keyterms so "Kotak" is heard as "Kotak"."""
     terms: list[str] = ["Mira"]
     if session_id is not None:
         session = await _load(c, p, session_id)
         terms += [str(o.get("label", ""))[:64] for o in _state(session["state"])["offered"]]
-    heard, _ = await ingest.transcribe_clip(c, p, audio, extra_terms=terms)
+    heard, _ = await ingest.transcribe_clip(c, p, audio, extra_terms=terms, language=language if language in languages.LANGUAGES else None)
     assert heard is not None
-    return await turn(c, p, heard.text, session_id=session_id, heard=heard, call=call)
+    return await turn(c, p, heard.text, session_id=session_id, heard=heard, call=call, language=language)
 
 
 async def speak(c: Container, p: Principal, session_id: uuid.UUID) -> dict[str, Any]:
@@ -1218,13 +1243,14 @@ async def speak(c: Container, p: Principal, session_id: uuid.UUID) -> dict[str, 
     out = {"text": speech["text"], "language": speech["language"], "audio_base64": None, "mime": None, "cached": False}
     if not c.ai.available:
         return out
+    voice = languages.LANGUAGES[speech["language"]].voice if speech["language"] in languages.LANGUAGES else None
     k = cache.key("speech", p.org_id, speech["language"], speech["text"])
     hit = cache.SPEECH.get(k)
     if hit is not None:
         return {**out, "audio_base64": hit[0], "mime": hit[1], "cached": True}
     with collect_usage() as used:
         try:
-            audio = await c.ai.speak(speech["text"], language=speech["language"])
+            audio = await c.ai.speak(speech["text"], language=speech["language"], voice=voice)
             encoded = base64.b64encode(audio.audio).decode("ascii")
             cache.SPEECH.put(k, (encoded, audio.mime), size=len(encoded))
             out.update(audio_base64=encoded, mime=audio.mime)

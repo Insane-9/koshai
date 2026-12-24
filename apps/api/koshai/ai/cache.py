@@ -89,5 +89,7 @@ class TTLCache:
 SPEECH = TTLCache("speech", max_entries=512, max_bytes=48 * 1024 * 1024, ttl_seconds=24 * 3600)
 # Topic / answer-matching decisions over the same text and options.
 DECISIONS = TTLCache("decisions", max_entries=4096, max_bytes=8 * 1024 * 1024, ttl_seconds=6 * 3600)
+# The same few questions are translated again and again.
+TRANSLATIONS = TTLCache("translations", max_entries=4096, max_bytes=8 * 1024 * 1024, ttl_seconds=24 * 3600)
 # Copilot answers, keyed by the books' current state, so a new posting is a miss.
 ANSWERS = TTLCache("answers", max_entries=1024, max_bytes=16 * 1024 * 1024, ttl_seconds=3600)

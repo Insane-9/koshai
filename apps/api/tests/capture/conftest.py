@@ -68,6 +68,7 @@ class FakeGateway:
         self.chat_output: dict[str, Any] | AIError | None = None
         self.extraction: dict[str, Any] | AIError | None = None
         self.annotations: dict[str, Any] = {}
+        self.translations: dict[str, str] = {}
         self.stream_events: list[TranscriptEvent] = []
         self.stream_error: AIError | None = None
         self.stream_audio = b""
@@ -105,6 +106,8 @@ class FakeGateway:
 
     async def chat(self, messages: list[Any], *, json_schema: dict[str, Any] | None = None, max_tokens: int = 2048,
                    temperature: float = 0.0, conversational: bool = False) -> ChatResult:
+        if json_schema and json_schema.get("title") == "translation":
+            return self._translation(messages)
         self.calls.append(("chat", {"messages": messages, "schema": json_schema}))
         self._use("chat", "sarvam-105b", input_tokens=200, output_tokens=30)
         if isinstance(self.chat_output, AIError):
@@ -112,6 +115,17 @@ class FakeGateway:
         if self.chat_output is None:
             raise AIError("not scripted", code="unscripted")
         return ChatResult(text=json.dumps(self.chat_output), parsed=self.chat_output, model="sarvam-105b")
+
+    def _translation(self, messages: list[Any]) -> ChatResult:
+        """A scripted sentence, or for Mira's replies the same words with a marker in front."""
+        text = messages[1].content.split(">>>", 1)[1].rsplit("<<<", 1)[0].strip()
+        reply = next((n for n in ("Bengali", "Tamil", "Telugu", "Marathi") if f"spoken {n}" in messages[0].content), None)
+        self.calls.append(("translate", {"text": text, "to": reply or "English"}))
+        self._use("chat", "sarvam-105b", input_tokens=100, output_tokens=20)
+        out = self.translations.get(text) or (f"«{reply[:2].lower()}» {text}" if reply else None)
+        if out is None:
+            raise AIError("not scripted", code="unscripted")
+        return ChatResult(text=out, parsed={"text": out}, model="sarvam-105b")
 
     async def parse_document(self, data: bytes, **kw: Any) -> Any:
         raise AIError("not scripted", code="unscripted")

@@ -18,9 +18,10 @@ from koshai.ai.gateway import AIError, ChatMessage, wrap_untrusted
 from koshai.ai.usage import collect_usage
 from koshai.core.container import Container
 from koshai.core.deps import Principal
-from koshai.core.errors import AppError
+from koshai.core.errors import AppError, Invalid
 from koshai.modules.assistant import fields
 from koshai.modules.assistant.fields import Field, Option
+from koshai.modules.capture import languages
 from koshai.modules.capture import service as capture
 from koshai.modules.capture.nlu import numbers
 from koshai.modules.copilot.common import today_ist
@@ -55,6 +56,17 @@ async def fill(c: Container, p: Principal, text: str, form: str, raw: list[dict[
     allowed, retry = await c.limiter.hit(f"fill:{p.user_id}", 30, 60)
     if not allowed:
         raise AppError("You're going a little fast. Try again in a moment.", code="rate_limited", status=429, details={"retry_after": retry})
+    said = text
+    code = languages.detect(text)
+    if code in languages.LANGUAGES:
+        with collect_usage() as translated:
+            read = await languages.to_english(c.ai, p.org_id, text, code)
+        if translated:
+            async with capture.scope(c, p) as tx:
+                await capture.record_usage(tx, p, list(translated), module="assistant")
+        if read.problem == "figure":
+            raise Invalid(languages.LANGUAGES[code].says["figure"], code="figure_unclear")
+        text = read.text
     raw = [x for x in raw if not _NEVER.search(x["label"])]
     boxes = [_field(x) for x in raw]
     options: dict[str, list[Option]] = {x["name"]: [{"value": o, "label": o} for o in x["options"]] for x in raw if x["kind"] == "choice"}
@@ -75,7 +87,7 @@ async def fill(c: Container, p: Principal, text: str, form: str, raw: list[dict[
     words = " ".join(str(v) for v in values.values() if isinstance(v, str))
     spare = [a.minor for a in numbers.find_amounts(text, today=today) if not a.ambiguous and a.minor >= 100_00 and a.minor not in kept and a.minor // 100 not in kept
              and str(a.minor // 100) not in re.sub(r"[,\s]", "", words)]
-    return {"values": values, "unplaced": spare, "said": text, "by": by}
+    return {"values": values, "unplaced": spare, "said": said, "by": by}
 
 
 async def _model(c: Container, p: Principal, text: str, form: str, boxes: list[Field], options: dict[str, list[Option]], today: Any) -> dict[str, Any]:
