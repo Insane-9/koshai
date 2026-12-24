@@ -1,0 +1,138 @@
+/*
+ * Print layout for financial statements.
+ *
+ * Everything is keyed off `[data-print-root]`, which only <ReportPage> renders, so these rules
+ * are inert on every other screen. Rather than naming the app shell's elements (and breaking
+ * when the shell changes), the rules work structurally:
+ *   - every ancestor of the print root becomes a plain, unclipped block;
+ *   - everything that is neither an ancestor nor part of the print root is removed.
+ * The result is the statement alone, flowing across A4 pages.
+ */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm 12mm 16mm;
+
+    @bottom-right {
+      content: "Page " counter(page) " of " counter(pages);
+      font-family: ui-sans-serif, system-ui, sans-serif;
+      font-size: 8pt;
+      color: #7b7466;
+    }
+  }
+
+  /* Paper is always light: pin the light theme's tokens even when the app is in dark mode. */
+  html:has([data-print-root]) {
+    color-scheme: light;
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #f4f2ec;
+    --surface-3: #e9e5db;
+    --line: #d9d4c7;
+    --line-strong: #b9b2a1;
+    --ink: #000000;
+    --ink-2: #2e2a23;
+    --ink-3: #5f594d;
+    --accent: #a8400a;
+    --accent-soft: #fdeede;
+    --accent-line: #f6c9a4;
+    --pos: #0b6b50;
+    --pos-soft: #e2f4ec;
+    --neg: #a11c33;
+    --neg-soft: #fbe6ea;
+    --warn: #7d5200;
+    --warn-soft: #fbf0d4;
+    --info: #2f4bbf;
+    --info-soft: #e7ebfb;
+    --shadow-sm: none;
+    --shadow-md: none;
+    --shadow-lg: none;
+    background: #ffffff !important;
+    height: auto !important;
+    overflow: visible !important;
+    font-size: 11pt;
+  }
+
+  html:has([data-print-root]) body {
+    background: #ffffff !important;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Ancestors of the statement: stop clipping, scrolling, flexing and padding. */
+  html:has([data-print-root]) body *:has([data-print-root]) {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    transform: none !important;
+    animation: none !important;
+  }
+
+  /* Everything else on the page — sidebar, top bar, filters, toasts, open drawers. */
+  html:has([data-print-root]) body *:not(:has([data-print-root])):not([data-print-root]):not([data-print-root] *) {
+    display: none !important;
+  }
+
+  [data-print-root] {
+    font-size: 9.5pt;
+  }
+
+  /* No entrance animations, no card chrome, no horizontal scrollers on paper. */
+  [data-print-root] * {
+    animation: none !important;
+    transition: none !important;
+  }
+  [data-print-root] [data-print-flat] {
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  [data-print-root] .overflow-x-auto {
+    overflow: visible !important;
+  }
+  [data-print-root] table {
+    min-width: 0 !important;
+    font-size: 9.5pt;
+  }
+  [data-print-root] th,
+  [data-print-root] td {
+    padding-top: 3.5pt !important;
+    padding-bottom: 3.5pt !important;
+  }
+
+  /* Repeat column headings on every page; never split a row or strand a heading. */
+  [data-print-root] thead {
+    display: table-header-group;
+  }
+  /* Totals print once, after the last row — not at the foot of every page. */
+  [data-print-root] tfoot {
+    display: table-row-group;
+  }
+  [data-print-root] tr,
+  [data-print-root] [data-print-keep] {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  [data-print-root] [data-print-heading] {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  /* Links print as plain text. */
+  [data-print-root] a {
+    color: inherit !important;
+    text-decoration: none !important;
+  }
+}
