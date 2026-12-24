@@ -19,6 +19,15 @@ export function Leaving() {
       queueMicrotask(() => {
         if (panel.isConnected) return; // still on the page: only the effect was re-run
         const copy = panel.cloneNode(true) as HTMLElement;
+        // A copy forgets what was chosen in dropdowns and typed in boxes, so it would flash "Choose…" while closing.
+        const boxes = "select, textarea, input";
+        const originals = panel.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(boxes);
+        copy.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(boxes).forEach((el, i) => {
+          const from = originals[i];
+          if (!from || (el instanceof HTMLInputElement && el.type === "file")) return;
+          el.value = from.value;
+          if (el instanceof HTMLInputElement) el.checked = (from as HTMLInputElement).checked;
+        });
         for (const el of [copy, ...copy.querySelectorAll<HTMLElement>("*")]) {
           for (const name of ["id", "for", "name", "role", "aria-label", "aria-labelledby", "aria-describedby", "tabindex"]) el.removeAttribute(name);
         }
