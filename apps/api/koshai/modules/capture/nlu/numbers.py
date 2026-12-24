@@ -155,10 +155,19 @@ def _digits(text: str) -> tuple[Decimal, bool] | None:
         return None
 
 
+_AND_A_HALF = re.compile(r"\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+and\s+a\s+half(?=\s+(?:hundred|thousand|lakhs?|lacs?|crores?|million)\b)", re.IGNORECASE)
+_SMALL = {w: str(i) for i, w in enumerate("one two three four five six seven eight nine ten eleven twelve".split(), 1)}
+
+
+def _with_halves(text: str) -> str:
+    """"One and a half thousand" -> "1.5 thousand", padded so every position in the text stays where it was."""
+    return _AND_A_HALF.sub(lambda m: f"{_SMALL.get(m[1].lower(), m[1])}.5".ljust(len(m[0])), text)
+
+
 class _Parser:
     def __init__(self, text: str, today: date | None) -> None:
         self.text = text
-        self.low = lower_same_length(text)
+        self.low = _with_halves(lower_same_length(text))
         self.toks = _tokens(self.low)
         self.blocked = dates.non_amount_spans(text, today=today)
         self.phones = [(m.start(), m.end()) for m in _PHONE.finditer(self.low)]
