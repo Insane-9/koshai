@@ -60,7 +60,7 @@ reads it, never the tests. `scripts/dev.py --no-ai` ignores the key, so testing 
 **Credits.** With `KOSHAI_SARVAM_CREDIT_INR` set, the header shows roughly what is left and KoshAI stops calling
 Sarvam at `KOSHAI_SARVAM_STOP_AT_PERCENT` of it. After a top-up, raise the credit figure and restart. The same
 panel picks the chat model for the workspace (`koshai/ai/models.py`). It is an estimate from published prices (`koshai/ai/spend.py`), because
-Sarvam has no balance endpoint. If Sarvam's billing page differs, adjust `KOSHAI_SARVAM_SPENT_BEFORE_INR`.
+Sarvam has no balance endpoint. After a top-up, open the credit chip and type the balance from Sarvam's billing page; the percentage at which KoshAI stops is changed there too. On a hosted server, set `KOSHAI_SARVAM_CREDIT_INR` and `KOSHAI_SARVAM_STOP_AT_PERCENT` instead.
 
 Emails such as invitations and signing links are printed to the API's console in development.
 
