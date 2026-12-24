@@ -3,9 +3,11 @@
 import { Ear, History, Mic, SlidersHorizontal, SquarePen, X } from "lucide-react";
 import { Dialog as RDialog } from "radix-ui";
 import { useState } from "react";
+import { Select } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { MiraMark } from "@/components/brand";
 import { cn } from "@/lib/cn";
+import { MIRA_LANGUAGES } from "@/lib/kosh";
 import { KoshConversation } from "./conversation";
 import { KoshHistory } from "./history";
 import { useKosh } from "./kosh-context";
@@ -22,6 +24,12 @@ export function KoshSettings() {
   const kosh = useKosh();
   return (
     <div className="space-y-3 rounded-[14px] border border-line bg-surface p-3.5 text-[13px]">
+      <div className="flex items-center justify-between gap-4 border-b border-line pb-3">
+        <label htmlFor="mira-language"><span className="block font-medium text-ink">Answer me in</span><span className="block text-ink-3">Speak or type any of these; I understand them all.</span></label>
+        <div className="w-44 shrink-0"><Select id="mira-language" value={kosh.language} onChange={(e) => kosh.setLanguage(e.target.value)}>
+          {MIRA_LANGUAGES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+        </Select></div>
+      </div>
       <label className="flex items-center justify-between gap-4">
         <span><span className="block font-medium text-ink">Answer me aloud</span><span className="block text-ink-3">When you speak, I speak back.</span></span>
         <Switch aria-label="Answer me aloud" checked={kosh.voiceReplies} onCheckedChange={kosh.setVoiceReplies} />

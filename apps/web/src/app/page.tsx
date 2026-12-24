@@ -11,7 +11,7 @@ import { getBackendUrl } from "@/lib/backend-url";
 
 export const metadata: Metadata = {
   title: { absolute: "KoshAI: your treasury, with a voice" },
-  description: "Books, bills, payroll, tax dates, contracts and approvals for Indian businesses, run by voice in English, Hindi or Hinglish.",
+  description: "Books, bills, payroll, tax dates, contracts and approvals for Indian businesses, run by voice in English, Hindi, Bengali, Tamil, Telugu or Marathi.",
 };
 
 const LINK = "inline-flex items-center justify-center rounded-[10px] font-medium transition-colors";
@@ -25,6 +25,16 @@ const SAY = [
   ["Who owes me money?", "She answers from your invoices, with the figures checked against your ledger."],
   ["Remind me to upload the bill tomorrow at 10", "She sets the reminder, and adds the bill to the right entry when you have it."],
   ["Ramesh ko 5000 diye", "Hindi and Hinglish work the same way, spoken or typed."],
+];
+
+/** One sentence, "Paid Ramesh 5,000 rupees", in every language Mira works in. */
+const LANGUAGES = [
+  ["English", "en", "Paid Ramesh 5,000 rupees"],
+  ["Hindi", "hi", "रमेश को 5,000 रुपये दिए"],
+  ["Bengali", "bn", "রমেশকে 5,000 টাকা দিয়েছি"],
+  ["Tamil", "ta", "ரமேஷுக்கு 5,000 ரூபாய் கொடுத்தேன்"],
+  ["Telugu", "te", "రమేష్‌కి 5,000 రూపాయలు ఇచ్చాను"],
+  ["Marathi", "mr", "रमेशला 5,000 रुपये दिले"],
 ];
 
 const AREAS: { title: string; text: string; items: [string, string][] }[] = [
@@ -95,7 +105,7 @@ export default async function Landing() {
         <section className="mx-auto grid max-w-[1120px] items-center gap-12 px-5 pb-20 pt-12 sm:px-8 sm:pt-20 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:pb-28">
           <div className="animate-rise">
             <h1 className="display text-[52px] leading-[1.02] text-ink sm:text-[72px]">Your treasury,<br /><em className="text-accent">with a voice.</em></h1>
-            <p className="mt-6 max-w-[46ch] text-[17px] leading-relaxed text-ink-2">KoshAI runs the money side of an Indian business: books, bills, payroll, tax dates, contracts and approvals. Just say what happened, in English, Hindi or Hinglish.</p>
+            <p className="mt-6 max-w-[46ch] text-[17px] leading-relaxed text-ink-2">KoshAI runs the money side of an Indian business: books, bills, payroll, tax dates, contracts and approvals. Just say what happened, in your own language.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/signup" className={`${PRIMARY} h-12 px-6 text-[15px]`}>Create account</Link>
               <Link href="/login" className={`${LINK} h-12 border border-line-strong px-6 text-[15px] text-ink hover:bg-surface-2`}>Sign in</Link>
@@ -130,6 +140,19 @@ export default async function Landing() {
               ))}
             </ul>
           </div>
+        </section>
+
+        <section className="mx-auto max-w-[1120px] px-5 pt-16 sm:px-8 sm:pt-20" aria-labelledby="languages">
+          <h2 id="languages" className={HEADING}>Say it your way</h2>
+          <p className="mt-4 max-w-[58ch] text-[15.5px] leading-relaxed text-ink-2">Speak or type, and Mira answers in the same language. She shows the amount in figures, and nothing is saved until you say yes.</p>
+          <ul className="mt-9 grid gap-x-10 border-t border-line-strong sm:grid-cols-2 lg:grid-cols-3">
+            {LANGUAGES.map(([name, code, line]) => (
+              <li key={code} className="border-b border-line py-5">
+                <p className="text-[13px] text-ink-3">{name}</p>
+                <p lang={code} className="mt-1 text-[18px] leading-snug text-ink">{line}</p>
+              </li>
+            ))}
+          </ul>
         </section>
 
         <section id="features" className="mx-auto max-w-[1120px] scroll-mt-4 px-5 py-16 sm:px-8 sm:py-20" aria-labelledby="features-title">

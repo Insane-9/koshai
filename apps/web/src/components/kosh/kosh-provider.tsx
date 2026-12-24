@@ -8,7 +8,7 @@ import { CaptureContext, type CaptureController } from "@/components/voice/captu
 import { useRecorder } from "@/components/voice/use-recorder";
 import { errorMessage } from "@/lib/api";
 import { captureApi, isOfflineError, offlineQueue, type Draft } from "@/lib/capture";
-import { koshApi, type KoshCurrent, type KoshTurn } from "@/lib/kosh";
+import { koshApi, MIRA_LANGUAGES, type KoshCurrent, type KoshTurn } from "@/lib/kosh";
 import { useSession } from "@/lib/session";
 import { speakAloud, stopSpeaking } from "@/lib/speech";
 import { useMicTaken } from "@/lib/microphone";
@@ -51,6 +51,8 @@ export function KoshProvider({ children }: { children: ReactNode }) {
   const [voicePref, setVoicePref] = useStored("koshai.kosh.voice", "1");
   const [wakePref, setWakePref] = useStored("koshai.kosh.wake", "0");
   const [checkPref, setCheckPref] = useStored("koshai.kosh.check", "0");
+  const [languagePref, setLanguagePref] = useStored("koshai.kosh.language", "auto");
+  const language = MIRA_LANGUAGES.some(([code]) => code === languagePref) ? languagePref : "auto";
   const checkFirst = checkPref === "1";
   const micTaken = useMicTaken();
   const voiceReplies = voicePref === "1";
@@ -112,12 +114,12 @@ export function KoshProvider({ children }: { children: ReactNode }) {
     }
   }, [receive, say]);
 
-  const send = useCallback((raw: string, choice?: string, said: Said = "typed") => {
+  const send = useCallback((raw: string, choice?: string, said: Said = "typed", shown?: string) => {
     const text = raw.trim();
     if (!text || busy.current) return;
-    say({ role: "user", text, spoken: said === "spoken" });
+    say({ role: "user", text: shown ?? text, spoken: said === "spoken" });
     setTurn((t) => ({ ...t, options: [], quick: [] }));
-    void run("Thinking…", said, () => koshApi.turn({ text, session_id: sessionId.current, choice }), async (err) => {
+    void run("Thinking…", said, () => koshApi.turn({ text, session_id: sessionId.current, choice, language }), async (err) => {
       if (!isOfflineError(err)) return false;
       if (!canLog || text.endsWith("?")) {
         say({ role: "kosh", text: "You're offline, so I can't look that up. Ask me again when you're connected.", kind: "error" });
@@ -128,7 +130,7 @@ export function KoshProvider({ children }: { children: ReactNode }) {
       }
       return true;
     });
-  }, [say, run, canLog]);
+  }, [say, run, canLog, language]);
 
   const upload = useCallback((file: File) => {
     const waiting = turn.wantsFile ? sessionId.current : null;
@@ -141,9 +143,9 @@ export function KoshProvider({ children }: { children: ReactNode }) {
     setTurn(NO_TURN);
     void run("Reading the document…", "typed", async () => {
       const draft = await captureApi.document(file);
-      return koshApi.turn({ session_id: sessionId.current, draft_id: draft.id });
+      return koshApi.turn({ session_id: sessionId.current, draft_id: draft.id, language });
     });
-  }, [say, run, turn.wantsFile]);
+  }, [say, run, turn.wantsFile, language]);
 
   const toBox = useCallback((text: string) => setSeed({ text, at: Date.now(), append: true }), []);
 
@@ -163,8 +165,8 @@ export function KoshProvider({ children }: { children: ReactNode }) {
       return;
     }
     setTurn((t) => ({ ...t, options: [], quick: [] }));
-    void run("Listening back…", "spoken", () => koshApi.voice(blob, sessionId.current));
-  }, [run, toBox]);
+    void run("Listening back…", "spoken", () => koshApi.voice(blob, sessionId.current, language));
+  }, [run, toBox, language]);
 
   const recorder = useRecorder((blob) => sendAudio(blob), () => setPhase("idle"));
 
@@ -235,8 +237,8 @@ export function KoshProvider({ children }: { children: ReactNode }) {
   const answerReminder = useCallback((id: string) => {
     if (!allowed) return;
     openFresh();
-    void run("One moment…", "typed", () => koshApi.turn({ session_id: sessionId.current, reminder_id: id }));
-  }, [allowed, openFresh, run]);
+    void run("One moment…", "typed", () => koshApi.turn({ session_id: sessionId.current, reminder_id: id, language }));
+  }, [allowed, openFresh, run, language]);
 
   /** The Copilot page hosts the conversation itself, so the floating window steps aside. */
 
@@ -310,12 +312,13 @@ export function KoshProvider({ children }: { children: ReactNode }) {
   const value: KoshController = {
     ...turn, messages, phase, workingLabel, level: recorder.level, seconds: recorder.seconds, maxSeconds: recorder.maxSeconds,
     holding, speaking, micProblem, queued, canSpeakBack: messages.at(-1)?.role === "kosh" && messages.at(-1)?.kind !== "error",
-    isOpen, open, close, send, upload, answerReminder,
+    isOpen, open, close, send: (text, choice, shown) => send(text, choice, "typed", shown), upload, answerReminder,
     listen: () => void listen(true, checkFirst), finishListening: () => void finishListening(), cancelListening,
     speakLast: () => void speakReply("stop"), hush: () => { stopSpeaking(); setSpeaking(false); },
     reset, sessionId: shownSession, openPast, setDraft, draftFinished, seed, setInline,
     voiceReplies, setVoiceReplies: (on) => { setVoicePref(on ? "1" : "0"); if (!on) stopSpeaking(); },
     checkFirst, setCheckFirst: (on) => setCheckPref(on ? "1" : "0"),
+    language, setLanguage: setLanguagePref,
     wakeEnabled, setWakeEnabled: (on) => setWakePref(on ? "1" : "0"), wake,
   };
   const capture = useMemo<CaptureController>(() => ({ isOpen, open, close }), [isOpen, open, close]);

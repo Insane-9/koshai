@@ -40,7 +40,8 @@ export interface KoshController extends KoshState {
   isOpen: boolean;
   open: (opts?: { listen?: boolean; text?: string }) => void;
   close: () => void;
-  send: (text: string, choice?: string) => void;
+  /** ``shown`` is what appears on screen when it differs from what is sent (a button in another language). */
+  send: (text: string, choice?: string, shown?: string) => void;
   upload: (file: File) => void;
   /** Open the conversation at a reminder: Mira asks its question again. */
   answerReminder: (id: string) => void;
@@ -64,6 +65,9 @@ export interface KoshController extends KoshState {
   /** The microphone fills the message box instead of sending at once. */
   checkFirst: boolean;
   setCheckFirst: (on: boolean) => void;
+  /** What Mira answers in; "auto" follows the person. */
+  language: string;
+  setLanguage: (code: string) => void;
   wakeEnabled: boolean;
   setWakeEnabled: (on: boolean) => void;
   wake: WakeState;

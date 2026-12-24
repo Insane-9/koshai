@@ -54,10 +54,14 @@ function audioForm(audio: Blob): FormData {
   return form;
 }
 
+/** What Mira answers in. "auto" follows the person. The same list as LANGUAGES in the API (capture/languages.py). */
+export const MIRA_LANGUAGES = [["auto", "Same as mine"], ["en-IN", "English"], ["hi-IN", "Hindi (Hinglish)"], ["bn-IN", "বাংলা · Bengali"], ["mr-IN", "मराठी · Marathi"], ["ta-IN", "தமிழ் · Tamil"], ["te-IN", "తెలుగు · Telugu"]] as const;
+
 export const koshApi = {
-  turn: (body: { text?: string; session_id: string | null; choice?: string; draft_id?: string; reminder_id?: string }) => api.post<KoshTurn>("/assistant/turn", body),
-  voice: (audio: Blob, sessionId: string | null) => {
+  turn: (body: { text?: string; session_id: string | null; choice?: string; draft_id?: string; reminder_id?: string; language?: string }) => api.post<KoshTurn>("/assistant/turn", body),
+  voice: (audio: Blob, sessionId: string | null, language: string) => {
     const form = audioForm(audio);
+    form.append("language", language);
     if (sessionId) form.append("session_id", sessionId);
     return api.upload<KoshTurn>("/assistant/turn/voice", form);
   },

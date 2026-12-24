@@ -195,7 +195,7 @@ function Composer({ autoFocus }: { autoFocus: boolean }) {
       </div>
       {kosh.micProblem && <p className="mt-2 text-[13px] text-neg" role="alert">{kosh.micProblem}</p>}
       <p className="mt-2 hidden flex-wrap items-center gap-x-1.5 px-1 text-[11.5px] text-ink-3 sm:flex">
-        <Kbd>Space</Kbd> hold to talk <span aria-hidden="true">·</span> English, Hindi or Hinglish <span aria-hidden="true">·</span> nothing is recorded until you say yes
+        <Kbd>Space</Kbd> hold to talk <span aria-hidden="true">·</span> English, हिन्दी, বাংলা, தமிழ், తెలుగు, मराठी <span aria-hidden="true">·</span> nothing is recorded until you say yes
       </p>
     </div>
   );
@@ -293,7 +293,7 @@ export function KoshConversation({ className, autoFocus = false }: { className?:
           {phase === "idle" && kosh.quick.length > 0 && (
             <div className="flex animate-rise flex-wrap gap-1.5" role="group" aria-label="Quick replies">
               {kosh.quick.map((q) => (
-                <button key={q.text} type="button" onClick={() => kosh.send(q.text)} className="rounded-full border border-line bg-surface-2/60 px-3 py-1 text-[12.5px] text-ink-2 hover:border-line-strong hover:text-ink">{q.label}</button>
+                <button key={q.text} type="button" onClick={() => kosh.send(q.text, undefined, q.label)} className="rounded-full border border-line bg-surface-2/60 px-3 py-1 text-[12.5px] text-ink-2 hover:border-line-strong hover:text-ink">{q.label}</button>
               ))}
             </div>
           )}
