@@ -1,0 +1,331 @@
+"use client";
+
+import { useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
+import { CaptureContext, type CaptureController } from "@/components/voice/capture-context";
+import { useRecorder } from "@/components/voice/use-recorder";
+import { errorMessage } from "@/lib/api";
+import { captureApi, isOfflineError, offlineQueue, type Draft } from "@/lib/capture";
+import { koshApi, type KoshCurrent, type KoshTurn } from "@/lib/kosh";
+import { useSession } from "@/lib/session";
+import { speakAloud, stopSpeaking } from "@/lib/speech";
+import { useMicTaken } from "@/lib/microphone";
+import { useStored } from "@/lib/use-stored";
+import { KoshContext, type KoshController, type Message } from "./kosh-context";
+import { KoshWindow } from "./kosh-window";
+import { useWakeWord } from "./use-wake-word";
+
+type Said = "typed" | "spoken";
+type TurnState = Pick<KoshController, "options" | "quick" | "draft" | "progress" | "wantsFile">;
+const NO_TURN: TurnState = { options: [], quick: [], draft: null, progress: [], wantsFile: false };
+
+let counter = 0;
+const nextId = () => `m${(counter += 1)}`;
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "BUTTON", "A"].includes(target.tagName) || target.getAttribute("role") === "button";
+}
+
+/** One conversation for the whole app: the floating window and the Copilot page show the same one. */
+export function KoshProvider({ children }: { children: ReactNode }) {
+  const { session, can } = useSession();
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const allowed = can("capture.create") || can("copilot.ask");
+  const canLog = can("capture.create");
+  const sarvamVoice = session?.ai_provider !== "offline";
+
+  const [isOpen, setOpen] = useState(false);
+  const [inline, setInline] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [turn, setTurn] = useState<TurnState>(NO_TURN);
+  const [phase, setPhase] = useState<KoshController["phase"]>("idle");
+  const [workingLabel, setWorkingLabel] = useState("Thinking…");
+  const [holding, setHolding] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [queued, setQueued] = useState(0);
+  const [seed, setSeed] = useState<KoshController["seed"]>({ text: "", at: 0 });
+  const [voicePref, setVoicePref] = useStored("koshai.kosh.voice", "1");
+  const [wakePref, setWakePref] = useStored("koshai.kosh.wake", "0");
+  const [checkPref, setCheckPref] = useStored("koshai.kosh.check", "0");
+  const checkFirst = checkPref === "1";
+  const micTaken = useMicTaken();
+  const voiceReplies = voicePref === "1";
+  const wakeEnabled = wakePref === "1";
+
+  const sessionId = useRef<string | null>(null);
+  const [shownSession, setShownSession] = useState<string | null>(null);
+  const setSession = useCallback((id: string | null) => { sessionId.current = id; setShownSession(id); }, []);
+  const busy = useRef(false);
+  const showing = useRef(false);
+  const spaceHeld = useRef(false);
+  const typing = useRef(false); // this recording is for the message box
+  const listenRef = useRef<(handsFree: boolean, toType?: boolean) => Promise<void>>(async () => undefined);
+  useEffect(() => { showing.current = isOpen || inline; }, [isOpen, inline]);
+
+  const say = useCallback((message: Omit<Message, "id">) => setMessages((all) => [...all, { ...message, id: nextId() }].slice(-500)), []);
+
+  const refresh = useCallback(() => {
+    for (const key of [["badge"], ["capture"], ["dashboard"], ["home"], ["reminders"]]) void queryClient.invalidateQueries({ queryKey: key });
+  }, [queryClient]);
+
+  /** Speak the last reply, then listen again if Mira asked something and the person is talking, not typing. */
+  const speakReply = useCallback(async (then: "listen" | "stop") => {
+    if (!sessionId.current) return;
+    setSpeaking(true);
+    let finished = false;
+    try {
+      finished = await speakAloud(await koshApi.speak(sessionId.current));
+    } catch { /* the reply is on screen; a missing voice is not an error */ }
+    setSpeaking(false);
+    if (then === "listen" && finished && showing.current && !busy.current) void listenRef.current(true);
+  }, []);
+
+  const receive = useCallback((result: KoshTurn, said: Said) => {
+    setSession(result.session_id);
+    void queryClient.invalidateQueries({ queryKey: ["mira-past"] });
+    if (result.transcript) say({ role: "user", text: result.transcript, spoken: true });
+    say({ role: "kosh", text: result.reply, kind: result.kind, answer: result.answer, card: result.card });
+    setTurn({ options: result.options, quick: result.quick_replies, draft: result.draft, progress: result.progress, wantsFile: result.wants_file ?? false });
+    if (result.kind === "done") void queryClient.invalidateQueries(); // it may have changed any screen: show the new figures everywhere
+    else if (result.kind !== "answer" && result.kind !== "found") refresh();
+    if (result.card?.go && result.card.href) router.push(result.card.href);
+    if (said === "spoken" && voiceReplies) void speakReply(result.expects_reply ? "listen" : "stop");
+  }, [say, refresh, voiceReplies, speakReply, setSession, queryClient, router]);
+
+  const run = useCallback(async (label: string, said: Said, work: () => Promise<KoshTurn>, onError?: (err: unknown) => Promise<boolean>) => {
+    if (busy.current) return;
+    busy.current = true;
+    stopSpeaking();
+    setWorkingLabel(label);
+    setPhase("working");
+    try {
+      receive(await work(), said);
+    } catch (err) {
+      if (!(await onError?.(err))) say({ role: "kosh", text: errorMessage(err), kind: "error" });
+    } finally {
+      busy.current = false;
+      setPhase("idle");
+    }
+  }, [receive, say]);
+
+  const send = useCallback((raw: string, choice?: string, said: Said = "typed") => {
+    const text = raw.trim();
+    if (!text || busy.current) return;
+    say({ role: "user", text, spoken: said === "spoken" });
+    setTurn((t) => ({ ...t, options: [], quick: [] }));
+    void run("Thinking…", said, () => koshApi.turn({ text, session_id: sessionId.current, choice }), async (err) => {
+      if (!isOfflineError(err)) return false;
+      if (!canLog || text.endsWith("?")) {
+        say({ role: "kosh", text: "You're offline, so I can't look that up. Ask me again when you're connected.", kind: "error" });
+      } else {
+        await offlineQueue.add(text);
+        setQueued(await offlineQueue.count());
+        say({ role: "kosh", text: "You're offline. I've saved that on this device and will add it to Capture when you're connected.", kind: "notice" });
+      }
+      return true;
+    });
+  }, [say, run, canLog]);
+
+  const upload = useCallback((file: File) => {
+    const waiting = turn.wantsFile ? sessionId.current : null;
+    say({ role: "user", text: `📎 ${file.name}` });
+    if (waiting) {
+      setTurn((t) => ({ ...t, options: [], quick: [] }));
+      void run("Filing the invoice…", "typed", () => koshApi.attach(file, waiting));
+      return;
+    }
+    setTurn(NO_TURN);
+    void run("Reading the document…", "typed", async () => {
+      const draft = await captureApi.document(file);
+      return koshApi.turn({ session_id: sessionId.current, draft_id: draft.id });
+    });
+  }, [say, run, turn.wantsFile]);
+
+  const toBox = useCallback((text: string) => setSeed({ text, at: Date.now(), append: true }), []);
+
+  const sendAudio = useCallback((blob: Blob | null) => {
+    if (!blob || blob.size < 1200) { // a tap, not an utterance
+      setPhase("idle");
+      toast.message("Hold the button (or Space) while you speak.");
+      return;
+    }
+    if (typing.current) {
+      if (busy.current) return;
+      busy.current = true;
+      setWorkingLabel("Writing down what you said…");
+      setPhase("working");
+      koshApi.transcribe(blob).then((r) => toBox(r.text)).catch((err: unknown) => toast.error(errorMessage(err)))
+        .finally(() => { busy.current = false; setPhase("idle"); });
+      return;
+    }
+    setTurn((t) => ({ ...t, options: [], quick: [] }));
+    void run("Listening back…", "spoken", () => koshApi.voice(blob, sessionId.current));
+  }, [run, toBox]);
+
+  const recorder = useRecorder((blob) => sendAudio(blob), () => setPhase("idle"));
+
+  const listen = useCallback(async (handsFree: boolean, toType = false) => {
+    if (busy.current) return;
+    typing.current = toType;
+    stopSpeaking();
+    if (!sarvamVoice) {
+      toast.message("Voice needs a Sarvam API key", { description: "Type instead. Everything else works the same." });
+      return;
+    }
+    if (await recorder.start({ handsFree })) setPhase("recording");
+  }, [sarvamVoice, recorder]);
+  useEffect(() => { listenRef.current = listen; });
+
+  const finishListening = useCallback(async () => {
+    sendAudio(await recorder.stop());
+  }, [recorder, sendAudio]);
+
+  const cancelListening = useCallback(() => {
+    recorder.cancel();
+    setPhase((p) => (p === "recording" ? "idle" : p));
+  }, [recorder]);
+
+  /** Put a conversation from the server on screen, with the entry that was half done in it. */
+  const show = useCallback((past: KoshCurrent) => {
+    setSession(past.session_id);
+    setMessages(past.turns.map((t) => ({ id: nextId(), role: t.role, text: t.text, kind: t.kind ?? undefined, spoken: t.spoken, answer: t.answer })));
+    setTurn({ ...NO_TURN, draft: past.draft, progress: past.progress, wantsFile: past.wants_file ?? false });
+  }, [setSession]);
+
+  const openPast = useCallback(async (id: string) => {
+    if (busy.current) return false;
+    cancelListening();
+    stopSpeaking();
+    try {
+      const past = await koshApi.openPast(id);
+      if (busy.current) return false;
+      show(past);
+      return true;
+    } catch (err) {
+      toast.error(errorMessage(err));
+      return false;
+    }
+  }, [cancelListening, show]);
+
+  const reset = useCallback(() => {
+    cancelListening();
+    stopSpeaking();
+    setSession(null);
+    setMessages([]);
+    setTurn(NO_TURN);
+  }, [cancelListening, setSession]);
+
+  /** Opening Mira always starts a new conversation; earlier ones are under Past conversations. */
+  const openFresh = useCallback(() => {
+    if (!isOpen && !busy.current) reset(); // a reply still on its way keeps its conversation
+    if (!inline) setOpen(true); // the Copilot page already shows the conversation
+  }, [isOpen, inline, reset]);
+
+  const open = useCallback((opts?: { listen?: boolean; text?: string }) => {
+    if (!allowed) return;
+    openFresh();
+    setSeed({ text: opts?.text ?? "", at: Date.now() });
+    if (opts?.listen) void listenRef.current(false, checkFirst);
+  }, [allowed, openFresh, checkFirst]);
+
+  const answerReminder = useCallback((id: string) => {
+    if (!allowed) return;
+    openFresh();
+    void run("One moment…", "typed", () => koshApi.turn({ session_id: sessionId.current, reminder_id: id }));
+  }, [allowed, openFresh, run]);
+
+  /** The Copilot page hosts the conversation itself, so the floating window steps aside. */
+
+  const close = useCallback(() => { cancelListening(); stopSpeaking(); setOpen(false); }, [cancelListening]);
+
+  const wake = useWakeWord({
+    enabled: allowed && wakeEnabled,
+    supported: sarvamVoice,
+    paused: phase !== "idle" || speaking || isOpen || micTaken,
+    onWake: (rest) => {
+      openFresh();
+      if (rest) send(rest, undefined, "spoken");
+      else void listenRef.current(true);
+    },
+  });
+
+  // Push-to-talk: hold Space anywhere outside a text field.
+  useEffect(() => {
+    if (!allowed) return;
+    const down = (e: KeyboardEvent) => {
+      if (e.code !== "Space" || e.repeat || e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return;
+      if (document.querySelector('[role="dialog"]') && !isOpen) return; // another dialog owns the keyboard
+      if (phase !== "idle") return;
+      e.preventDefault();
+      spaceHeld.current = true;
+      setHolding(true);
+      if (!inline) openFresh();
+      void listenRef.current(false, checkFirst);
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.code !== "Space" || !spaceHeld.current) return;
+      spaceHeld.current = false;
+      setHolding(false);
+      e.preventDefault();
+      if (phase === "recording") void finishListening();
+      else cancelListening();
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
+  }, [allowed, isOpen, inline, phase, checkFirst, openFresh, finishListening, cancelListening]);
+
+  // Offline queue: count on mount, flush whenever the connection returns.
+  useEffect(() => {
+    if (!canLog) return;
+    const flush = async () => {
+      try {
+        const { sent, attention } = await offlineQueue.flush();
+        if (sent > 0) {
+          toast.success(`${sent} offline capture${sent === 1 ? "" : "s"} synced`, attention ? { description: `${attention} need${attention === 1 ? "s" : ""} your attention in Capture.` } : undefined);
+          refresh();
+        }
+      } catch { /* still offline; try again on the next reconnect */ }
+      setQueued(await offlineQueue.count());
+    };
+    void flush();
+    window.addEventListener("online", flush);
+    return () => window.removeEventListener("online", flush);
+  }, [canLog, refresh]);
+
+  const setDraft = useCallback((draft: Draft) => setTurn((t) => ({ ...t, draft })), []);
+  const draftFinished = useCallback((draft: Draft, action: "confirmed" | "discarded") => {
+    setTurn({ ...NO_TURN, draft: action === "confirmed" ? draft : null });
+    say({ role: "kosh", kind: action === "confirmed" ? "done" : "discarded",
+      text: action === "discarded" ? "Okay, it's gone. Nothing was recorded." : draft.status === "posted" ? "Done. It's in your books." : "Done. It's waiting for approval." });
+  }, [say]);
+
+  const micProblem = recorder.state === "denied" ? "Microphone access is blocked. Allow it in your browser's site settings, or type instead."
+    : recorder.state === "unsupported" ? "This browser cannot record audio. Typing works everywhere." : null;
+
+  const value: KoshController = {
+    ...turn, messages, phase, workingLabel, level: recorder.level, seconds: recorder.seconds, maxSeconds: recorder.maxSeconds,
+    holding, speaking, micProblem, queued, canSpeakBack: messages.at(-1)?.role === "kosh" && messages.at(-1)?.kind !== "error",
+    isOpen, open, close, send, upload, answerReminder,
+    listen: () => void listen(true, checkFirst), finishListening: () => void finishListening(), cancelListening,
+    speakLast: () => void speakReply("stop"), hush: () => { stopSpeaking(); setSpeaking(false); },
+    reset, sessionId: shownSession, openPast, setDraft, draftFinished, seed, setInline,
+    voiceReplies, setVoiceReplies: (on) => { setVoicePref(on ? "1" : "0"); if (!on) stopSpeaking(); },
+    checkFirst, setCheckFirst: (on) => setCheckPref(on ? "1" : "0"),
+    wakeEnabled, setWakeEnabled: (on) => setWakePref(on ? "1" : "0"), wake,
+  };
+  const capture = useMemo<CaptureController>(() => ({ isOpen, open, close }), [isOpen, open, close]);
+
+  return (
+    <KoshContext.Provider value={value}>
+      <CaptureContext.Provider value={capture}>
+        {children}
+        {allowed && !inline && <KoshWindow />}
+      </CaptureContext.Provider>
+    </KoshContext.Provider>
+  );
+}
