@@ -1,0 +1,185 @@
+# KoshAI
+
+### Meet Mira. She looks after your Kosh.
+
+**Kosh** is your treasury. **Mira** is the voice that opens it.
+
+| | **Kosh** | **Mira** |
+|---|---|---|
+| **The name** | *Kosh* (कोष) means a treasury or storehouse | **M**emory and **I**ntelligence **R**epository of **A**nswers |
+| **What it is** | The place your business's money records are kept | The assistant you talk to |
+| **What it does for you** | Keeps your books, bills, payroll, contracts and approvals together, in a ledger that shows if anyone has tampered with it | Takes down what you spent or earned, and answers questions about your cash, dues and profit |
+
+**Just say it, in English, Hindi or Hinglish:**
+
+- "Hey Mira, who owes me money?"
+- "Paid 5,000 for office chairs"
+- "Ramesh ko 5000 diye" (paid Ramesh 5,000)
+
+**You stay in charge.** Mira prepares each entry and reads it back; nothing is recorded until you say yes.
+"Hey Mira" stays off until you switch it on in Voice settings. Every login needs your password and a code from
+your authenticator app. Mira supports your Chartered Accountant and does not replace them.
+
+---
+
+## For developers
+
+**A voice-first financial operating system for Indian founders and finance teams.** Say or type
+what happened ("Paid AWS dedh lakh from HDFC card") and KoshAI drafts the entry, checks it, routes
+it for approval and seals it in a tamper-evident ledger. Around that ledger sit payables,
+receivables, cards, payroll, claims, contracts, a CA copilot, continuous audit and workflows.
+
+> Models may **listen, read and suggest**. Only deterministic code may **decide, compute and record**.
+
+Every login needs a password **and** an authenticator-app code. Sensitive actions ask for the code
+again. Tenants are isolated by forced Postgres row-level security. Statutory rates, slabs, due dates
+and legal templates ship marked **unverified** until a Chartered Accountant or counsel attests them.
+
+---
+
+## Quick start (no Docker)
+
+Prerequisites: Python 3.12 with `apps/api/.venv`, Node.js 22 with `apps/web/node_modules`.
+
+```bash
+# 1. Database, migrations, regulatory corpus and API on :8000 (embedded PostgreSQL 16 in .data/)
+apps/api/.venv/bin/python scripts/dev.py
+
+# 2. In a second terminal: the web app on :3000
+cd apps/web && npm run dev
+```
+
+Open http://localhost:3000, create an account, scan the QR code with any authenticator app
+(Google Authenticator, Microsoft Authenticator, Authy, 1Password), and name your business.
+
+You don't need a key: without `KOSHAI_SARVAM_API_KEY`, the AI layer runs in a deterministic
+offline mode, and typed capture, rule checks and the SQL-grounded copilot all work. To use Sarvam
+speech, OCR and generation, put the key in `.env` at the repo root (see `.env.example`); only `scripts/dev.py`
+reads it, never the tests. `scripts/dev.py --no-ai` ignores the key, so testing costs nothing.
+
+**Credits.** With `KOSHAI_SARVAM_CREDIT_INR` set, the header shows roughly what is left and KoshAI stops calling
+Sarvam at `KOSHAI_SARVAM_STOP_AT_PERCENT` of it. After a top-up, raise the credit figure and restart. The same
+panel picks the chat model for the workspace (`koshai/ai/models.py`). It is an estimate from published prices (`koshai/ai/spend.py`), because
+Sarvam has no balance endpoint. If Sarvam's billing page differs, adjust `KOSHAI_SARVAM_SPENT_BEFORE_INR`.
+
+Emails such as invitations and signing links are printed to the API's console in development.
+
+## Checks
+
+```bash
+# Backend
+cd apps/api
+.venv/bin/ruff check koshai tests
+.venv/bin/pytest -q                 # real PostgreSQL per test session; -m live needs a Sarvam key
+
+# Frontend
+cd apps/web
+npx tsc --noEmit -p .
+npx eslint src
+npm test
+NEXT_DIST_DIR=.next-build npx next build   # don't share .next with a running `next dev`
+
+# Browser tests: system Chrome via playwright-core, against a running stack.
+# Use a fresh database (scripts/dev.py --data-dir <empty dir>) and capture the API's stdout
+# for the tests that read emails (--api-log).
+node e2e/smoke.mjs
+node e2e/capture.mjs
+node e2e/contracts.mjs  --api-log api.log
+node e2e/org.mjs        --api-log api.log
+node e2e/money.mjs
+node e2e/compliance.mjs
+node e2e/features.mjs   --api-log api.log   # tour of every area, incl. a second approver
+node e2e/kosh.mjs                           # the assistant: logging, asking, guardrails, "Hey Mira"
+node e2e/reminders.mjs                      # late details, reminders coming due, speak to type
+node e2e/dashboard.mjs                      # customisable dashboards and their versions
+node e2e/connect.mjs                        # connecting accounts: needs the API started with --practice-logins
+node e2e/tools.mjs                          # Mira does the work, and forms fill from one sentence
+node e2e/credits.mjs                        # credit panel and model selector: needs a key, spends nothing
+node e2e/live.mjs --clip speech.wav         # real Sarvam voice and layout: spends about 40 paise
+node e2e/transitions.mjs                    # every clickable, page, tab and overlay animates
+KOSHAI_WEB_URL=http://localhost:3000 node e2e/responsive_matrix.mjs
+# Running many at once hits the sign-up limit; start the test API with KOSHAI_AUTH_RATE_LIMIT_PER_MINUTE=200.
+```
+
+Status on 24 Dec 2026: backend suite 1396 passed, 5 skipped (live Sarvam tests need a key), 0 failed; ruff clean. Type-check, lint and production
+build are clean. The browser suites pass; `credits.mjs` (needs a key)
+and `live.mjs` (spends credits) were not re-run after reminders were added.
+
+---
+
+## Mira and dashboards
+
+**Mira** is one window for logging and asking, typed or spoken. It tracks what an entry still needs, asks one
+question at a time, offers options, and records only the exact version you said yes to. Off-topic requests are
+double-checked before a conversation is flagged. "Hey Mira" is off until a person switches it on.
+
+**Reminders.** For equipment, Mira also asks for the brand, serial number and invoice. Any answer can wait: "I don't
+remember, remind me later", "log it for now, remind me to upload the invoice after 5.5 hours". Times are read by rules
+(English, Hindi, Hinglish; one minute to one year ahead) and the exact time is said back. When a reminder is due, a card
+appears in the app and Mira asks the question again. A reminder never changes the books, and a file attached later is
+filed with its entry. Reminders show inside the app only, not by email or phone notification.
+
+**Speak to type.** Every chat box has a microphone. In Mira's window speaking sends at once, unless "Let me check my
+words first" is on in Voice settings. Elsewhere the words land in the box and nothing is sent.
+
+**Customise** (Home, Forecast summary, Organisation, Security overview, Audit summary) rearranges a dashboard by
+chat, with a live preview and saved versions. Rules in the browser (`apps/web/src/lib/dashboard`) do the work.
+Only when they cannot read a request does `POST /assistant/layout` ask Sarvam to reword it; the reworded commands
+pass through the same rules. That endpoint sees the request and card names, and cannot change workspace data. Versions are kept per person, per workspace, in that browser.
+
+## Modules
+
+| Area | What works | Web |
+|---|---|---|
+| Identity | Argon2id passwords, mandatory TOTP, recovery codes, step-up for sensitive actions, sessions list and revoke, scoped API keys | Sign-up, sign-in, settings |
+| Organisation | Entities, departments/cost centres, positions, reporting lines, custom roles, invitations (token kept out of the URL) | `/org`, `/invite/accept` |
+| Approvals | Solo self-approval (marked in the audit trail), maker-checker when a second approver joins, quorum, delegation, escalation | `/approvals` |
+| Ledger & accounting | Double-entry kernel in SQL, SHA-256 hash chain with an independent verifier, periods and checklist-driven close, year-end close, opening balances, FX rates, budgets, cost centres, forecast, ratios | Journal, chart of accounts, reports (TB, P&L, BS, cash flow, GL, Schedule III, budget vs actual, cost centres), `/ledger/close` |
+| Capture | Voice and text to a drafted journal with deterministic checks; Hinglish amounts; prompt-injection refusal; document capture | Capture dock, `/capture` |
+| Reminders | Missing details and invoices added after logging, natural-language times, snooze, in-app alerts; private to each person | `/reminders` |
+| Commerce | Vendors and customers, bank-change freeze with call-back and cooling-off, bills with GST and TDS, duplicate and 3-way match, payments with allocations, invoices, credit/debit notes, agings tied to the ledger, cards (last four digits only), statement import, reconciliation, subscriptions | `/payables`, `/receivables`, `/cards` |
+| Payroll | Effective-dated EPF/EPS/EDLI, ESI, PT, LWF, salary TDS (new regime), gratuity provision, Labour Codes wage definition, runs with approval, payslip PDFs, bank file, statutory dues | `/payroll` |
+| People | Expense claims (policy, receipts, duplicate detection, foreign currency), interest-free salary advances recovered through payroll | `/people` |
+| Contracts | Templates (unverified), §27 restraint-clause linter, approval, PDF, e-sign by email code | `/contracts`, `/sign` |
+| CA Copilot | Answers grounded in SQL and a versioned regulatory corpus, every figure and citation checked, grounding badges, CA checklist; compliance calendar from a profile; mark filings done; what-if (hire, turnover, fundraise); red flags; pre-audit brief PDF; CA attestation of corpus text | `/copilot`, `/compliance` |
+| Audit & trust | Continuous detectors, Benford, sampling, hash-chain check, auditor engagements, workspace export, crypto-shred offboarding, incidents and containment | `/audit`, `/trust` |
+| Mail, payments, banks & cards | Add any number of accounts from one list: Gmail and Outlook by sign-in, any mailbox by app password, Razorpay by sign-in or key, Stripe, and any other channel, bank or card by name. One transaction list with a one-step "Record". Personal mail is dropped unseen; look-alike and bank-change mail is held. Books export to Tally and Zoho. Setup: [docs/CONNECT.md](docs/CONNECT.md) | `/integrations` |
+| Platform | Event workflows (drafted from English or Hinglish, validated, dry-run, versioned), journal proposals that still need approval, SSRF-checked plugins with signed deliveries, MCP endpoint | `/workflows` |
+
+Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Engineering rules: [docs/ENGINEERING.md](docs/ENGINEERING.md) ·
+Frontend: [docs/FRONTEND.md](docs/FRONTEND.md) · Security: [docs/SECURITY.md](docs/SECURITY.md) · Plugins: [docs/PLUGINS.md](docs/PLUGINS.md) ·
+Deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+
+---
+
+## Not built yet
+
+**Needs credentials, a vendor or a human.** These fail closed until configured:
+- Live Sarvam calls (code and mocks exist; run `pytest -m live` with a key).
+- Sign in with Google, Microsoft or Razorpay needs a one-time registration ([docs/CONNECT.md](docs/CONNECT.md)). Tested only against practice providers so far.
+- Automatic bank feeds, automatic card feeds and Zoho Books live sync are not available; the app says what to use instead.
+- Aadhaar eSign provider, NBFC lending partner, card-issuer feeds.
+- Neon forensic branches, KMS (`KeyWrapper` is the seam), an SMTP provider, S3-compatible storage.
+- Penetration test, DAST run, load test, PITR drill.
+- CA and counsel verification of every statutory rule and template.
+
+**Not implemented:**
+- Passkeys / WebAuthn.
+- Breached-password check.
+- Email verification at sign-up.
+- Web push notifications.
+- Spoken copilot briefings: capture reads drafts back, but the copilot does not speak.
+- Live streaming capture in the browser: the dock records then uploads, while the `/capture/stream` WebSocket exists server-side.
+- A full-and-final settlement screen: the API exists.
+- DPDP data-principal request workflows beyond export and offboarding.
+- Multi-region failover.
+
+**Gaps found while building the screens:**
+- No endpoint to download a claim receipt, and advance recovery history is not exposed.
+- Draft claims and advances can't be edited or deleted.
+- Period close requires all-entity access.
+- Close packs have no detail view.
+- Capture's `ingest_document` has no `source` argument, so email-attachment drafts are labelled `document`.
+- One-time payroll components can't be edited in the run inputs UI.
+
+> **Before going live**, read section 8 of [docs/SECURITY.md](docs/SECURITY.md) (known gaps).
