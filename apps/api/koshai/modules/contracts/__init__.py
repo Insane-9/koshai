@@ -1,0 +1,1 @@
+"""Contracts: legal templates, Indian Contract Act §27 clause linter, and e-sign workflow."""
