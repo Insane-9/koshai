@@ -1,0 +1,365 @@
+@import "tailwindcss";
+
+/* =============================================================================
+   KoshAI design tokens
+   -----------------------------------------------------------------------------
+   Ink on warm paper, with one accent: kesar (saffron). Money is always set in
+   tabular mono; headlines and hero figures in a serif, like a bound ledger.
+   Semantic colours only — components never reach for raw palette values.
+   ============================================================================= */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --bg: #f7f5f0;
+  --surface: #ffffff;
+  --surface-2: #f2efe8;
+  --surface-3: #e9e5db;
+  --line: #e4dfd3;
+  --line-strong: #cfc8b8;
+  --ink: #16130e;
+  --ink-2: #4a453b;
+  --ink-3: #7b7466;
+  --ink-inverse: #fbfaf7;
+
+  --accent: #d9540b;
+  --accent-ink: #ffffff;
+  --accent-soft: #fdeede;
+  --accent-line: #f6c9a4;
+
+  --pos: #0b7a5b;
+  --pos-soft: #e2f4ec;
+  --neg: #b3213a;
+  --neg-soft: #fbe6ea;
+  --warn: #9a6400;
+  --warn-soft: #fbf0d4;
+  --info: #2f4bbf;
+  --info-soft: #e7ebfb;
+
+  --ring: #d9540b;
+  --shadow-sm: 0 1px 0 rgb(22 19 14 / 0.04), 0 1px 2px rgb(22 19 14 / 0.06);
+  --shadow-md: 0 1px 0 rgb(22 19 14 / 0.04), 0 8px 24px -8px rgb(22 19 14 / 0.14);
+  --shadow-lg: 0 2px 0 rgb(22 19 14 / 0.04), 0 24px 60px -20px rgb(22 19 14 / 0.28);
+  --grain: 0.035;
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: #0d0c0a;
+  --surface: #151310;
+  --surface-2: #1c1a16;
+  --surface-3: #26231e;
+  --line: #2a2721;
+  --line-strong: #3b372f;
+  --ink: #f4f0e7;
+  --ink-2: #c5bfb1;
+  --ink-3: #8f8879;
+  --ink-inverse: #16130e;
+
+  --accent: #ff8a3d;
+  --accent-ink: #1a0e04;
+  --accent-soft: #2b1a0d;
+  --accent-line: #5a3415;
+
+  --pos: #45d6a4;
+  --pos-soft: #0e2a21;
+  --neg: #ff7087;
+  --neg-soft: #33131a;
+  --warn: #f2b84b;
+  --warn-soft: #2e230c;
+  --info: #8ea2ff;
+  --info-soft: #161c3a;
+
+  --ring: #ff8a3d;
+  --shadow-sm: 0 1px 0 rgb(0 0 0 / 0.4);
+  --shadow-md: 0 12px 32px -12px rgb(0 0 0 / 0.7);
+  --shadow-lg: 0 32px 80px -24px rgb(0 0 0 / 0.85);
+  --grain: 0.06;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-ink-inverse: var(--ink-inverse);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-line: var(--accent-line);
+  --color-pos: var(--pos);
+  --color-pos-soft: var(--pos-soft);
+  --color-neg: var(--neg);
+  --color-neg-soft: var(--neg-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-ring: var(--ring);
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, "Segoe UI", "Noto Sans", "Noto Sans Devanagari", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-display: var(--font-display-serif), "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-rise: rise 0.5s var(--ease-out-expo) both;
+  --animate-fade: fade 0.3s ease-out both;
+  --animate-fade-out: fade-out 0.16s ease-in both;
+  --animate-pop: pop 0.26s var(--ease-out-expo) both;
+  --animate-pop-out: pop-out 0.16s ease-in both;
+  --animate-pulse-ring: pulse-ring 1.8s var(--ease-out-expo) infinite;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(6px) scale(0.975); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes pop-out {
+    from { opacity: 1; transform: none; }
+    to { opacity: 0; transform: translateY(4px) scale(0.98); }
+  }
+  @keyframes fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes fade-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+  @keyframes pulse-ring {
+    0% { transform: scale(0.9); opacity: 0.55; }
+    100% { transform: scale(1.9); opacity: 0; }
+  }
+  @keyframes shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+  }
+}
+
+@layer base {
+  * {
+    border-color: var(--line);
+  }
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "ss01", "cv11";
+    scroll-behavior: smooth;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100dvh;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--accent) 28%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  button, [role="button"], a, summary, label[for] {
+    cursor: pointer;
+  }
+  button:disabled, [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+  /* Everything that can be clicked eases between states and gives a little when pressed. */
+  a, button, summary, input, select, textarea, label, tr[tabindex],
+  :where([role="button"], [role="menuitem"], [role="option"], [role="tab"], [role="radio"], [role="switch"]) {
+    transition-duration: 160ms;
+    transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+  button:active:not(:disabled), [role="button"]:active, [role="menuitem"]:active {
+    scale: 0.97;
+  }
+  a:active, summary:active, label:has(input:not(:disabled)):active {
+    scale: 0.99;
+  }
+  tr[tabindex]:active {
+    background-color: var(--surface-3);
+  }
+  /* Disclosures open and close smoothly where the browser supports it. */
+  html {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    block-size: 0;
+    opacity: 0;
+    overflow: clip;
+    transition: block-size 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease-out, content-visibility 240ms allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+  /* Thin, quiet scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Outside the layers on purpose: a component's own `transition-colors` must not drop the press feedback. */
+a, button, summary, input, select, textarea, label, tr[tabindex],
+[role="button"], [role="menuitem"], [role="option"], [role="tab"], [role="radio"], [role="switch"] {
+  transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, box-shadow, opacity, filter, transform, translate, scale, rotate;
+}
+[data-leaving] * {
+  animation: none !important;
+  transition: none !important;
+}
+[data-leaving] [data-drawer] {
+  animation: drawer-out 0.18s ease-in both !important;
+}
+
+/* A tinted dashboard widget: re-point the surface tokens, so everything inside follows in light and dark. */
+[data-tone="accent"] { --surface: var(--accent-soft); --line: var(--accent-line); }
+[data-tone="pos"] { --surface: var(--pos-soft); --line: color-mix(in oklab, var(--pos) 28%, transparent); }
+[data-tone="info"] { --surface: var(--info-soft); --line: color-mix(in oklab, var(--info) 28%, transparent); }
+[data-tone="warn"] { --surface: var(--warn-soft); --line: color-mix(in oklab, var(--warn) 28%, transparent); }
+
+@layer utilities {
+  /* Money and anything that must align in columns */
+  /* Figures: the UI sans with tabular, lining numerals so columns of rupees align. */
+  .num {
+    font-variant-numeric: tabular-nums lining-nums;
+    font-feature-settings: "tnum", "lnum", "ss01";
+    letter-spacing: -0.005em;
+  }
+  /* Machine strings: hashes, setup keys, recovery codes, IDs. */
+  .code {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+  }
+  .display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    font-weight: 400;
+  }
+  .eyebrow {
+    font-size: 11px;
+    line-height: 16px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-weight: 600;
+    color: var(--ink-3);
+  }
+  /* Ruled ledger paper, used sparingly behind hero areas */
+  .ledger-rule {
+    background-image: repeating-linear-gradient(to bottom, transparent 0 27px, color-mix(in oklab, var(--line) 70%, transparent) 27px 28px);
+  }
+  /* Soft paper grain */
+  .grain::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: var(--grain);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+    mix-blend-mode: multiply;
+    border-radius: inherit;
+  }
+  .dark .grain::before {
+    mix-blend-mode: screen;
+  }
+  /* Perforated edge of a voucher / draft card */
+  .perforated {
+    --dot: 5px;
+    mask-image: radial-gradient(circle at var(--dot) 0, transparent var(--dot), #000 calc(var(--dot) + 0.5px));
+    mask-size: calc(var(--dot) * 3.2) 100%;
+    mask-position: calc(var(--dot) * -1) 0;
+  }
+  .skeleton {
+    background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 37%, var(--surface-2) 63%);
+    background-size: 400% 100%;
+    animation: var(--animate-shimmer);
+    border-radius: var(--radius-sm);
+  }
+  .stagger > * {
+    animation: var(--animate-rise);
+  }
+  .stagger > *:nth-child(2) { animation-delay: 40ms; }
+  .stagger > *:nth-child(3) { animation-delay: 80ms; }
+  .stagger > *:nth-child(4) { animation-delay: 120ms; }
+  .stagger > *:nth-child(5) { animation-delay: 160ms; }
+  .stagger > *:nth-child(6) { animation-delay: 200ms; }
+  .stagger > *:nth-child(n + 7) { animation-delay: 240ms; }
+}
+
+@keyframes sheet-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-5px); }
+  40%, 80% { transform: translateX(5px); }
+}
+@keyframes drawer-in {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+@keyframes dock-in {
+  from { opacity: 0; transform: translateY(28px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes dock-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(20px) scale(0.985); }
+}
+@keyframes sheet-out {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}
+@keyframes drawer-out {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
+}
+
+/* The arrow on every dropdown. Kept here because a class name cannot hold the spaces in an SVG. */
+select.select-arrow {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8272' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 10px center;
+  background-repeat: no-repeat;
+  background-size: 16px;
+}
+
+/* A box that was just filled by voice. */
+[data-filled] {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent) !important;
+  transition: box-shadow 0.4s ease, border-color 0.4s ease;
+}

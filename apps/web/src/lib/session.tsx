@@ -1,0 +1,110 @@
+"use client";
+
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from "react";
+import { api, ApiError, onUnauthenticated, setCsrfToken } from "@/lib/api";
+import { keepLayouts } from "@/lib/dashboard/versions";
+
+export interface SessionData {
+  user: { id: string; email: string; full_name: string };
+  workspace: { id: string; name: string; mode: string; status: string } | null;
+  role: string | null;
+  permissions: string[];
+  csrf_token: string | null;
+  step_up_fresh: boolean;
+  step_up_window_minutes: number;
+  ai_provider: "sarvam" | "offline" | string;
+}
+
+interface SessionContextValue {
+  session: SessionData | null;
+  loading: boolean;
+  can: (permission: string) => boolean;
+  refresh: () => Promise<SessionData | null>;
+  signOut: (everywhere?: boolean) => Promise<void>;
+}
+
+const SessionContext = createContext<SessionContextValue | null>(null);
+export const SESSION_KEY = ["session"] as const;
+
+export async function fetchSession(): Promise<SessionData | null> {
+  try {
+    const data = await api.get<SessionData>("/auth/session", undefined, { quiet401: true });
+    setCsrfToken(data.csrf_token);
+    return data;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      setCsrfToken(null);
+      return null;
+    }
+    throw error;
+  }
+}
+
+export function hasPermission(permissions: string[] | undefined, needed: string): boolean {
+  if (!permissions) return false;
+  if (permissions.includes("*") || permissions.includes(needed)) return true;
+  return permissions.includes(`${needed.split(".")[0]}.*`);
+}
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  const query = useQuery({ queryKey: SESSION_KEY, queryFn: fetchSession, staleTime: 60_000, retry: 1 });
+
+  useEffect(() => {
+    onUnauthenticated(() => {
+      setCsrfToken(null);
+      queryClient.setQueryData(SESSION_KEY, null);
+      const here = window.location.pathname + window.location.search;
+      const isPublic = /^\/(login|signup|forgot-password|reset-password|sign(?:[/?]|$)|invite\/|offline)/.test(here);
+      // A full page load on purpose: it discards every in-memory trace of the ended session.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      if (!isPublic) window.location.assign(`/login?next=${encodeURIComponent(here)}`);
+    });
+    return () => onUnauthenticated(null);
+  }, [queryClient]);
+
+  const refresh = useCallback(async () => {
+    const data = await fetchSession();
+    queryClient.setQueryData(SESSION_KEY, data);
+    return data;
+  }, [queryClient]);
+
+  const signOut = useCallback(
+    async (everywhere = false) => {
+      try {
+        await keepLayouts(() => api.post(everywhere ? "/auth/logout-all" : "/auth/logout", undefined, { quiet401: true }));
+      } finally {
+        setCsrfToken(null);
+        queryClient.setQueryData(SESSION_KEY, null);
+        queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "session" });
+        // A hard replace drops every in-memory trace of the previous user and prevents Back returning to an authenticated page.
+        window.location.replace("/login");
+      }
+    },
+    [queryClient],
+  );
+
+  const value = useMemo<SessionContextValue>(
+    () => ({
+      session: query.data ?? null,
+      loading: query.isPending,
+      can: (permission: string) => hasPermission(query.data?.permissions, permission),
+      refresh,
+      signOut,
+    }),
+    [query.data, query.isPending, refresh, signOut],
+  );
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}
+
+/** For shared pieces that also appear on pages without a session, such as the public signing page. */
+export function useOptionalSession(): SessionData | null {
+  return useContext(SessionContext)?.session ?? null;
+}
+
+export function useSession(): SessionContextValue {
+  const ctx = useContext(SessionContext);
+  if (!ctx) throw new Error("useSession must be used inside <SessionProvider>");
+  return ctx;
+}
