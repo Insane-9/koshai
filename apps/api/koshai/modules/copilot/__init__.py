@@ -1,0 +1,1 @@
+"""Personal CA Copilot: grounded financial Q&A, compliance calendar, red flags and pre-audit briefs."""
