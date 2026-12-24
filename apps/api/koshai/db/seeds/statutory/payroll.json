@@ -1,0 +1,1287 @@
+[
+ {
+  "code": "wages.definition",
+  "effective_from": "2014-09-01",
+  "effective_to": "2025-11-20",
+  "regime": "LEGACY_LABOUR",
+  "title": "Statutory wage base before the Labour Codes (component-wise basic wages)",
+  "params": {
+   "method": "component_flags"
+  },
+  "source_ref": "Employees' Provident Funds and Miscellaneous Provisions Act, 1952 s.2(b) and s.6; Payment of Gratuity Act, 1972 s.2(s)",
+  "verification_status": "unverified",
+  "notes": "Legacy treatment: the wage base is the sum of the pay components flagged as wages (basic, dearness allowance, retaining allowance). Allowances are not added back. Case law on universally-paid allowances (Surya Roshni, SC 2019) is NOT modelled; confirm with your CA.",
+  "version": 1
+ },
+ {
+  "code": "wages.definition",
+  "effective_from": "2025-11-21",
+  "regime": "LABOUR_CODES",
+  "title": "Uniform definition of wages under the Labour Codes (50% rule)",
+  "params": {
+   "method": "exclusion_cap",
+   "excluded_share_cap_bps": 5000,
+   "rounding": {
+    "add_back": {
+     "mode": "half_up",
+     "unit_minor": 1
+    }
+   }
+  },
+  "source_ref": "Code on Wages, 2019 s.2(y) first proviso; Code on Social Security, 2020 s.2(88); brought into force 21 November 2025",
+  "verification_status": "unverified",
+  "notes": "Excluded payments (clauses (a) to (i): HRA, conveyance, overtime, commission, bonus etc.) above one-half of all remuneration are added back to wages. 'All remuneration' is taken as the gross earnings of the wage month counted towards remuneration; gratuity and retrenchment compensation are outside the test. Unsure whether state rules or FAQs alter the basis; confirm with your CA.",
+  "version": 1
+ },
+ {
+  "code": "epf.contribution",
+  "effective_from": "2018-06-01",
+  "title": "EPF, EPS and EDLI contribution rates, statutory wage ceiling and administrative charges",
+  "params": {
+   "employee_rate_bps": 1200,
+   "employer_rate_bps": 1200,
+   "eps_rate_bps": 833,
+   "wage_ceiling_minor": 1500000,
+   "eps_wage_ceiling_minor": 1500000,
+   "edli_wage_ceiling_minor": 1500000,
+   "edli_rate_bps": 50,
+   "admin_rate_bps": 50,
+   "admin_minimum_per_establishment_minor": 50000,
+   "rounding": {
+    "contribution": {
+     "mode": "half_up",
+     "unit_minor": 100
+    },
+    "charges": {
+     "mode": "half_up",
+     "unit_minor": 100
+    }
+   },
+   "due": {
+    "day": 15,
+    "month_offset": 1
+   }
+  },
+  "source_ref": "EPF Scheme, 1952 paras 26A, 29, 30, 38; EPS, 1995 para 3; EDLI Scheme, 1976; notifications G.S.R. 609(E) (wage ceiling Rs 15,000 from 1 Sep 2014) and S.O. 2227(E)/2018 (administrative charges 0.50% from 1 Jun 2018)",
+  "verification_status": "unverified",
+  "notes": "Employer share 12% of which 8.33% of wages up to the EPS ceiling goes to EPS; EDLI 0.5% on wages up to the ceiling; administrative charges 0.5% of contribution wages, minimum Rs 500 per establishment per month. Unsure whether the rates or ceiling were re-notified under the Code on Social Security, 2020 after 21 Nov 2025; the 10% concessional rate for specified establishments is not modelled.",
+  "version": 1
+ },
+ {
+  "code": "esi.contribution",
+  "effective_from": "2019-07-01",
+  "effective_to": "2025-11-20",
+  "regime": "LEGACY_LABOUR",
+  "title": "ESI contribution rates and coverage wage threshold (ESI Act)",
+  "params": {
+   "employee_rate_bps": 75,
+   "employer_rate_bps": 325,
+   "wage_threshold_minor": 2100000,
+   "contribution_periods": [
+    {
+     "start_month": 4,
+     "end_month": 9
+    },
+    {
+     "start_month": 10,
+     "end_month": 3
+    }
+   ],
+   "continue_until_contribution_period_end": true,
+   "employee_exempt_daily_wage_minor": 17600,
+   "rounding": {
+    "contribution": {
+     "mode": "up",
+     "unit_minor": 100
+    }
+   },
+   "due": {
+    "day": 15,
+    "month_offset": 1
+   },
+   "wage_basis": "gross_earnings"
+  },
+  "source_ref": "Employees' State Insurance Act, 1948 s.2(22), s.39; ESI (Central) Rules, 1950 rules 50, 51, 52; notification G.S.R. 423(E) of 13 June 2019 (rates 0.75% / 3.25% from 1 July 2019)",
+  "verification_status": "unverified",
+  "notes": "Coverage threshold Rs 21,000 a month (Rs 25,000 for persons with disability is NOT modelled). An employee covered at the start of a contribution period stays covered until it ends. Employees with an average daily wage up to Rs 176 pay no employee share. Contributions are rounded up to the next rupee.",
+  "version": 1
+ },
+ {
+  "code": "esi.contribution",
+  "effective_from": "2025-11-21",
+  "regime": "LABOUR_CODES",
+  "title": "ESI contribution rates and coverage wage threshold (Code on Social Security)",
+  "params": {
+   "employee_rate_bps": 75,
+   "employer_rate_bps": 325,
+   "wage_threshold_minor": 2100000,
+   "contribution_periods": [
+    {
+     "start_month": 4,
+     "end_month": 9
+    },
+    {
+     "start_month": 10,
+     "end_month": 3
+    }
+   ],
+   "continue_until_contribution_period_end": true,
+   "employee_exempt_daily_wage_minor": 17600,
+   "rounding": {
+    "contribution": {
+     "mode": "up",
+     "unit_minor": 100
+    }
+   },
+   "due": {
+    "day": 15,
+    "month_offset": 1
+   },
+   "wage_basis": "statutory_wages"
+  },
+  "source_ref": "Code on Social Security, 2020 Chapter IV and s.2(88); in force 21 November 2025; rates as last notified under the ESI (Central) Rules, 1950",
+  "verification_status": "unverified",
+  "notes": "UNSURE: assumes the rates and the Rs 21,000 threshold continue unchanged and that contributions are computed on 'wages' as defined in the Code (50% rule) rather than on gross wages. Confirm with your CA before relying on post-21-Nov-2025 ESI figures.",
+  "version": 1
+ },
+ {
+  "code": "pt.slabs",
+  "jurisdiction": "IN-KA",
+  "effective_from": "2023-04-01",
+  "effective_to": "2025-03-31",
+  "title": "Professional tax on salary — KA",
+  "params": {
+   "levied": true,
+   "basis": "gross_earnings",
+   "deduction_months": null,
+   "slabs": [
+    {
+     "from_minor": 0,
+     "amount_minor": 0
+    },
+    {
+     "from_minor": 2500000,
+     "amount_minor": 20000
+    }
+   ],
+   "due": {
+    "day": 20,
+    "month_offset": 1
+   }
+  },
+  "source_ref": "Karnataka Tax on Professions, Trades, Callings and Employments Act, 1976, Schedule (as amended 2023)",
+  "verification_status": "unverified",
+  "notes": "Rs 200 a month for salary of Rs 25,000 and above; nil below.",
+  "version": 1
+ },
+ {
+  "code": "pt.slabs",
+  "jurisdiction": "IN-KA",
+  "effective_from": "2025-04-01",
+  "title": "Professional tax on salary — KA",
+  "params": {
+   "levied": true,
+   "basis": "gross_earnings",
+   "deduction_months": null,
+   "slabs": [
+    {
+     "from_minor": 0,
+     "amount_minor": 0
+    },
+    {
+     "from_minor": 2500000,
+     "amount_minor": 20000,
+     "month_amounts_minor": {
+      "2": 30000
+     }
+    }
+   ],
+   "due": {
+    "day": 20,
+    "month_offset": 1
+   }
+  },
+  "source_ref": "Karnataka Tax on Professions, Trades, Callings and Employments (Amendment) Act, 2025, Schedule",
+  "verification_status": "unverified",
+  "notes": "Rs 200 a month and Rs 300 for February (Rs 2,500 a year) for salary of Rs 25,000 and above. UNSURE about the February amount and its effective date; confirm against the gazette.",
+  "version": 1
+ },
+ {
+  "code": "pt.slabs",
+  "jurisdiction": "IN-MH",
+  "effective_from": "2023-04-01",
+  "title": "Professional tax on salary — MH",
+  "params": {
+   "levied": true,
+   "basis": "gross_earnings",
+   "deduction_months": null,
+   "slabs": [
+    {
+     "from_minor": 0,
+     "amount_minor": 0
+    },
+    {
+     "from_minor": 750001,
+     "amount_minor": 17500
+    },
+    {
+     "from_minor": 1000001,
+     "amount_minor": 20000,
+     "month_amounts_minor": {
+      "2": 30000
+     }
+    }
+   ],
+   "due": {
+    "day": "last",
+    "month_offset": 0
+   },
+   "slabs_by_gender": {
+    "female": [
+     {
+      "from_minor": 0,
+      "amount_minor": 0
+     },
+     {
+      "from_minor": 2500001,
+      "amount_minor": 20000,
+      "month_amounts_minor": {
+       "2": 30000
+      }
+     }
+    ]
+   }
+  },
+  "source_ref": "Maharashtra State Tax on Professions, Trades, Callings and Employments Act, 1975, Schedule I entry 1 (as amended with effect from 1 April 2023)",
+  "verification_status": "unverified",
+  "notes": "General: nil up to Rs 7,500; Rs 175 up to Rs 10,000; above that Rs 200 a month and Rs 300 in February. Women: nil up to Rs 25,000. The general slabs apply unless the employee is recorded as female. UNSURE about the payment due date (depends on the employer's annual liability).",
+  "version": 1
+ },
+ {
+  "code": "pt.slabs",
+  "jurisdiction": "IN-TG",
+  "effective_from": "2015-04-01",
+  "title": "Professional tax on salary — TG",
+  "params": {
+   "levied": true,
+   "basis": "gross_earnings",
+   "deduction_months": null,
+   "slabs": [
+    {
+     "from_minor": 0,
+     "amount_minor": 0
+    },
+    {
+     "from_minor": 1500001,
+     "amount_minor": 15000
+    },
+    {
+     "from_minor": 2000001,
+     "amount_minor": 20000
+    }
+   ],
+   "due": {
+    "day": 10,
+    "month_offset": 1
+   }
+  },
+  "source_ref": "Telangana Tax on Professions, Trades, Callings and Employments Act, 1987, First Schedule",
+  "verification_status": "unverified",
+  "notes": "Nil up to Rs 15,000; Rs 150 up to Rs 20,000; Rs 200 above. UNSURE whether the slabs were revised after 2015.",
+  "version": 1
+ },
+ {
+  "code": "pt.slabs",
+  "jurisdiction": "IN-DL",
+  "effective_from": "2000-01-01",
+  "title": "Professional tax on salary — DL",
+  "params": {
+   "levied": false
+  },
+  "source_ref": "No State enactment levies professional tax in the NCT of Delhi",
+  "verification_status": "unverified",
+  "notes": "Delhi does not levy professional tax on salaries.",
+  "version": 1
+ },
+ {
+  "code": "lwf.contribution",
+  "jurisdiction": "IN-KA",
+  "effective_from": "2017-04-01",
+  "effective_to": "2024-12-31",
+  "title": "Labour welfare fund contribution — KA",
+  "params": {
+   "levied": true,
+   "basis": "gross_earnings",
+   "frequency": "annual",
+   "deduction_months": [
+    12
+   ],
+   "slabs": [
+    {
+     "from_minor": 0,
+     "employee_minor": 2000,
+     "employer_minor": 4000
+    }
+   ],
+   "due": {
+    "day": 15,
+    "month_offset": 1
+   }
+  },
+  "source_ref": "Karnataka Labour Welfare Fund Act, 1965 s.7A",
+  "verification_status": "unverified",
+  "notes": "Rs 20 employee / Rs 40 employer, deducted from December wages, payable by 15 January.",
+  "version": 1
+ },
+ {
+  "code": "lwf.contribution",
+  "jurisdiction": "IN-KA",
+  "effective_from": "2025-01-01",
+  "title": "Labour welfare fund contribution — KA",
+  "params": {
+   "levied": true,
+   "basis": "gross_earnings",
+   "frequency": "annual",
+   "deduction_months": [
+    12
+   ],
+   "slabs": [
+    {
+     "from_minor": 0,
+     "employee_minor": 5000,
+     "employer_minor": 10000
+    }
+   ],
+   "due": {
+    "day": 15,
+    "month_offset": 1
+   }
+  },
+  "source_ref": "Karnataka Labour Welfare Fund (Amendment) Act, 2024, s.7A",
+  "verification_status": "unverified",
+  "notes": "Rs 50 employee / Rs 100 employer a year. UNSURE about the effective date of the revision.",
+  "version": 1
+ },
+ {
+  "code": "lwf.contribution",
+  "jurisdiction": "IN-MH",
+  "effective_from": "2010-01-01",
+  "effective_to": "2024-05-31",
+  "title": "Labour welfare fund contribution — MH",
+  "params": {
+   "levied": true,
+   "basis": "gross_earnings",
+   "frequency": "half_yearly",
+   "deduction_months": [
+    6,
+    12
+   ],
+   "slabs": [
+    {
+     "from_minor": 0,
+     "employee_minor": 600,
+     "employer_minor": 1800
+    },
+    {
+     "from_minor": 300001,
+     "employee_minor": 1200,
+     "employer_minor": 3600
+    }
+   ],
+   "due": {
+    "day": 15,
+    "month_offset": 1
+   }
+  },
+  "source_ref": "Maharashtra Labour Welfare Fund Act, 1953 s.6BB",
+  "verification_status": "unverified",
+  "notes": "Half-yearly (June and December wages).",
+  "version": 1
+ },
+ {
+  "code": "lwf.contribution",
+  "jurisdiction": "IN-MH",
+  "effective_from": "2024-06-01",
+  "title": "Labour welfare fund contribution — MH",
+  "params": {
+   "levied": true,
+   "basis": "gross_earnings",
+   "frequency": "half_yearly",
+   "deduction_months": [
+    6,
+    12
+   ],
+   "slabs": [
+    {
+     "from_minor": 0,
+     "employee_minor": 2500,
+     "employer_minor": 7500
+    }
+   ],
+   "due": {
+    "day": 15,
+    "month_offset": 1
+   }
+  },
+  "source_ref": "Maharashtra Labour Welfare Fund (Amendment) Act, 2024, s.6BB",
+  "verification_status": "unverified",
+  "notes": "UNSURE: amounts (Rs 25 employee / Rs 75 employer per half-year) and the effective date of the 2024 amendment are recalled from secondary sources; confirm against the gazette.",
+  "version": 1
+ },
+ {
+  "code": "lwf.contribution",
+  "jurisdiction": "IN-TG",
+  "effective_from": "2014-06-02",
+  "title": "Labour welfare fund contribution — TG",
+  "params": {
+   "levied": true,
+   "basis": "gross_earnings",
+   "frequency": "annual",
+   "deduction_months": [
+    12
+   ],
+   "slabs": [
+    {
+     "from_minor": 0,
+     "employee_minor": 200,
+     "employer_minor": 500
+    }
+   ],
+   "due": {
+    "day": 31,
+    "month_offset": 1
+   }
+  },
+  "source_ref": "Telangana Labour Welfare Fund Act, 1987 s.10",
+  "verification_status": "unverified",
+  "notes": "Rs 2 employee / Rs 5 employer a year, deducted in December, payable by 31 January.",
+  "version": 1
+ },
+ {
+  "code": "lwf.contribution",
+  "jurisdiction": "IN-DL",
+  "effective_from": "2000-01-01",
+  "title": "Labour welfare fund contribution — DL",
+  "params": {
+   "levied": true,
+   "basis": "gross_earnings",
+   "frequency": "half_yearly",
+   "deduction_months": [
+    6,
+    12
+   ],
+   "slabs": [
+    {
+     "from_minor": 0,
+     "employee_minor": 75,
+     "employer_minor": 225
+    }
+   ],
+   "due": {
+    "day": 15,
+    "month_offset": 1
+   }
+  },
+  "source_ref": "Bombay Labour Welfare Fund Act, 1953 as extended to Delhi, s.6BB",
+  "verification_status": "unverified",
+  "notes": "UNSURE: Rs 0.75 employee / Rs 2.25 employer per half-year; confirm applicability and amounts.",
+  "version": 1
+ },
+ {
+  "code": "gratuity.rules",
+  "effective_from": "2018-03-29",
+  "effective_to": "2025-11-20",
+  "regime": "LEGACY_LABOUR",
+  "title": "Gratuity: eligibility, formula and ceiling (Payment of Gratuity Act)",
+  "params": {
+   "formula": {
+    "days_wages_per_year": 15,
+    "month_divisor_days": 26,
+    "part_year_round_up_after_months": 6,
+    "accrual_months_per_year": 12
+   },
+   "ceiling_minor": 200000000,
+   "covered_employment_types": [
+    "permanent",
+    "fixed_term"
+   ],
+   "qualifying_exit_reasons": [
+    "resignation",
+    "termination",
+    "retirement",
+    "death",
+    "disablement",
+    "contract_end"
+   ],
+   "service_waiver_exit_reasons": [
+    "death",
+    "disablement"
+   ],
+   "forfeiture_exit_reasons": [
+    "termination"
+   ],
+   "rounding": {
+    "amount": {
+     "mode": "half_up",
+     "unit_minor": 100
+    },
+    "accrual": {
+     "mode": "half_up",
+     "unit_minor": 1
+    }
+   },
+   "eligibility": {
+    "permanent": {
+     "min_completed_years": 5,
+     "final_year_min_days": 240,
+     "pro_rata": false
+    },
+    "fixed_term": {
+     "min_completed_years": 5,
+     "final_year_min_days": 240,
+     "pro_rata": false
+    }
+   }
+  },
+  "source_ref": "Payment of Gratuity Act, 1972 s.2A, s.4(1), s.4(2), s.4(3), s.4(6); notification S.O. 1420(E) of 29 March 2018 (ceiling Rs 20 lakh)",
+  "verification_status": "unverified",
+  "notes": "Five years' continuous service except on death or disablement. 'final_year_min_days' = 240 encodes the view (s.2A read with Mettur Beardsell, Madras HC) that 4 years plus 240 days in the fifth year completes five years; courts differ, so this is a parameter. Days are counted as calendar days of service in the final year. Service beyond six months in the last year counts as a full year for the amount.",
+  "version": 1
+ },
+ {
+  "code": "gratuity.rules",
+  "effective_from": "2025-11-21",
+  "regime": "LABOUR_CODES",
+  "title": "Gratuity: eligibility, formula and ceiling (Code on Social Security)",
+  "params": {
+   "formula": {
+    "days_wages_per_year": 15,
+    "month_divisor_days": 26,
+    "part_year_round_up_after_months": 6,
+    "accrual_months_per_year": 12
+   },
+   "ceiling_minor": 200000000,
+   "covered_employment_types": [
+    "permanent",
+    "fixed_term"
+   ],
+   "qualifying_exit_reasons": [
+    "resignation",
+    "termination",
+    "retirement",
+    "death",
+    "disablement",
+    "contract_end"
+   ],
+   "service_waiver_exit_reasons": [
+    "death",
+    "disablement"
+   ],
+   "forfeiture_exit_reasons": [
+    "termination"
+   ],
+   "rounding": {
+    "amount": {
+     "mode": "half_up",
+     "unit_minor": 100
+    },
+    "accrual": {
+     "mode": "half_up",
+     "unit_minor": 1
+    }
+   },
+   "eligibility": {
+    "permanent": {
+     "min_completed_years": 5,
+     "final_year_min_days": 240,
+     "pro_rata": false
+    },
+    "fixed_term": {
+     "min_completed_months": 12,
+     "pro_rata": true,
+     "pro_rata_unit": "month",
+     "qualifying_exit_reasons": [
+      "contract_end"
+     ],
+     "otherwise": "permanent"
+    }
+   }
+  },
+  "source_ref": "Code on Social Security, 2020 s.53 (including second proviso and the fixed-term proviso to s.53(2)), s.2(34); in force 21 November 2025; ceiling as notified (Rs 20 lakh)",
+  "verification_status": "unverified",
+  "notes": "Fixed-term employees whose contract expires qualify pro rata after one year of service; permanent staff need five years except on death or disablement. UNSURE: the one-year minimum for fixed-term staff, the pro-rata unit (completed months / 12) and whether the 240-day reading survives under the Code. Gratuity may be forfeited on termination for misconduct at the employer's reasoned decision.",
+  "version": 1
+ },
+ {
+  "code": "tds.salary.slabs",
+  "key": "new",
+  "effective_from": "2024-04-01",
+  "effective_to": "2025-03-31",
+  "regime": "ITA_1961",
+  "title": "Salary TDS — new tax regime, tax year 2024-25",
+  "params": {
+   "tax_year_label": "2024-25",
+   "slabs": [
+    {
+     "from_minor": 0,
+     "rate_bps": 0
+    },
+    {
+     "from_minor": 30000000,
+     "rate_bps": 500
+    },
+    {
+     "from_minor": 70000000,
+     "rate_bps": 1000
+    },
+    {
+     "from_minor": 100000000,
+     "rate_bps": 1500
+    },
+    {
+     "from_minor": 120000000,
+     "rate_bps": 2000
+    },
+    {
+     "from_minor": 150000000,
+     "rate_bps": 3000
+    }
+   ],
+   "standard_deduction_minor": 7500000,
+   "rebate": {
+    "income_limit_minor": 70000000,
+    "max_rebate_minor": 2500000,
+    "marginal_relief": true
+   },
+   "surcharge": [
+    {
+     "above_minor": 500000000,
+     "rate_bps": 1000
+    },
+    {
+     "above_minor": 1000000000,
+     "rate_bps": 1500
+    },
+    {
+     "above_minor": 2000000000,
+     "rate_bps": 2500
+    }
+   ],
+   "surcharge_marginal_relief": true,
+   "cess_bps": 400,
+   "allows_declared_deductions": false,
+   "professional_tax_deductible": false,
+   "rounding": {
+    "taxable_income": {
+     "mode": "half_up",
+     "unit_minor": 1000
+    },
+    "annual_tax": {
+     "mode": "half_up",
+     "unit_minor": 1000
+    },
+    "monthly_tds": {
+     "mode": "half_up",
+     "unit_minor": 100
+    }
+   }
+  },
+  "source_ref": "Income-tax Act, 1961 s.115BAC(1A), s.16(ia), s.87A, s.192; Finance Act for FY 2024-25",
+  "verification_status": "unverified",
+  "notes": "Default regime. Rebate with marginal relief just above the income limit; cess 4%.",
+  "version": 1
+ },
+ {
+  "code": "tds.salary.slabs",
+  "key": "old",
+  "effective_from": "2024-04-01",
+  "effective_to": "2025-03-31",
+  "regime": "ITA_1961",
+  "title": "Salary TDS — old tax regime, tax year 2024-25",
+  "params": {
+   "tax_year_label": "2024-25",
+   "slabs": [
+    {
+     "from_minor": 0,
+     "rate_bps": 0
+    },
+    {
+     "from_minor": 25000000,
+     "rate_bps": 500
+    },
+    {
+     "from_minor": 50000000,
+     "rate_bps": 2000
+    },
+    {
+     "from_minor": 100000000,
+     "rate_bps": 3000
+    }
+   ],
+   "standard_deduction_minor": 5000000,
+   "rebate": {
+    "income_limit_minor": 50000000,
+    "max_rebate_minor": 1250000,
+    "marginal_relief": false
+   },
+   "surcharge": [
+    {
+     "above_minor": 500000000,
+     "rate_bps": 1000
+    },
+    {
+     "above_minor": 1000000000,
+     "rate_bps": 1500
+    },
+    {
+     "above_minor": 2000000000,
+     "rate_bps": 2500
+    },
+    {
+     "above_minor": 5000000000,
+     "rate_bps": 3700
+    }
+   ],
+   "surcharge_marginal_relief": true,
+   "cess_bps": 400,
+   "allows_declared_deductions": true,
+   "professional_tax_deductible": true,
+   "rounding": {
+    "taxable_income": {
+     "mode": "half_up",
+     "unit_minor": 1000
+    },
+    "annual_tax": {
+     "mode": "half_up",
+     "unit_minor": 1000
+    },
+    "monthly_tds": {
+     "mode": "half_up",
+     "unit_minor": 100
+    }
+   }
+  },
+  "source_ref": "Income-tax Act, 1961 First Schedule Part III rates, s.16, s.87A, s.192; Finance Act for FY 2024-25",
+  "verification_status": "unverified",
+  "notes": "Opt-in regime; declared exemptions/deductions and professional tax reduce taxable salary. Higher exemption slabs for senior and super-senior citizens are NOT modelled.",
+  "version": 1
+ },
+ {
+  "code": "tds.salary.slabs",
+  "key": "new",
+  "effective_from": "2025-04-01",
+  "effective_to": "2026-03-31",
+  "regime": "ITA_1961",
+  "title": "Salary TDS — new tax regime, tax year 2025-26",
+  "params": {
+   "tax_year_label": "2025-26",
+   "slabs": [
+    {
+     "from_minor": 0,
+     "rate_bps": 0
+    },
+    {
+     "from_minor": 40000000,
+     "rate_bps": 500
+    },
+    {
+     "from_minor": 80000000,
+     "rate_bps": 1000
+    },
+    {
+     "from_minor": 120000000,
+     "rate_bps": 1500
+    },
+    {
+     "from_minor": 160000000,
+     "rate_bps": 2000
+    },
+    {
+     "from_minor": 200000000,
+     "rate_bps": 2500
+    },
+    {
+     "from_minor": 240000000,
+     "rate_bps": 3000
+    }
+   ],
+   "standard_deduction_minor": 7500000,
+   "rebate": {
+    "income_limit_minor": 120000000,
+    "max_rebate_minor": 6000000,
+    "marginal_relief": true
+   },
+   "surcharge": [
+    {
+     "above_minor": 500000000,
+     "rate_bps": 1000
+    },
+    {
+     "above_minor": 1000000000,
+     "rate_bps": 1500
+    },
+    {
+     "above_minor": 2000000000,
+     "rate_bps": 2500
+    }
+   ],
+   "surcharge_marginal_relief": true,
+   "cess_bps": 400,
+   "allows_declared_deductions": false,
+   "professional_tax_deductible": false,
+   "rounding": {
+    "taxable_income": {
+     "mode": "half_up",
+     "unit_minor": 1000
+    },
+    "annual_tax": {
+     "mode": "half_up",
+     "unit_minor": 1000
+    },
+    "monthly_tds": {
+     "mode": "half_up",
+     "unit_minor": 100
+    }
+   }
+  },
+  "source_ref": "Income-tax Act, 1961 s.115BAC(1A), s.16(ia), s.87A, s.192; Finance Act for FY 2025-26",
+  "verification_status": "unverified",
+  "notes": "Default regime. Rebate with marginal relief just above the income limit; cess 4%.",
+  "version": 1
+ },
+ {
+  "code": "tds.salary.slabs",
+  "key": "old",
+  "effective_from": "2025-04-01",
+  "effective_to": "2026-03-31",
+  "regime": "ITA_1961",
+  "title": "Salary TDS — old tax regime, tax year 2025-26",
+  "params": {
+   "tax_year_label": "2025-26",
+   "slabs": [
+    {
+     "from_minor": 0,
+     "rate_bps": 0
+    },
+    {
+     "from_minor": 25000000,
+     "rate_bps": 500
+    },
+    {
+     "from_minor": 50000000,
+     "rate_bps": 2000
+    },
+    {
+     "from_minor": 100000000,
+     "rate_bps": 3000
+    }
+   ],
+   "standard_deduction_minor": 5000000,
+   "rebate": {
+    "income_limit_minor": 50000000,
+    "max_rebate_minor": 1250000,
+    "marginal_relief": false
+   },
+   "surcharge": [
+    {
+     "above_minor": 500000000,
+     "rate_bps": 1000
+    },
+    {
+     "above_minor": 1000000000,
+     "rate_bps": 1500
+    },
+    {
+     "above_minor": 2000000000,
+     "rate_bps": 2500
+    },
+    {
+     "above_minor": 5000000000,
+     "rate_bps": 3700
+    }
+   ],
+   "surcharge_marginal_relief": true,
+   "cess_bps": 400,
+   "allows_declared_deductions": true,
+   "professional_tax_deductible": true,
+   "rounding": {
+    "taxable_income": {
+     "mode": "half_up",
+     "unit_minor": 1000
+    },
+    "annual_tax": {
+     "mode": "half_up",
+     "unit_minor": 1000
+    },
+    "monthly_tds": {
+     "mode": "half_up",
+     "unit_minor": 100
+    }
+   }
+  },
+  "source_ref": "Income-tax Act, 1961 First Schedule Part III rates, s.16, s.87A, s.192; Finance Act for FY 2025-26",
+  "verification_status": "unverified",
+  "notes": "Opt-in regime; declared exemptions/deductions and professional tax reduce taxable salary. Higher exemption slabs for senior and super-senior citizens are NOT modelled.",
+  "version": 1
+ },
+ {
+  "code": "tds.salary.slabs",
+  "key": "new",
+  "effective_from": "2026-04-01",
+  "effective_to": "2027-03-31",
+  "regime": "ITA_2025",
+  "title": "Salary TDS — new tax regime, tax year 2026-27",
+  "params": {
+   "tax_year_label": "2026-27",
+   "slabs": [
+    {
+     "from_minor": 0,
+     "rate_bps": 0
+    },
+    {
+     "from_minor": 40000000,
+     "rate_bps": 500
+    },
+    {
+     "from_minor": 80000000,
+     "rate_bps": 1000
+    },
+    {
+     "from_minor": 120000000,
+     "rate_bps": 1500
+    },
+    {
+     "from_minor": 160000000,
+     "rate_bps": 2000
+    },
+    {
+     "from_minor": 200000000,
+     "rate_bps": 2500
+    },
+    {
+     "from_minor": 240000000,
+     "rate_bps": 3000
+    }
+   ],
+   "standard_deduction_minor": 7500000,
+   "rebate": {
+    "income_limit_minor": 120000000,
+    "max_rebate_minor": 6000000,
+    "marginal_relief": true
+   },
+   "surcharge": [
+    {
+     "above_minor": 500000000,
+     "rate_bps": 1000
+    },
+    {
+     "above_minor": 1000000000,
+     "rate_bps": 1500
+    },
+    {
+     "above_minor": 2000000000,
+     "rate_bps": 2500
+    }
+   ],
+   "surcharge_marginal_relief": true,
+   "cess_bps": 400,
+   "allows_declared_deductions": false,
+   "professional_tax_deductible": false,
+   "rounding": {
+    "taxable_income": {
+     "mode": "half_up",
+     "unit_minor": 1000
+    },
+    "annual_tax": {
+     "mode": "half_up",
+     "unit_minor": 1000
+    },
+    "monthly_tds": {
+     "mode": "half_up",
+     "unit_minor": 100
+    }
+   }
+  },
+  "source_ref": "Income-tax Act, 2025 (in force 1 April 2026) read with the Income-tax Rules, 2026 and the Finance Act, 2026",
+  "verification_status": "unverified",
+  "notes": "UNSURE: slabs, standard deduction, rebate and surcharge are carried forward from FY 2025-26; the section numbers of the 2025 Act and any change made by the Finance Act, 2026 have NOT been checked. Confirm with your CA before running payroll for tax year 2026-27.",
+  "version": 1
+ },
+ {
+  "code": "tds.salary.slabs",
+  "key": "old",
+  "effective_from": "2026-04-01",
+  "effective_to": "2027-03-31",
+  "regime": "ITA_2025",
+  "title": "Salary TDS — old tax regime, tax year 2026-27",
+  "params": {
+   "tax_year_label": "2026-27",
+   "slabs": [
+    {
+     "from_minor": 0,
+     "rate_bps": 0
+    },
+    {
+     "from_minor": 25000000,
+     "rate_bps": 500
+    },
+    {
+     "from_minor": 50000000,
+     "rate_bps": 2000
+    },
+    {
+     "from_minor": 100000000,
+     "rate_bps": 3000
+    }
+   ],
+   "standard_deduction_minor": 5000000,
+   "rebate": {
+    "income_limit_minor": 50000000,
+    "max_rebate_minor": 1250000,
+    "marginal_relief": false
+   },
+   "surcharge": [
+    {
+     "above_minor": 500000000,
+     "rate_bps": 1000
+    },
+    {
+     "above_minor": 1000000000,
+     "rate_bps": 1500
+    },
+    {
+     "above_minor": 2000000000,
+     "rate_bps": 2500
+    },
+    {
+     "above_minor": 5000000000,
+     "rate_bps": 3700
+    }
+   ],
+   "surcharge_marginal_relief": true,
+   "cess_bps": 400,
+   "allows_declared_deductions": true,
+   "professional_tax_deductible": true,
+   "rounding": {
+    "taxable_income": {
+     "mode": "half_up",
+     "unit_minor": 1000
+    },
+    "annual_tax": {
+     "mode": "half_up",
+     "unit_minor": 1000
+    },
+    "monthly_tds": {
+     "mode": "half_up",
+     "unit_minor": 100
+    }
+   }
+  },
+  "source_ref": "Income-tax Act, 2025 (in force 1 April 2026) read with the Income-tax Rules, 2026 and the Finance Act, 2026",
+  "verification_status": "unverified",
+  "notes": "UNSURE: carried forward from FY 2025-26; not checked against the 2025 Act or the Finance Act, 2026. Higher exemption slabs for senior and super-senior citizens are NOT modelled.",
+  "version": 1
+ },
+ {
+  "code": "tds.salary.regime_election",
+  "effective_from": "2023-04-01",
+  "effective_to": "2026-03-31",
+  "regime": "ITA_1961",
+  "title": "Choice of tax regime for salary TDS and mid-year switching (1961 Act)",
+  "params": {
+   "default_option": "new",
+   "options": [
+    "new",
+    "old"
+   ],
+   "employee_may_switch_during_tax_year": false,
+   "switch_at_return_filing_allowed": true
+  },
+  "source_ref": "Income-tax Act, 1961 s.115BAC(6), s.192; CBDT Circular No. 04/2023 dated 5 April 2023",
+  "verification_status": "unverified",
+  "notes": "The employee intimates the employer once for the year; the intimation cannot be changed during the year for TDS, though the employee may choose differently when filing the return.",
+  "version": 1
+ },
+ {
+  "code": "tds.salary.regime_election",
+  "effective_from": "2026-04-01",
+  "regime": "ITA_2025",
+  "title": "Choice of tax regime for salary TDS and mid-year switching (2025 Act)",
+  "params": {
+   "default_option": "new",
+   "options": [
+    "new",
+    "old"
+   ],
+   "employee_may_switch_during_tax_year": false,
+   "switch_at_return_filing_allowed": true
+  },
+  "source_ref": "Income-tax Act, 2025 (salary TDS provisions) read with the Income-tax Rules, 2026",
+  "verification_status": "unverified",
+  "notes": "UNSURE: assumes the once-a-year intimation rule of CBDT Circular 04/2023 continues under the 2025 Act.",
+  "version": 1
+ },
+ {
+  "code": "tds.salary.deposit",
+  "effective_from": "2010-04-01",
+  "effective_to": "2026-03-31",
+  "regime": "ITA_1961",
+  "title": "Due date for depositing salary TDS (1961 Act)",
+  "params": {
+   "due": {
+    "day": 7,
+    "month_offset": 1
+   },
+   "due_by_wage_month": {
+    "3": {
+     "day": 30,
+     "month_offset": 1
+    }
+   }
+  },
+  "source_ref": "Income-tax Rules, 1962 rule 30(2)",
+  "verification_status": "unverified",
+  "notes": "7th of the following month; 30 April for tax deducted in March.",
+  "version": 1
+ },
+ {
+  "code": "tds.salary.deposit",
+  "effective_from": "2026-04-01",
+  "regime": "ITA_2025",
+  "title": "Due date for depositing salary TDS (2025 Act)",
+  "params": {
+   "due": {
+    "day": 7,
+    "month_offset": 1
+   },
+   "due_by_wage_month": {
+    "3": {
+     "day": 30,
+     "month_offset": 1
+    }
+   }
+  },
+  "source_ref": "Income-tax Rules, 2026 (time of payment of tax deducted at source)",
+  "verification_status": "unverified",
+  "notes": "UNSURE: assumes the dates of rule 30 of the 1962 Rules continue under the 2026 Rules.",
+  "version": 1
+ },
+ {
+  "code": "tds.salary.exemption",
+  "key": "gratuity",
+  "effective_from": "2023-04-01",
+  "effective_to": "2026-03-31",
+  "regime": "ITA_1961",
+  "title": "Exempt limit for gratuity received on leaving service (1961 Act)",
+  "params": {
+   "exempt_limit_minor": 200000000
+  },
+  "source_ref": "Income-tax Act, 1961 s.10(10)(ii); notification S.O. 1213(E) of 8 March 2019",
+  "verification_status": "unverified",
+  "notes": "Lifetime limit for non-government employees; other limbs of the exemption are not computed.",
+  "version": 1
+ },
+ {
+  "code": "tds.salary.exemption",
+  "key": "gratuity",
+  "effective_from": "2026-04-01",
+  "regime": "ITA_2025",
+  "title": "Exempt limit for gratuity received on leaving service (2025 Act)",
+  "params": {
+   "exempt_limit_minor": 200000000
+  },
+  "source_ref": "Income-tax Act, 2025, Schedule of exempt salary receipts",
+  "verification_status": "unverified",
+  "notes": "UNSURE: limit carried forward from the 1961 Act; provision reference not checked.",
+  "version": 1
+ },
+ {
+  "code": "tds.salary.exemption",
+  "key": "leave_encashment",
+  "effective_from": "2023-04-01",
+  "effective_to": "2026-03-31",
+  "regime": "ITA_1961",
+  "title": "Exempt limit for leave encashment received on leaving service (1961 Act)",
+  "params": {
+   "exempt_limit_minor": 250000000
+  },
+  "source_ref": "Income-tax Act, 1961 s.10(10AA)(ii); notification S.O. 2276(E) of 24 May 2023",
+  "verification_status": "unverified",
+  "notes": "Lifetime limit for non-government employees; other limbs of the exemption are not computed.",
+  "version": 1
+ },
+ {
+  "code": "tds.salary.exemption",
+  "key": "leave_encashment",
+  "effective_from": "2026-04-01",
+  "regime": "ITA_2025",
+  "title": "Exempt limit for leave encashment received on leaving service (2025 Act)",
+  "params": {
+   "exempt_limit_minor": 250000000
+  },
+  "source_ref": "Income-tax Act, 2025, Schedule of exempt salary receipts",
+  "verification_status": "unverified",
+  "notes": "UNSURE: limit carried forward from the 1961 Act; provision reference not checked.",
+  "version": 1
+ },
+ {
+  "code": "overtime.rate",
+  "effective_from": "2014-09-01",
+  "effective_to": "2025-11-20",
+  "regime": "LEGACY_LABOUR",
+  "title": "Overtime wage rate (Factories Act)",
+  "params": {
+   "multiplier_bps": 20000,
+   "wage_basis": "gross_rate",
+   "monthly_divisor_days": 26,
+   "hours_per_day": 8,
+   "rounding": {
+    "amount": {
+     "mode": "half_up",
+     "unit_minor": 1
+    }
+   }
+  },
+  "source_ref": "Factories Act, 1948 s.59",
+  "verification_status": "unverified",
+  "notes": "Twice the ordinary rate of wages. UNSURE: the 26-day / 8-hour divisor is a common convention, and applicability outside factories depends on the State shops and establishments law.",
+  "version": 1
+ },
+ {
+  "code": "overtime.rate",
+  "effective_from": "2025-11-21",
+  "regime": "LABOUR_CODES",
+  "title": "Overtime wage rate (Labour Codes)",
+  "params": {
+   "multiplier_bps": 20000,
+   "wage_basis": "gross_rate",
+   "monthly_divisor_days": 26,
+   "hours_per_day": 8,
+   "rounding": {
+    "amount": {
+     "mode": "half_up",
+     "unit_minor": 1
+    }
+   }
+  },
+  "source_ref": "Code on Wages, 2019 s.14; Occupational Safety, Health and Working Conditions Code, 2020 s.27",
+  "verification_status": "unverified",
+  "notes": "Not less than twice the rate of wages. UNSURE about the divisor convention under the Central/State rules.",
+  "version": 1
+ },
+ {
+  "code": "minimum_wage.reference",
+  "effective_from": "2019-07-01",
+  "title": "National floor-level minimum wage (reference for the full-and-final check)",
+  "params": {
+   "daily_rate_minor": 17800,
+   "monthly_divisor_days": 26,
+   "basis": "gross_rate",
+   "binding": false
+  },
+  "source_ref": "Ministry of Labour and Employment advisory on National Floor Level Minimum Wage (Rs 178 a day, 2019); Code on Wages, 2019 s.9 (floor wage)",
+  "verification_status": "unverified",
+  "notes": "UNSURE and deliberately conservative: this is the advisory national floor, not the scheduled-employment minimum wage that binds an employer. State / zone / skill-specific rates are NOT seeded; add them as state-keyed rows of this rule after checking the current notification.",
+  "version": 1
+ }
+]

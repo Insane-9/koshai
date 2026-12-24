@@ -1,0 +1,1066 @@
+[
+ {
+  "code": "compliance.due",
+  "key": "gstr1_monthly",
+  "jurisdiction": "IN",
+  "effective_from": "2021-01-01",
+  "title": "GSTR-1 (monthly) — outward supplies",
+  "params": {
+   "family": "gst_returns",
+   "authority": "GSTN",
+   "form": "GSTR-1",
+   "applies": {
+    "requires": {
+     "gst_registered": true,
+     "gst_filing": [
+      "monthly"
+     ]
+    }
+   },
+   "schedule": {
+    "type": "monthly",
+    "day": 11,
+    "month_offset": 1
+   },
+   "basis": "11th of the month following the tax period"
+  },
+  "source_ref": "CGST Act, 2017 s.37; Notification No. 83/2020-Central Tax",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it.",
+  "regime": "GST"
+ },
+ {
+  "code": "compliance.due",
+  "key": "gstr1_qrmp",
+  "jurisdiction": "IN",
+  "effective_from": "2021-01-01",
+  "title": "GSTR-1 (quarterly, QRMP) — outward supplies",
+  "params": {
+   "family": "gst_returns",
+   "authority": "GSTN",
+   "form": "GSTR-1",
+   "applies": {
+    "requires": {
+     "gst_registered": true,
+     "gst_filing": [
+      "qrmp"
+     ]
+    }
+   },
+   "schedule": {
+    "type": "quarterly",
+    "day": 13,
+    "month_offset": 1
+   },
+   "basis": "13th of the month following the quarter"
+  },
+  "source_ref": "CGST Act, 2017 s.37; Notification No. 83/2020-Central Tax",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it.",
+  "regime": "GST"
+ },
+ {
+  "code": "compliance.due",
+  "key": "gstr3b_monthly",
+  "jurisdiction": "IN",
+  "effective_from": "2021-01-01",
+  "title": "GSTR-3B (monthly) — summary return and tax payment",
+  "params": {
+   "family": "gst_returns",
+   "authority": "GSTN",
+   "form": "GSTR-3B",
+   "applies": {
+    "requires": {
+     "gst_registered": true,
+     "gst_filing": [
+      "monthly"
+     ]
+    }
+   },
+   "schedule": {
+    "type": "monthly",
+    "day": 20,
+    "month_offset": 1
+   },
+   "basis": "20th of the month following the tax period"
+  },
+  "source_ref": "CGST Act, 2017 s.39(1); CGST Rules, 2017 rule 61",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it.",
+  "regime": "GST"
+ },
+ {
+  "code": "compliance.due",
+  "key": "gstr3b_qrmp",
+  "jurisdiction": "IN-KA",
+  "effective_from": "2021-01-01",
+  "title": "GSTR-3B (quarterly, QRMP) — summary return",
+  "params": {
+   "family": "gst_returns",
+   "authority": "GSTN",
+   "form": "GSTR-3B",
+   "applies": {
+    "requires": {
+     "gst_registered": true,
+     "gst_filing": [
+      "qrmp"
+     ]
+    }
+   },
+   "schedule": {
+    "type": "quarterly",
+    "day": 22,
+    "month_offset": 1
+   },
+   "basis": "22nd of the month following the quarter for the State group that includes this State"
+  },
+  "source_ref": "CGST Rules, 2017 rule 61(1)(ii); Notification No. 76/2020-Central Tax",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. The quarterly GSTR-3B date depends on the State group (22nd or 24th); only this State is on file.",
+  "regime": "GST"
+ },
+ {
+  "code": "compliance.due",
+  "key": "gstr3b_qrmp",
+  "jurisdiction": "IN-MH",
+  "effective_from": "2021-01-01",
+  "title": "GSTR-3B (quarterly, QRMP) — summary return",
+  "params": {
+   "family": "gst_returns",
+   "authority": "GSTN",
+   "form": "GSTR-3B",
+   "applies": {
+    "requires": {
+     "gst_registered": true,
+     "gst_filing": [
+      "qrmp"
+     ]
+    }
+   },
+   "schedule": {
+    "type": "quarterly",
+    "day": 22,
+    "month_offset": 1
+   },
+   "basis": "22nd of the month following the quarter for the State group that includes this State"
+  },
+  "source_ref": "CGST Rules, 2017 rule 61(1)(ii); Notification No. 76/2020-Central Tax",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. The quarterly GSTR-3B date depends on the State group (22nd or 24th); only this State is on file.",
+  "regime": "GST"
+ },
+ {
+  "code": "compliance.due",
+  "key": "gst_pmt06",
+  "jurisdiction": "IN",
+  "effective_from": "2021-01-01",
+  "title": "GST monthly tax payment under QRMP (PMT-06)",
+  "params": {
+   "family": "gst_returns",
+   "authority": "GSTN",
+   "form": "PMT-06",
+   "applies": {
+    "requires": {
+     "gst_registered": true,
+     "gst_filing": [
+      "qrmp"
+     ]
+    }
+   },
+   "schedule": {
+    "type": "monthly",
+    "day": 25,
+    "month_offset": 1,
+    "skip_period_months": [
+     3,
+     6,
+     9,
+     12
+    ]
+   },
+   "basis": "25th of the following month, for the first two months of each quarter"
+  },
+  "source_ref": "CGST Rules, 2017 rule 61(1)(iii)",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it.",
+  "regime": "GST"
+ },
+ {
+  "code": "compliance.due",
+  "key": "gst_cmp08",
+  "jurisdiction": "IN",
+  "effective_from": "2019-04-01",
+  "title": "GST composition quarterly payment (CMP-08)",
+  "params": {
+   "family": "gst_returns",
+   "authority": "GSTN",
+   "form": "CMP-08",
+   "applies": {
+    "requires": {
+     "gst_registered": true,
+     "gst_filing": [
+      "composition"
+     ]
+    }
+   },
+   "schedule": {
+    "type": "quarterly",
+    "day": 18,
+    "month_offset": 1
+   },
+   "basis": "18th of the month following the quarter"
+  },
+  "source_ref": "CGST Rules, 2017 rule 62",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it.",
+  "regime": "GST"
+ },
+ {
+  "code": "compliance.due",
+  "key": "gstr9",
+  "jurisdiction": "IN",
+  "effective_from": "2018-04-01",
+  "title": "GSTR-9 annual return",
+  "params": {
+   "family": "gst_returns",
+   "authority": "GSTN",
+   "form": "GSTR-9",
+   "applies": {
+    "requires": {
+     "gst_registered": true,
+     "gst_filing": [
+      "monthly",
+      "qrmp"
+     ]
+    },
+    "min_turnover_minor": 2000000000
+   },
+   "schedule": {
+    "type": "annual",
+    "month": 12,
+    "day": 31,
+    "year_offset": 0
+   },
+   "basis": "31 December following the financial year, for aggregate turnover above the exemption limit"
+  },
+  "source_ref": "CGST Act, 2017 s.44; CGST Rules, 2017 rule 80",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. The exemption for small taxpayers is notified year by year; the turnover limit here is the commonly notified one and must be confirmed for the year.",
+  "regime": "GST"
+ },
+ {
+  "code": "compliance.due",
+  "key": "tds_deposit",
+  "jurisdiction": "IN",
+  "effective_from": "2010-04-01",
+  "title": "TDS deposit for the month",
+  "params": {
+   "family": "tds_deposit",
+   "authority": "Income Tax Department",
+   "form": "Challan ITNS 281",
+   "applies": {
+    "requires": {
+     "tds_deductor": true
+    }
+   },
+   "schedule": {
+    "type": "monthly",
+    "day": 7,
+    "month_offset": 1,
+    "overrides": {
+     "3": {
+      "day": 30,
+      "month_offset": 1
+     }
+    }
+   },
+   "basis": "7th of the following month; 30 April for tax deducted in March"
+  },
+  "source_ref": "Income-tax Rules, 1962 rule 30(2)",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it.",
+  "effective_to": "2026-03-31",
+  "regime": "ITA_1961"
+ },
+ {
+  "code": "compliance.due",
+  "key": "tds_return",
+  "jurisdiction": "IN",
+  "effective_from": "2010-04-01",
+  "title": "Quarterly TDS statement",
+  "params": {
+   "family": "tds_return",
+   "authority": "Income Tax Department",
+   "form": "24Q / 26Q",
+   "applies": {
+    "requires": {
+     "tds_deductor": true
+    }
+   },
+   "schedule": {
+    "type": "quarterly",
+    "by_quarter_end_month": {
+     "6": {
+      "month": 7,
+      "day": 31
+     },
+     "9": {
+      "month": 10,
+      "day": 31
+     },
+     "12": {
+      "month": 1,
+      "day": 31
+     },
+     "3": {
+      "month": 5,
+      "day": 31
+     }
+    }
+   },
+   "basis": "31 July, 31 October, 31 January and 31 May for the four quarters"
+  },
+  "source_ref": "Income-tax Rules, 1962 rule 31A(2)",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it.",
+  "effective_to": "2026-03-31",
+  "regime": "ITA_1961"
+ },
+ {
+  "code": "compliance.due",
+  "key": "advance_tax",
+  "jurisdiction": "IN",
+  "effective_from": "2010-04-01",
+  "title": "Advance tax instalment",
+  "params": {
+   "family": "advance_tax",
+   "authority": "Income Tax Department",
+   "form": "Challan ITNS 280",
+   "applies": {},
+   "schedule": {
+    "type": "instalments",
+    "instalments": [
+     {
+      "month": 6,
+      "day": 15,
+      "label": "1st instalment",
+      "cumulative_bps": 1500
+     },
+     {
+      "month": 9,
+      "day": 15,
+      "label": "2nd instalment",
+      "cumulative_bps": 4500
+     },
+     {
+      "month": 12,
+      "day": 15,
+      "label": "3rd instalment",
+      "cumulative_bps": 7500
+     },
+     {
+      "month": 3,
+      "day": 15,
+      "label": "4th instalment",
+      "cumulative_bps": 10000
+     }
+    ]
+   },
+   "basis": "15 June, 15 September, 15 December and 15 March — only if the year's estimated tax after TDS reaches the statutory limit"
+  },
+  "source_ref": "Income-tax Act, 1961 s.208, s.211",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it.",
+  "effective_to": "2026-03-31",
+  "regime": "ITA_1961"
+ },
+ {
+  "code": "compliance.due",
+  "key": "tax_audit_report",
+  "jurisdiction": "IN",
+  "effective_from": "2010-04-01",
+  "title": "Tax audit report",
+  "params": {
+   "family": "income_tax_return",
+   "authority": "Income Tax Department",
+   "form": "Form 3CA/3CB-3CD",
+   "applies": {
+    "min_turnover_minor": 1000000000
+   },
+   "schedule": {
+    "type": "annual",
+    "month": 9,
+    "day": 30,
+    "year_offset": 0
+   },
+   "basis": "30 September following the financial year, when turnover exceeds the tax-audit limit (a higher limit applies when cash receipts and payments are within the prescribed share)"
+  },
+  "source_ref": "Income-tax Act, 1961 s.44AB",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. The enhanced limit for low-cash businesses is not modelled; confirm applicability.",
+  "effective_to": "2026-03-31",
+  "regime": "ITA_1961"
+ },
+ {
+  "code": "compliance.due",
+  "key": "itr_non_audit",
+  "jurisdiction": "IN",
+  "effective_from": "2010-04-01",
+  "title": "Income-tax return (non-audit case)",
+  "params": {
+   "family": "income_tax_return",
+   "authority": "Income Tax Department",
+   "form": "ITR",
+   "applies": {
+    "entity_types": [
+     "sole_prop",
+     "huf",
+     "partnership",
+     "llp",
+     "trust",
+     "other"
+    ],
+    "max_turnover_minor": 1000000000
+   },
+   "schedule": {
+    "type": "annual",
+    "month": 7,
+    "day": 31,
+    "year_offset": 0
+   },
+   "basis": "31 July following the financial year, where accounts are not required to be audited"
+  },
+  "source_ref": "Income-tax Act, 1961 s.139(1)",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it.",
+  "effective_to": "2026-03-31",
+  "regime": "ITA_1961"
+ },
+ {
+  "code": "compliance.due",
+  "key": "itr_audit",
+  "jurisdiction": "IN",
+  "effective_from": "2010-04-01",
+  "title": "Income-tax return (audit case)",
+  "params": {
+   "family": "income_tax_return",
+   "authority": "Income Tax Department",
+   "form": "ITR",
+   "applies": {
+    "entity_types": [
+     "sole_prop",
+     "huf",
+     "partnership",
+     "llp",
+     "trust",
+     "other"
+    ],
+    "min_turnover_minor": 1000000000
+   },
+   "schedule": {
+    "type": "annual",
+    "month": 10,
+    "day": 31,
+    "year_offset": 0
+   },
+   "basis": "31 October following the financial year, where accounts are required to be audited"
+  },
+  "source_ref": "Income-tax Act, 1961 s.139(1)",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it.",
+  "effective_to": "2026-03-31",
+  "regime": "ITA_1961"
+ },
+ {
+  "code": "compliance.due",
+  "key": "itr_company",
+  "jurisdiction": "IN",
+  "effective_from": "2010-04-01",
+  "title": "Income-tax return (company)",
+  "params": {
+   "family": "income_tax_return",
+   "authority": "Income Tax Department",
+   "form": "ITR-6",
+   "applies": {
+    "entity_types": [
+     "pvt_ltd",
+     "public_ltd",
+     "opc"
+    ]
+   },
+   "schedule": {
+    "type": "annual",
+    "month": 10,
+    "day": 31,
+    "year_offset": 0
+   },
+   "basis": "31 October following the financial year (later where a transfer-pricing report is required)"
+  },
+  "source_ref": "Income-tax Act, 1961 s.139(1)",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it.",
+  "effective_to": "2026-03-31",
+  "regime": "ITA_1961"
+ },
+ {
+  "code": "copilot.cash_expense_limit",
+  "key": "",
+  "jurisdiction": "IN",
+  "effective_from": "2017-04-01",
+  "title": "Cash expenditure to one person in a day above this amount is disallowed",
+  "params": {
+   "per_day_minor": 1000000,
+   "transporter_per_day_minor": 3500000
+  },
+  "source_ref": "Income-tax Act, 1961 s.40A(3); Income-tax Rules, 1962 rule 6DD",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it.",
+  "effective_to": "2026-03-31",
+  "regime": "ITA_1961"
+ },
+ {
+  "code": "compliance.due",
+  "key": "tds_deposit",
+  "jurisdiction": "IN",
+  "effective_from": "2026-04-01",
+  "title": "TDS deposit for the month",
+  "params": {
+   "family": "tds_deposit",
+   "authority": "Income Tax Department",
+   "form": "TDS challan",
+   "applies": {
+    "requires": {
+     "tds_deductor": true
+    }
+   },
+   "schedule": {
+    "type": "monthly",
+    "day": 7,
+    "month_offset": 1,
+    "overrides": {
+     "3": {
+      "day": 30,
+      "month_offset": 1
+     }
+    }
+   },
+   "basis": "7th of the following month; 30 April for tax deducted in March"
+  },
+  "source_ref": "Income-tax Rules, 2026 (time of payment of tax deducted at source)",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. Carried over from the 1961-Act position; section, rule and form numbers under the Income-tax Act, 2025 and Income-tax Rules, 2026 were not verified.",
+  "regime": "ITA_2025"
+ },
+ {
+  "code": "compliance.due",
+  "key": "tds_return",
+  "jurisdiction": "IN",
+  "effective_from": "2026-04-01",
+  "title": "Quarterly TDS statement",
+  "params": {
+   "family": "tds_return",
+   "authority": "Income Tax Department",
+   "form": "Quarterly TDS statement",
+   "applies": {
+    "requires": {
+     "tds_deductor": true
+    }
+   },
+   "schedule": {
+    "type": "quarterly",
+    "by_quarter_end_month": {
+     "6": {
+      "month": 7,
+      "day": 31
+     },
+     "9": {
+      "month": 10,
+      "day": 31
+     },
+     "12": {
+      "month": 1,
+      "day": 31
+     },
+     "3": {
+      "month": 5,
+      "day": 31
+     }
+    }
+   },
+   "basis": "31 July, 31 October, 31 January and 31 May for the four quarters"
+  },
+  "source_ref": "Income-tax Rules, 2026 (statements of deduction of tax)",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. Carried over from the 1961-Act position; section, rule and form numbers under the Income-tax Act, 2025 and Income-tax Rules, 2026 were not verified.",
+  "regime": "ITA_2025"
+ },
+ {
+  "code": "compliance.due",
+  "key": "advance_tax",
+  "jurisdiction": "IN",
+  "effective_from": "2026-04-01",
+  "title": "Advance tax instalment",
+  "params": {
+   "family": "advance_tax",
+   "authority": "Income Tax Department",
+   "form": "Advance-tax challan",
+   "applies": {},
+   "schedule": {
+    "type": "instalments",
+    "instalments": [
+     {
+      "month": 6,
+      "day": 15,
+      "label": "1st instalment",
+      "cumulative_bps": 1500
+     },
+     {
+      "month": 9,
+      "day": 15,
+      "label": "2nd instalment",
+      "cumulative_bps": 4500
+     },
+     {
+      "month": 12,
+      "day": 15,
+      "label": "3rd instalment",
+      "cumulative_bps": 7500
+     },
+     {
+      "month": 3,
+      "day": 15,
+      "label": "4th instalment",
+      "cumulative_bps": 10000
+     }
+    ]
+   },
+   "basis": "15 June, 15 September, 15 December and 15 March — only if the year's estimated tax after TDS reaches the statutory limit"
+  },
+  "source_ref": "Income-tax Act, 2025, advance-tax provisions",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. Carried over from the 1961-Act position; section, rule and form numbers under the Income-tax Act, 2025 and Income-tax Rules, 2026 were not verified.",
+  "regime": "ITA_2025"
+ },
+ {
+  "code": "compliance.due",
+  "key": "tax_audit_report",
+  "jurisdiction": "IN",
+  "effective_from": "2026-04-01",
+  "title": "Tax audit report",
+  "params": {
+   "family": "income_tax_return",
+   "authority": "Income Tax Department",
+   "form": "Tax audit report",
+   "applies": {
+    "min_turnover_minor": 1000000000
+   },
+   "schedule": {
+    "type": "annual",
+    "month": 9,
+    "day": 30,
+    "year_offset": 0
+   },
+   "basis": "30 September following the financial year, when turnover exceeds the tax-audit limit (a higher limit applies when cash receipts and payments are within the prescribed share)"
+  },
+  "source_ref": "Income-tax Act, 2025, audit of accounts provisions",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. Carried over from the 1961-Act position; section, rule and form numbers under the Income-tax Act, 2025 and Income-tax Rules, 2026 were not verified. The enhanced limit for low-cash businesses is not modelled; confirm applicability.",
+  "regime": "ITA_2025"
+ },
+ {
+  "code": "compliance.due",
+  "key": "itr_non_audit",
+  "jurisdiction": "IN",
+  "effective_from": "2026-04-01",
+  "title": "Income-tax return (non-audit case)",
+  "params": {
+   "family": "income_tax_return",
+   "authority": "Income Tax Department",
+   "form": "ITR",
+   "applies": {
+    "entity_types": [
+     "sole_prop",
+     "huf",
+     "partnership",
+     "llp",
+     "trust",
+     "other"
+    ],
+    "max_turnover_minor": 1000000000
+   },
+   "schedule": {
+    "type": "annual",
+    "month": 7,
+    "day": 31,
+    "year_offset": 0
+   },
+   "basis": "31 July following the financial year, where accounts are not required to be audited"
+  },
+  "source_ref": "Income-tax Act, 2025, return of income provisions",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. Carried over from the 1961-Act position; section, rule and form numbers under the Income-tax Act, 2025 and Income-tax Rules, 2026 were not verified.",
+  "regime": "ITA_2025"
+ },
+ {
+  "code": "compliance.due",
+  "key": "itr_audit",
+  "jurisdiction": "IN",
+  "effective_from": "2026-04-01",
+  "title": "Income-tax return (audit case)",
+  "params": {
+   "family": "income_tax_return",
+   "authority": "Income Tax Department",
+   "form": "ITR",
+   "applies": {
+    "entity_types": [
+     "sole_prop",
+     "huf",
+     "partnership",
+     "llp",
+     "trust",
+     "other"
+    ],
+    "min_turnover_minor": 1000000000
+   },
+   "schedule": {
+    "type": "annual",
+    "month": 10,
+    "day": 31,
+    "year_offset": 0
+   },
+   "basis": "31 October following the financial year, where accounts are required to be audited"
+  },
+  "source_ref": "Income-tax Act, 2025, return of income provisions",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. Carried over from the 1961-Act position; section, rule and form numbers under the Income-tax Act, 2025 and Income-tax Rules, 2026 were not verified.",
+  "regime": "ITA_2025"
+ },
+ {
+  "code": "compliance.due",
+  "key": "itr_company",
+  "jurisdiction": "IN",
+  "effective_from": "2026-04-01",
+  "title": "Income-tax return (company)",
+  "params": {
+   "family": "income_tax_return",
+   "authority": "Income Tax Department",
+   "form": "ITR",
+   "applies": {
+    "entity_types": [
+     "pvt_ltd",
+     "public_ltd",
+     "opc"
+    ]
+   },
+   "schedule": {
+    "type": "annual",
+    "month": 10,
+    "day": 31,
+    "year_offset": 0
+   },
+   "basis": "31 October following the financial year (later where a transfer-pricing report is required)"
+  },
+  "source_ref": "Income-tax Act, 2025, return of income provisions",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. Carried over from the 1961-Act position; section, rule and form numbers under the Income-tax Act, 2025 and Income-tax Rules, 2026 were not verified.",
+  "regime": "ITA_2025"
+ },
+ {
+  "code": "copilot.cash_expense_limit",
+  "key": "",
+  "jurisdiction": "IN",
+  "effective_from": "2026-04-01",
+  "title": "Cash expenditure to one person in a day above this amount is disallowed",
+  "params": {
+   "per_day_minor": 1000000,
+   "transporter_per_day_minor": 3500000
+  },
+  "source_ref": "Income-tax Act, 2025, disallowance of cash expenditure",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. Carried over from the 1961-Act position; section, rule and form numbers under the Income-tax Act, 2025 and Income-tax Rules, 2026 were not verified.",
+  "regime": "ITA_2025"
+ },
+ {
+  "code": "compliance.due",
+  "key": "pf_deposit",
+  "jurisdiction": "IN",
+  "effective_from": "2016-02-01",
+  "title": "Provident fund contribution and ECR for the month",
+  "params": {
+   "family": "pf_deposit",
+   "authority": "EPFO",
+   "form": "ECR",
+   "applies": {
+    "min_headcount": 20,
+    "or_flag": "pf_registered"
+   },
+   "schedule": {
+    "type": "monthly",
+    "day": 15,
+    "month_offset": 1
+   },
+   "basis": "15th of the month following the wage month; applies at or above the coverage headcount or on voluntary registration"
+  },
+  "source_ref": "EPF Scheme, 1952 para 38; EPF and MP Act, 1952 s.1(3) / Code on Social Security, 2020 First Schedule",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it."
+ },
+ {
+  "code": "compliance.due",
+  "key": "esi_deposit",
+  "jurisdiction": "IN",
+  "effective_from": "2017-07-01",
+  "title": "ESI contribution for the month",
+  "params": {
+   "family": "esi_deposit",
+   "authority": "ESIC",
+   "form": "ESI challan",
+   "applies": {
+    "min_headcount": 10,
+    "or_flag": "esi_registered"
+   },
+   "schedule": {
+    "type": "monthly",
+    "day": 15,
+    "month_offset": 1
+   },
+   "basis": "15th of the month following the wage month; applies at or above the coverage headcount"
+  },
+  "source_ref": "ESI (General) Regulations, 1950 reg.31; ESI Act, 1948 s.2(12) / Code on Social Security, 2020 First Schedule",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it."
+ },
+ {
+  "code": "compliance.due",
+  "key": "roc_aoc4",
+  "jurisdiction": "IN",
+  "effective_from": "2014-04-01",
+  "title": "AOC-4 — financial statements with the Registrar",
+  "params": {
+   "family": "roc_annual",
+   "authority": "MCA",
+   "form": "AOC-4",
+   "applies": {
+    "entity_types": [
+     "pvt_ltd",
+     "public_ltd"
+    ]
+   },
+   "schedule": {
+    "type": "annual",
+    "month": 10,
+    "day": 30,
+    "year_offset": 0
+   },
+   "basis": "30 days from the annual general meeting; shown assuming the AGM is held on the last permissible day (30 September). The actual date runs from your AGM."
+  },
+  "source_ref": "Companies Act, 2013 s.96, s.137",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it.",
+  "regime": "COMPANIES_ACT"
+ },
+ {
+  "code": "compliance.due",
+  "key": "roc_mgt7",
+  "jurisdiction": "IN",
+  "effective_from": "2014-04-01",
+  "title": "MGT-7 / MGT-7A — annual return",
+  "params": {
+   "family": "roc_annual",
+   "authority": "MCA",
+   "form": "MGT-7 / MGT-7A",
+   "applies": {
+    "entity_types": [
+     "pvt_ltd",
+     "public_ltd"
+    ]
+   },
+   "schedule": {
+    "type": "annual",
+    "month": 11,
+    "day": 29,
+    "year_offset": 0
+   },
+   "basis": "60 days from the annual general meeting; shown assuming the AGM is held on 30 September. The actual date runs from your AGM."
+  },
+  "source_ref": "Companies Act, 2013 s.92, s.96",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it.",
+  "regime": "COMPANIES_ACT"
+ },
+ {
+  "code": "compliance.due",
+  "key": "roc_aoc4_opc",
+  "jurisdiction": "IN",
+  "effective_from": "2014-04-01",
+  "title": "AOC-4 — one person company financial statements",
+  "params": {
+   "family": "roc_annual",
+   "authority": "MCA",
+   "form": "AOC-4",
+   "applies": {
+    "entity_types": [
+     "opc"
+    ]
+   },
+   "schedule": {
+    "type": "annual",
+    "month": 9,
+    "day": 27,
+    "year_offset": 0
+   },
+   "basis": "180 days from the close of the financial year (a one person company holds no AGM)"
+  },
+  "source_ref": "Companies Act, 2013 s.137(1) third proviso",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it.",
+  "regime": "COMPANIES_ACT"
+ },
+ {
+  "code": "compliance.due",
+  "key": "roc_mgt7a_opc",
+  "jurisdiction": "IN",
+  "effective_from": "2021-04-01",
+  "title": "MGT-7A — one person company annual return",
+  "params": {
+   "family": "roc_annual",
+   "authority": "MCA",
+   "form": "MGT-7A",
+   "applies": {
+    "entity_types": [
+     "opc"
+    ]
+   },
+   "schedule": {
+    "type": "annual",
+    "month": 11,
+    "day": 29,
+    "year_offset": 0
+   },
+   "basis": "60 days from the end of six months after the financial year (no AGM is held)"
+  },
+  "source_ref": "Companies Act, 2013 s.92; Companies (Management and Administration) Rules, 2014 rule 11",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. The counting of the period for a one person company is our reading and needs confirmation.",
+  "regime": "COMPANIES_ACT"
+ },
+ {
+  "code": "compliance.due",
+  "key": "roc_dpt3",
+  "jurisdiction": "IN",
+  "effective_from": "2019-04-01",
+  "title": "DPT-3 — return of deposits and exempted loans",
+  "params": {
+   "family": "roc_annual",
+   "authority": "MCA",
+   "form": "DPT-3",
+   "applies": {
+    "entity_types": [
+     "pvt_ltd",
+     "public_ltd",
+     "opc"
+    ]
+   },
+   "schedule": {
+    "type": "annual",
+    "month": 6,
+    "day": 30,
+    "year_offset": 0
+   },
+   "basis": "30 June following the financial year, for loans and other receipts not treated as deposits outstanding on 31 March"
+  },
+  "source_ref": "Companies (Acceptance of Deposits) Rules, 2014 rule 16",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it.",
+  "regime": "COMPANIES_ACT"
+ },
+ {
+  "code": "compliance.due",
+  "key": "llp_form11",
+  "jurisdiction": "IN",
+  "effective_from": "2009-04-01",
+  "title": "LLP Form 11 — annual return",
+  "params": {
+   "family": "roc_annual",
+   "authority": "MCA",
+   "form": "Form 11",
+   "applies": {
+    "entity_types": [
+     "llp"
+    ]
+   },
+   "schedule": {
+    "type": "annual",
+    "month": 5,
+    "day": 30,
+    "year_offset": 0
+   },
+   "basis": "60 days from the close of the financial year"
+  },
+  "source_ref": "Limited Liability Partnership Act, 2008 s.35; LLP Rules, 2009 rule 25",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it.",
+  "regime": "LLP_ACT"
+ },
+ {
+  "code": "compliance.due",
+  "key": "llp_form8",
+  "jurisdiction": "IN",
+  "effective_from": "2009-04-01",
+  "title": "LLP Form 8 — statement of account and solvency",
+  "params": {
+   "family": "roc_annual",
+   "authority": "MCA",
+   "form": "Form 8",
+   "applies": {
+    "entity_types": [
+     "llp"
+    ]
+   },
+   "schedule": {
+    "type": "annual",
+    "month": 10,
+    "day": 30,
+    "year_offset": 0
+   },
+   "basis": "30 days from the end of six months after the financial year"
+  },
+  "source_ref": "Limited Liability Partnership Act, 2008 s.34; LLP Rules, 2009 rule 24",
+  "verification_status": "unverified",
+  "version": 1,
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it.",
+  "regime": "LLP_ACT"
+ }
+]

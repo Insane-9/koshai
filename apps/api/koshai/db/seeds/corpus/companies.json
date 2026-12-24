@@ -1,0 +1,66 @@
+[
+ {
+  "document": {
+    "slug": "companies-act-2013", "title": "Companies Act, 2013 — starter notes for small companies",
+    "authority": "Ministry of Corporate Affairs", "regime": "COMPANIES_ACT", "act_or_rule": "Companies Act, 2013",
+    "source_url": "https://www.mca.gov.in/", "version": 1
+  },
+  "defaults": {"effective_from": "2014-04-01", "verification_status": "unverified",
+               "notes": "Paraphrased summary prepared by engineering from public sources; not reviewed by a Chartered Accountant or Company Secretary."},
+  "chunks": [
+    {"key": "ca2013.small_company", "topic": "small_company", "section_ref": "Section 2(85)",
+     "title": "What counts as a small company",
+     "content": "Section 2(85) defines a small company as a private company, other than a holding or subsidiary company and certain other excluded classes, whose paid-up share capital and turnover are both within prescribed limits. Small companies get relaxations such as fewer mandatory board meetings, an abridged annual return, no cash flow statement requirement and lower penalties. The limits are prescribed by rules and have been raised more than once, so the current figures must be confirmed.",
+     "keywords": "small company definition paid-up capital turnover limit relaxations 2(85)",
+     "notes": "Engineering summary, not CA-reviewed. The capital and turnover limits were revised by notification (2021, 2022 and reportedly again later) — figures deliberately not quoted here.",
+     "source_ref": "Companies Act, 2013 s.2(85); Companies (Specification of Definitions Details) Rules, 2014 rule 2(1)(t)"},
+    {"key": "ca2013.annual_filings", "topic": "roc_annual_filings", "section_ref": "Sections 92, 96 and 137",
+     "title": "Annual general meeting, financial statements and annual return",
+     "content": "A company other than a one person company holds an annual general meeting each year within the period after the financial year end fixed by section 96. Financial statements adopted at the meeting are filed with the Registrar in Form AOC-4 under section 137, and the annual return in Form MGT-7, or MGT-7A for small companies and one person companies, under section 92, each within its own period counted from the meeting. A one person company has no annual general meeting and counts its filing period from the financial year end. Late filing attracts additional fees per day. Due dates are held as effective-dated compliance rules.",
+     "keywords": "roc annual filing aoc-4 mgt-7 mgt-7a agm annual return financial statements registrar",
+     "source_ref": "Companies Act, 2013 s.92, s.96, s.137; Companies (Accounts) Rules, 2014 rule 12; Companies (Management and Administration) Rules, 2014 rule 11"},
+    {"key": "ca2013.books_and_audit", "topic": "books_and_audit", "section_ref": "Sections 128, 134, 139 and 173",
+     "title": "Books of account, board meetings and the statutory auditor",
+     "content": "Section 128 requires every company to keep books of account on the accrual basis and double-entry system at its registered office and to preserve them for the prescribed number of years; accounting software must record an audit trail of each change. Section 173 sets the minimum number of board meetings, with relaxation for small companies and one person companies. Every company appoints a statutory auditor under section 139, and only a practising Chartered Accountant can audit and report on its financial statements. KoshAI prepares workpapers for that auditor; it does not audit or certify.",
+     "keywords": "books of account audit trail board meetings statutory auditor appointment adt-1 edit log",
+     "source_ref": "Companies Act, 2013 s.128, s.134, s.139, s.173; Companies (Accounts) Rules, 2014 rule 3"},
+    {"key": "ca2013.director_loans", "topic": "director_loans", "section_ref": "Sections 73, 179, 180 and 185",
+     "title": "Loans from and to directors",
+     "content": "Money received by a private company from a director is not a deposit under the deposit rules if the director declares in writing that it is not given out of borrowed funds, and the company discloses it in the Board's report; amounts outside the exemptions are reported in the annual return of deposits in Form DPT-3. Borrowing needs board approval under section 179 and, beyond the limit in section 180, shareholder approval where that section applies. Section 185 restricts a company from lending to, or guaranteeing loans of, its directors and persons in whom they are interested, subject to conditions. Movements in a director's loan account should be supported by the declaration, board resolutions and bank evidence.",
+     "keywords": "director loan founder loan unsecured loan deposit dpt-3 section 185 section 73 declaration",
+     "source_ref": "Companies Act, 2013 s.73, s.179(3), s.180, s.185; Companies (Acceptance of Deposits) Rules, 2014 rule 2(1)(c)(viii), rule 16"},
+    {"key": "ca2013.share_allotment", "topic": "equity_fundraise", "section_ref": "Sections 42 and 62",
+     "title": "Issuing shares to investors: private placement and preferential allotment",
+     "content": "A private company raising equity from identified investors follows section 42 (private placement) together with section 62(1)(c) (preferential allotment): a special resolution, an offer letter in Form PAS-4 to identified persons, a valuation report from a registered valuer, receipt of application money through banking channels into a separate bank account, allotment within the period allowed from receipt of money, and a return of allotment in Form PAS-3 filed with the Registrar within the prescribed days of allotment. Money received cannot be used until the return of allotment is filed. Securities premium is credited to a separate account and can be applied only for the purposes in section 52.",
+     "keywords": "raise equity funding round share allotment private placement pas-3 pas-4 valuation securities premium investors",
+     "source_ref": "Companies Act, 2013 s.42, s.52, s.62(1)(c); Companies (Prospectus and Allotment of Securities) Rules, 2014 rule 14; Companies (Share Capital and Debentures) Rules, 2014 rule 13"},
+    {"key": "ca2013.schedule_iii", "topic": "schedule_iii", "section_ref": "Schedule III; Section 129",
+     "title": "Schedule III: form of the balance sheet and statement of profit and loss",
+     "content": "Section 129 requires financial statements in the form set out in Schedule III: Division I for companies following the Accounting Standards and Division II for companies following Ind AS. Assets and liabilities are classified as current or non-current, comparatives for the previous year are given, and figures are rounded as the Schedule permits. Amendments effective for financial years from 1 April 2021 added disclosures including ageing schedules for trade receivables and trade payables, promoters' shareholding, specified financial ratios with explanations for large changes, and loans to promoters, directors and related parties.",
+     "keywords": "schedule iii balance sheet format current non-current ageing schedule ratios disclosure division i division ii",
+     "source_ref": "Companies Act, 2013 s.129 and Schedule III (as amended by MCA notification dated 24 March 2021)"},
+    {"key": "ca2013.ind_as", "topic": "ind_as_applicability", "regime": "ACCOUNTING", "section_ref": "Companies (Indian Accounting Standards) Rules, 2015 rule 4",
+     "act_or_rule": "Companies (Indian Accounting Standards) Rules, 2015", "effective_from": "2015-04-01",
+     "title": "Which companies follow Ind AS",
+     "content": "Ind AS apply to listed companies and to unlisted companies at or above the net-worth threshold in rule 4 of the Companies (Indian Accounting Standards) Rules, 2015, and to their holding, subsidiary, joint venture and associate companies. Other companies follow the Accounting Standards notified under the Companies (Accounting Standards) Rules, 2021, with exemptions for small and medium companies. Most early-stage private companies are therefore outside Ind AS unless they adopt it voluntarily or belong to a group that applies it.",
+     "keywords": "ind as applicability accounting standards net worth smc small and medium company",
+     "source_ref": "Companies (Indian Accounting Standards) Rules, 2015 rule 4; Companies (Accounting Standards) Rules, 2021"}
+  ]
+ },
+ {
+  "document": {
+    "slug": "llp-act-2008", "title": "Limited Liability Partnership Act, 2008 — starter notes",
+    "authority": "Ministry of Corporate Affairs", "regime": "LLP_ACT", "act_or_rule": "Limited Liability Partnership Act, 2008",
+    "source_url": "https://www.mca.gov.in/", "version": 1
+  },
+  "defaults": {"effective_from": "2009-04-01", "verification_status": "unverified",
+               "notes": "Paraphrased summary prepared by engineering from public sources; not reviewed by a Chartered Accountant or Company Secretary."},
+  "chunks": [
+    {"key": "llp.annual_filings", "topic": "roc_annual_filings", "section_ref": "LLP Act Sections 34 and 35",
+     "title": "LLP annual return and statement of account and solvency",
+     "content": "A limited liability partnership files an annual return in Form 11 under section 35 within the prescribed days of the close of its financial year, and a statement of account and solvency in Form 8 under section 34 within the prescribed period after six months from the year end. Its accounts need audit only when turnover or contribution exceeds the limits in the LLP Rules. An LLP has no annual general meeting and files no AOC-4 or MGT-7. Due dates are held as effective-dated compliance rules.",
+     "keywords": "llp annual return form 11 form 8 statement of account and solvency audit limit",
+     "source_ref": "Limited Liability Partnership Act, 2008 s.34, s.35; LLP Rules, 2009 rules 24, 25"}
+  ]
+ }
+]

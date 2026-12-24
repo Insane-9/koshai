@@ -1,0 +1,42 @@
+[
+ {
+  "document": {
+    "slug": "fema-fdi", "title": "FEMA, foreign investment and export proceeds — pointers",
+    "authority": "Reserve Bank of India / DPIIT", "regime": "FEMA", "act_or_rule": "Foreign Exchange Management Act, 1999",
+    "source_url": "https://www.rbi.org.in/", "version": 1
+  },
+  "defaults": {"effective_from": "2019-10-17", "verification_status": "unverified",
+               "notes": "Pointers prepared by engineering from public sources; not reviewed by a Chartered Accountant or FEMA practitioner. Foreign-exchange rules change by RBI notification — always confirm with your authorised dealer bank."},
+  "chunks": [
+    {"key": "fema.fdi_reporting", "topic": "fdi", "act_or_rule": "Foreign Exchange Management (Non-debt Instruments) Rules, 2019",
+     "section_ref": "NDI Rules, 2019; Reporting Regulations, 2019 regulation 4",
+     "title": "Foreign direct investment: route, pricing and reporting",
+     "content": "Equity investment by a person resident outside India is governed by the Foreign Exchange Management (Non-debt Instruments) Rules, 2019. Most sectors are under the automatic route within sectoral caps; some need prior Government approval, as does investment from an entity of a country sharing a land border with India. Shares issued to a non-resident must not be priced below fair value determined by a prescribed valuer, consideration must arrive through banking channels with KYC from the remitting bank, and shares are to be issued within the prescribed period of receipt. The company reports the allotment in Form FC-GPR on the RBI's FIRMS portal within the prescribed days of allotment, and files the annual return on Foreign Liabilities and Assets each year. Late reporting attracts a late submission fee.",
+     "keywords": "fdi foreign investment non-resident investor fc-gpr fla return pricing valuation automatic route fema raise equity foreign",
+     "source_ref": "Foreign Exchange Management (Non-debt Instruments) Rules, 2019; Foreign Exchange Management (Mode of Payment and Reporting of Non-Debt Instruments) Regulations, 2019 reg.4; DPIIT Press Note 3 (2020)"},
+    {"key": "fema.export_realisation", "topic": "export_realisation", "act_or_rule": "Foreign Exchange Management (Export of Goods and Services) Regulations",
+     "section_ref": "Export of Goods and Services Regulations (realisation period)", "effective_from": "2016-01-12",
+     "title": "Export proceeds must be realised and repatriated in time",
+     "content": "An exporter of goods or services must realise and repatriate the full export value to India within the period prescribed by the RBI from the date of export, through an authorised dealer bank, and obtain the bank's realisation evidence. Overdue export receivables need follow-up with the bank for extension or write-off approval. The same realisation also matters for GST: zero-rating of services under a Letter of Undertaking depends on receipt of proceeds in convertible foreign exchange.",
+     "keywords": "export proceeds realisation repatriation firc softex overdue export receivable",
+     "notes": "Pointer only, not CA-reviewed. The realisation period has been changed by RBI over time (and new export-import regulations were reported in 2025-26); the current period is deliberately not quoted.",
+     "source_ref": "Foreign Exchange Management (Export of Goods and Services) Regulations, 2015 reg.9 (and successor regulations)"}
+  ]
+ },
+ {
+  "document": {
+    "slug": "dpiit-startup", "title": "DPIIT start-up recognition — pointers",
+    "authority": "DPIIT, Ministry of Commerce and Industry", "regime": "DPIIT", "act_or_rule": "DPIIT Notification G.S.R. 127(E)",
+    "source_url": "https://www.startupindia.gov.in/", "version": 1
+  },
+  "defaults": {"effective_from": "2019-02-19", "verification_status": "unverified",
+               "notes": "Pointers prepared by engineering from public sources; not reviewed by a Chartered Accountant."},
+  "chunks": [
+    {"key": "dpiit.recognition", "topic": "startup_recognition", "section_ref": "G.S.R. 127(E) dated 19 February 2019, paragraph 1",
+     "title": "Who can be recognised as a start-up",
+     "content": "A private limited company, limited liability partnership or registered partnership firm can apply to DPIIT for recognition as a start-up for a limited number of years from incorporation, provided its turnover has not exceeded the notified limit in any year, it works towards innovation or a scalable business model, and it was not formed by splitting up or reconstructing an existing business. Recognition is a pre-condition for the income-tax profit deduction for eligible start-ups and for several compliance relaxations; it does not by itself grant any tax exemption.",
+     "keywords": "dpiit startup recognition startup india eligibility turnover limit",
+     "source_ref": "DPIIT Notification G.S.R. 127(E) dated 19.02.2019"}
+  ]
+ }
+]

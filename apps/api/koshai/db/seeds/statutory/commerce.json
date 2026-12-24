@@ -1,0 +1,757 @@
+[
+ {
+  "code": "gst.rate_slabs",
+  "key": "",
+  "jurisdiction": "IN",
+  "effective_from": "2017-07-01",
+  "title": "GST rate slabs (combined CGST+SGST / IGST) accepted on documents",
+  "params": {
+   "rates_bps": [
+    0,
+    10,
+    25,
+    150,
+    300,
+    500,
+    600,
+    750,
+    1200,
+    1800,
+    2800
+   ]
+  },
+  "source_ref": "Notification No. 1/2017-Central Tax (Rate) and 1/2017-Integrated Tax (Rate) dated 28.06.2017, as amended",
+  "verification_status": "unverified",
+  "version": 1,
+  "effective_to": "2025-09-21",
+  "regime": "GST",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. Includes special rates (0.1%, 0.25%, 1.5%, 3%, 6%, 7.5%). Compensation cess is not modelled."
+ },
+ {
+  "code": "gst.rate_slabs",
+  "key": "",
+  "jurisdiction": "IN",
+  "effective_from": "2025-09-22",
+  "title": "GST rate slabs after the September 2025 rate rationalisation",
+  "params": {
+   "rates_bps": [
+    0,
+    10,
+    25,
+    150,
+    300,
+    500,
+    1800,
+    4000
+   ]
+  },
+  "source_ref": "56th GST Council rate rationalisation; Central Tax (Rate) notifications dated 17.09.2025 effective 22.09.2025 (notification numbers to be confirmed)",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "GST",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. 12% and 28% slabs merged into 5% / 18% / 40%. Transitional treatment of specified tobacco goods (28% + cess) is NOT modelled — confirm before billing such goods."
+ },
+ {
+  "code": "gst.tax_split",
+  "key": "intra_state",
+  "jurisdiction": "IN",
+  "effective_from": "2017-07-01",
+  "title": "Intra-state supply: tax splits equally into CGST and SGST/UTGST",
+  "params": {
+   "components": [
+    {
+     "tax": "cgst",
+     "share_bps": 5000
+    },
+    {
+     "tax": "sgst",
+     "share_bps": 5000
+    }
+   ]
+  },
+  "source_ref": "CGST Act, 2017 s.9; IGST Act, 2017 s.5, s.7 and s.8; respective SGST/UTGST Acts s.9 / s.7",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "GST",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. UTGST is carried in the SGST accounts."
+ },
+ {
+  "code": "gst.tax_split",
+  "key": "inter_state",
+  "jurisdiction": "IN",
+  "effective_from": "2017-07-01",
+  "title": "Inter-state supply: IGST",
+  "params": {
+   "components": [
+    {
+     "tax": "igst",
+     "share_bps": 10000
+    }
+   ]
+  },
+  "source_ref": "CGST Act, 2017 s.9; IGST Act, 2017 s.5, s.7 and s.8; respective SGST/UTGST Acts s.9 / s.7",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "GST",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it."
+ },
+ {
+  "code": "gst.tax_split",
+  "key": "import",
+  "jurisdiction": "IN",
+  "effective_from": "2017-07-01",
+  "title": "Import of goods or services: IGST",
+  "params": {
+   "components": [
+    {
+     "tax": "igst",
+     "share_bps": 10000
+    }
+   ]
+  },
+  "source_ref": "IGST Act, 2017 s.5(1) proviso, s.5(3) and s.7(2), s.7(4)",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "GST",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it."
+ },
+ {
+  "code": "gst.tax_split",
+  "key": "export",
+  "jurisdiction": "IN",
+  "effective_from": "2017-07-01",
+  "title": "Export charged to tax (no LUT): IGST",
+  "params": {
+   "components": [
+    {
+     "tax": "igst",
+     "share_bps": 10000
+    }
+   ]
+  },
+  "source_ref": "IGST Act, 2017 s.7(5) and s.16",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "GST",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it."
+ },
+ {
+  "code": "gst.reverse_charge",
+  "key": "unregistered_supplier",
+  "jurisdiction": "IN",
+  "effective_from": "2017-10-13",
+  "title": "Purchases from an unregistered supplier — general rule (CGST s.9(4))",
+  "params": {
+   "applies": false,
+   "supplier": "unregistered",
+   "description": "s.9(4) reverse charge applies only to notified classes of registered recipients (e.g. promoters of real-estate projects); ordinary purchases from unregistered suppliers carry no reverse charge."
+  },
+  "source_ref": "CGST Act, 2017 s.9(4) as substituted by the CGST (Amendment) Act, 2018 w.e.f. 01.02.2019; earlier suspended by Notification No. 38/2017-Central Tax (Rate) dated 13.10.2017",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "GST",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it."
+ },
+ {
+  "code": "gst.reverse_charge",
+  "key": "legal_services",
+  "jurisdiction": "IN",
+  "effective_from": "2017-07-01",
+  "title": "Legal services by an advocate or firm of advocates to a business entity",
+  "params": {
+   "applies": true,
+   "supplier": "any",
+   "description": "Recipient pays GST under reverse charge (s.9(3))."
+  },
+  "source_ref": "Notification No. 13/2017-Central Tax (Rate) dated 28.06.2017 (and 10/2017-Integrated Tax (Rate)), as amended — Sl. No. 2",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "GST",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it."
+ },
+ {
+  "code": "gst.reverse_charge",
+  "key": "goods_transport_agency",
+  "jurisdiction": "IN",
+  "effective_from": "2017-07-01",
+  "title": "Goods transport agency services (where the GTA has not opted for forward charge)",
+  "params": {
+   "applies": true,
+   "supplier": "any",
+   "description": "Recipient pays GST under reverse charge (s.9(3))."
+  },
+  "source_ref": "Notification No. 13/2017-Central Tax (Rate) dated 28.06.2017 (and 10/2017-Integrated Tax (Rate)), as amended — Sl. No. 1",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "GST",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. Does not apply where the GTA charges GST under forward charge — do not select this category then."
+ },
+ {
+  "code": "gst.reverse_charge",
+  "key": "security_services",
+  "jurisdiction": "IN",
+  "effective_from": "2019-01-01",
+  "title": "Security services supplied by a person other than a body corporate",
+  "params": {
+   "applies": true,
+   "supplier": "any",
+   "description": "Recipient pays GST under reverse charge (s.9(3))."
+  },
+  "source_ref": "Notification No. 29/2018-Central Tax (Rate) dated 31.12.2018 inserting Sl. No. 14 in Notification 13/2017-CT(R)",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "GST",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it."
+ },
+ {
+  "code": "gst.reverse_charge",
+  "key": "renting_motor_vehicle",
+  "jurisdiction": "IN",
+  "effective_from": "2019-10-01",
+  "title": "Renting of a motor vehicle by a non-body-corporate to a body corporate",
+  "params": {
+   "applies": true,
+   "supplier": "any",
+   "description": "Recipient pays GST under reverse charge (s.9(3))."
+  },
+  "source_ref": "Notification No. 22/2019-Central Tax (Rate) dated 30.09.2019 inserting Sl. No. 15 in Notification 13/2017-CT(R)",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "GST",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it."
+ },
+ {
+  "code": "gst.reverse_charge",
+  "key": "import_of_services",
+  "jurisdiction": "IN",
+  "effective_from": "2017-07-01",
+  "title": "Import of services from a supplier located outside India",
+  "params": {
+   "applies": true,
+   "supplier": "overseas",
+   "description": "Recipient pays IGST under reverse charge."
+  },
+  "source_ref": "IGST Act, 2017 s.5(3); Notification No. 10/2017-Integrated Tax (Rate) dated 28.06.2017 — Sl. No. 1",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "GST",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it."
+ },
+ {
+  "code": "gst.zero_rating",
+  "key": "export",
+  "jurisdiction": "IN",
+  "effective_from": "2017-07-01",
+  "title": "Zero-rated exports need a Letter of Undertaking or bond; otherwise IGST is payable",
+  "params": {
+   "requires_lut": true,
+   "without_lut": "igst_payable"
+  },
+  "source_ref": "IGST Act, 2017 s.16(3); CGST Rules, 2017 rule 96A; Notification No. 37/2017-Central Tax dated 04.10.2017",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "GST",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it."
+ },
+ {
+  "code": "gst.einvoice_threshold",
+  "key": "",
+  "jurisdiction": "IN",
+  "effective_from": "2023-08-01",
+  "title": "E-invoicing applies above this aggregate annual turnover",
+  "params": {
+   "aggregate_turnover_minor": 5000000000
+  },
+  "source_ref": "Notification No. 10/2023-Central Tax dated 10.05.2023 (amending Notification No. 13/2020-Central Tax)",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "GST",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. Turnover test: any preceding financial year from 2017-18."
+ },
+ {
+  "code": "gst.registration_threshold",
+  "key": "services",
+  "jurisdiction": "IN",
+  "effective_from": "2017-07-01",
+  "title": "GST registration threshold — supplier of services",
+  "params": {
+   "aggregate_turnover_minor": 200000000
+  },
+  "source_ref": "CGST Act, 2017 s.22(1)",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "GST",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it."
+ },
+ {
+  "code": "gst.registration_threshold",
+  "key": "goods",
+  "jurisdiction": "IN",
+  "effective_from": "2019-04-01",
+  "title": "GST registration threshold — exclusive supplier of goods",
+  "params": {
+   "aggregate_turnover_minor": 400000000
+  },
+  "source_ref": "CGST Act, 2017 s.22(1); Notification No. 10/2019-Central Tax dated 07.03.2019",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "GST",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. Not available in every State; State-specific rows override."
+ },
+ {
+  "code": "gst.registration_threshold",
+  "key": "services",
+  "jurisdiction": "IN-MN",
+  "effective_from": "2017-07-01",
+  "title": "GST registration threshold — services, special category State (Manipur)",
+  "params": {
+   "aggregate_turnover_minor": 100000000
+  },
+  "source_ref": "CGST Act, 2017 s.22(1) proviso (special category States)",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "GST",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it."
+ },
+ {
+  "code": "gst.registration_threshold",
+  "key": "goods",
+  "jurisdiction": "IN-MN",
+  "effective_from": "2019-04-01",
+  "title": "GST registration threshold — goods, special category State (Manipur)",
+  "params": {
+   "aggregate_turnover_minor": 200000000
+  },
+  "source_ref": "CGST Act, 2017 s.22(1) proviso; Notification No. 10/2019-Central Tax (States excluded from the enhanced limit)",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "GST",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it."
+ },
+ {
+  "code": "gst.registration_threshold",
+  "key": "services",
+  "jurisdiction": "IN-MZ",
+  "effective_from": "2017-07-01",
+  "title": "GST registration threshold — services, special category State (Mizoram)",
+  "params": {
+   "aggregate_turnover_minor": 100000000
+  },
+  "source_ref": "CGST Act, 2017 s.22(1) proviso (special category States)",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "GST",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it."
+ },
+ {
+  "code": "gst.registration_threshold",
+  "key": "goods",
+  "jurisdiction": "IN-MZ",
+  "effective_from": "2019-04-01",
+  "title": "GST registration threshold — goods, special category State (Mizoram)",
+  "params": {
+   "aggregate_turnover_minor": 200000000
+  },
+  "source_ref": "CGST Act, 2017 s.22(1) proviso; Notification No. 10/2019-Central Tax (States excluded from the enhanced limit)",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "GST",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it."
+ },
+ {
+  "code": "gst.registration_threshold",
+  "key": "services",
+  "jurisdiction": "IN-NL",
+  "effective_from": "2017-07-01",
+  "title": "GST registration threshold — services, special category State (Nagaland)",
+  "params": {
+   "aggregate_turnover_minor": 100000000
+  },
+  "source_ref": "CGST Act, 2017 s.22(1) proviso (special category States)",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "GST",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it."
+ },
+ {
+  "code": "gst.registration_threshold",
+  "key": "goods",
+  "jurisdiction": "IN-NL",
+  "effective_from": "2019-04-01",
+  "title": "GST registration threshold — goods, special category State (Nagaland)",
+  "params": {
+   "aggregate_turnover_minor": 200000000
+  },
+  "source_ref": "CGST Act, 2017 s.22(1) proviso; Notification No. 10/2019-Central Tax (States excluded from the enhanced limit)",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "GST",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it."
+ },
+ {
+  "code": "gst.registration_threshold",
+  "key": "services",
+  "jurisdiction": "IN-TR",
+  "effective_from": "2017-07-01",
+  "title": "GST registration threshold — services, special category State (Tripura)",
+  "params": {
+   "aggregate_turnover_minor": 100000000
+  },
+  "source_ref": "CGST Act, 2017 s.22(1) proviso (special category States)",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "GST",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it."
+ },
+ {
+  "code": "gst.registration_threshold",
+  "key": "goods",
+  "jurisdiction": "IN-TR",
+  "effective_from": "2019-04-01",
+  "title": "GST registration threshold — goods, special category State (Tripura)",
+  "params": {
+   "aggregate_turnover_minor": 200000000
+  },
+  "source_ref": "CGST Act, 2017 s.22(1) proviso; Notification No. 10/2019-Central Tax (States excluded from the enhanced limit)",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "GST",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it."
+ },
+ {
+  "code": "tds.section",
+  "key": "contractor",
+  "jurisdiction": "IN",
+  "effective_from": "2025-04-01",
+  "title": "TDS — Payments to contractors / sub-contractors (s.194C, Income-tax Act, 1961)",
+  "params": {
+   "rates_bps": {
+    "individual_huf": 100,
+    "other": 200
+   },
+   "no_pan_rate_bps": 2000,
+   "single_threshold_minor": 3000000,
+   "aggregate_threshold_minor": 10000000,
+   "aggregate_period": "financial_year",
+   "year_start_month": 4,
+   "on_crossing": "cumulative",
+   "base": "taxable_value",
+   "rounding": "rupee",
+   "section": "194C"
+  },
+  "source_ref": "Income-tax Act, 1961 s.194C and s.206AA, as amended by the Finance Act, 2025; CBDT Circular No. 23/2017 (TDS on the value excluding GST shown separately)",
+  "verification_status": "unverified",
+  "version": 1,
+  "effective_to": "2026-03-31",
+  "regime": "ITA_1961",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. Thresholds are the post-Finance Act, 2025 figures applicable to FY 2025-26; earlier years are not on file. Lower-deduction certificates (s.197) and declarations are not modelled."
+ },
+ {
+  "code": "tds.section",
+  "key": "contractor",
+  "jurisdiction": "IN",
+  "effective_from": "2026-04-01",
+  "title": "TDS — Payments to contractors / sub-contractors (Income-tax Act, 2025)",
+  "params": {
+   "rates_bps": {
+    "individual_huf": 100,
+    "other": 200
+   },
+   "no_pan_rate_bps": 2000,
+   "single_threshold_minor": 3000000,
+   "aggregate_threshold_minor": 10000000,
+   "aggregate_period": "financial_year",
+   "year_start_month": 4,
+   "on_crossing": "cumulative",
+   "base": "taxable_value",
+   "rounding": "rupee",
+   "section": null,
+   "corresponds_to_1961_section": "194C"
+  },
+  "source_ref": "Income-tax Act, 2025 (w.e.f. 01.04.2026) — tax deduction at source on payments to residents; successor provision to s.194C of the Income-tax Act, 1961. Section / table reference NOT yet confirmed",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "ITA_2025",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. Rate and thresholds are carried over from s.194C of the 1961 Act on the assumption that the 2025 Act re-enacts them unchanged (believed to sit in the s.393 tables). A CA must confirm the section reference, rate and threshold before this row is marked verified."
+ },
+ {
+  "code": "tds.section",
+  "key": "professional_fees",
+  "jurisdiction": "IN",
+  "effective_from": "2025-04-01",
+  "title": "TDS — Fees for professional services (s.194J, Income-tax Act, 1961)",
+  "params": {
+   "rates_bps": {
+    "individual_huf": 1000,
+    "other": 1000
+   },
+   "no_pan_rate_bps": 2000,
+   "single_threshold_minor": null,
+   "aggregate_threshold_minor": 5000000,
+   "aggregate_period": "financial_year",
+   "year_start_month": 4,
+   "on_crossing": "cumulative",
+   "base": "taxable_value",
+   "rounding": "rupee",
+   "section": "194J"
+  },
+  "source_ref": "Income-tax Act, 1961 s.194J and s.206AA, as amended by the Finance Act, 2025; CBDT Circular No. 23/2017 (TDS on the value excluding GST shown separately)",
+  "verification_status": "unverified",
+  "version": 1,
+  "effective_to": "2026-03-31",
+  "regime": "ITA_1961",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. Thresholds are the post-Finance Act, 2025 figures applicable to FY 2025-26; earlier years are not on file. Lower-deduction certificates (s.197) and declarations are not modelled."
+ },
+ {
+  "code": "tds.section",
+  "key": "professional_fees",
+  "jurisdiction": "IN",
+  "effective_from": "2026-04-01",
+  "title": "TDS — Fees for professional services (Income-tax Act, 2025)",
+  "params": {
+   "rates_bps": {
+    "individual_huf": 1000,
+    "other": 1000
+   },
+   "no_pan_rate_bps": 2000,
+   "single_threshold_minor": null,
+   "aggregate_threshold_minor": 5000000,
+   "aggregate_period": "financial_year",
+   "year_start_month": 4,
+   "on_crossing": "cumulative",
+   "base": "taxable_value",
+   "rounding": "rupee",
+   "section": null,
+   "corresponds_to_1961_section": "194J"
+  },
+  "source_ref": "Income-tax Act, 2025 (w.e.f. 01.04.2026) — tax deduction at source on payments to residents; successor provision to s.194J of the Income-tax Act, 1961. Section / table reference NOT yet confirmed",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "ITA_2025",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. Rate and thresholds are carried over from s.194J of the 1961 Act on the assumption that the 2025 Act re-enacts them unchanged (believed to sit in the s.393 tables). A CA must confirm the section reference, rate and threshold before this row is marked verified."
+ },
+ {
+  "code": "tds.section",
+  "key": "technical_fees",
+  "jurisdiction": "IN",
+  "effective_from": "2025-04-01",
+  "title": "TDS — Fees for technical services / call-centre / royalty on film distribution (s.194J, Income-tax Act, 1961)",
+  "params": {
+   "rates_bps": {
+    "individual_huf": 200,
+    "other": 200
+   },
+   "no_pan_rate_bps": 2000,
+   "single_threshold_minor": null,
+   "aggregate_threshold_minor": 5000000,
+   "aggregate_period": "financial_year",
+   "year_start_month": 4,
+   "on_crossing": "cumulative",
+   "base": "taxable_value",
+   "rounding": "rupee",
+   "section": "194J"
+  },
+  "source_ref": "Income-tax Act, 1961 s.194J and s.206AA, as amended by the Finance Act, 2025; CBDT Circular No. 23/2017 (TDS on the value excluding GST shown separately)",
+  "verification_status": "unverified",
+  "version": 1,
+  "effective_to": "2026-03-31",
+  "regime": "ITA_1961",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. Thresholds are the post-Finance Act, 2025 figures applicable to FY 2025-26; earlier years are not on file. Lower-deduction certificates (s.197) and declarations are not modelled."
+ },
+ {
+  "code": "tds.section",
+  "key": "technical_fees",
+  "jurisdiction": "IN",
+  "effective_from": "2026-04-01",
+  "title": "TDS — Fees for technical services / call-centre / royalty on film distribution (Income-tax Act, 2025)",
+  "params": {
+   "rates_bps": {
+    "individual_huf": 200,
+    "other": 200
+   },
+   "no_pan_rate_bps": 2000,
+   "single_threshold_minor": null,
+   "aggregate_threshold_minor": 5000000,
+   "aggregate_period": "financial_year",
+   "year_start_month": 4,
+   "on_crossing": "cumulative",
+   "base": "taxable_value",
+   "rounding": "rupee",
+   "section": null,
+   "corresponds_to_1961_section": "194J"
+  },
+  "source_ref": "Income-tax Act, 2025 (w.e.f. 01.04.2026) — tax deduction at source on payments to residents; successor provision to s.194J of the Income-tax Act, 1961. Section / table reference NOT yet confirmed",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "ITA_2025",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. Rate and thresholds are carried over from s.194J of the 1961 Act on the assumption that the 2025 Act re-enacts them unchanged (believed to sit in the s.393 tables). A CA must confirm the section reference, rate and threshold before this row is marked verified."
+ },
+ {
+  "code": "tds.section",
+  "key": "commission_brokerage",
+  "jurisdiction": "IN",
+  "effective_from": "2025-04-01",
+  "title": "TDS — Commission or brokerage (s.194H, Income-tax Act, 1961)",
+  "params": {
+   "rates_bps": {
+    "individual_huf": 200,
+    "other": 200
+   },
+   "no_pan_rate_bps": 2000,
+   "single_threshold_minor": null,
+   "aggregate_threshold_minor": 2000000,
+   "aggregate_period": "financial_year",
+   "year_start_month": 4,
+   "on_crossing": "cumulative",
+   "base": "taxable_value",
+   "rounding": "rupee",
+   "section": "194H"
+  },
+  "source_ref": "Income-tax Act, 1961 s.194H and s.206AA, as amended by the Finance Act, 2025; CBDT Circular No. 23/2017 (TDS on the value excluding GST shown separately)",
+  "verification_status": "unverified",
+  "version": 1,
+  "effective_to": "2026-03-31",
+  "regime": "ITA_1961",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. Thresholds are the post-Finance Act, 2025 figures applicable to FY 2025-26; earlier years are not on file. Lower-deduction certificates (s.197) and declarations are not modelled."
+ },
+ {
+  "code": "tds.section",
+  "key": "commission_brokerage",
+  "jurisdiction": "IN",
+  "effective_from": "2026-04-01",
+  "title": "TDS — Commission or brokerage (Income-tax Act, 2025)",
+  "params": {
+   "rates_bps": {
+    "individual_huf": 200,
+    "other": 200
+   },
+   "no_pan_rate_bps": 2000,
+   "single_threshold_minor": null,
+   "aggregate_threshold_minor": 2000000,
+   "aggregate_period": "financial_year",
+   "year_start_month": 4,
+   "on_crossing": "cumulative",
+   "base": "taxable_value",
+   "rounding": "rupee",
+   "section": null,
+   "corresponds_to_1961_section": "194H"
+  },
+  "source_ref": "Income-tax Act, 2025 (w.e.f. 01.04.2026) — tax deduction at source on payments to residents; successor provision to s.194H of the Income-tax Act, 1961. Section / table reference NOT yet confirmed",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "ITA_2025",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. Rate and thresholds are carried over from s.194H of the 1961 Act on the assumption that the 2025 Act re-enacts them unchanged (believed to sit in the s.393 tables). A CA must confirm the section reference, rate and threshold before this row is marked verified."
+ },
+ {
+  "code": "tds.section",
+  "key": "rent_land_building",
+  "jurisdiction": "IN",
+  "effective_from": "2025-04-01",
+  "title": "TDS — Rent of land, building or furniture (s.194-I(b), Income-tax Act, 1961)",
+  "params": {
+   "rates_bps": {
+    "individual_huf": 1000,
+    "other": 1000
+   },
+   "no_pan_rate_bps": 2000,
+   "single_threshold_minor": null,
+   "aggregate_threshold_minor": 5000000,
+   "aggregate_period": "month",
+   "year_start_month": 4,
+   "on_crossing": "cumulative",
+   "base": "taxable_value",
+   "rounding": "rupee",
+   "section": "194-I(b)"
+  },
+  "source_ref": "Income-tax Act, 1961 s.194-I(b) and s.206AA, as amended by the Finance Act, 2025; CBDT Circular No. 23/2017 (TDS on the value excluding GST shown separately)",
+  "verification_status": "unverified",
+  "version": 1,
+  "effective_to": "2026-03-31",
+  "regime": "ITA_1961",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. Thresholds are the post-Finance Act, 2025 figures applicable to FY 2025-26; earlier years are not on file. Lower-deduction certificates (s.197) and declarations are not modelled."
+ },
+ {
+  "code": "tds.section",
+  "key": "rent_land_building",
+  "jurisdiction": "IN",
+  "effective_from": "2026-04-01",
+  "title": "TDS — Rent of land, building or furniture (Income-tax Act, 2025)",
+  "params": {
+   "rates_bps": {
+    "individual_huf": 1000,
+    "other": 1000
+   },
+   "no_pan_rate_bps": 2000,
+   "single_threshold_minor": null,
+   "aggregate_threshold_minor": 5000000,
+   "aggregate_period": "month",
+   "year_start_month": 4,
+   "on_crossing": "cumulative",
+   "base": "taxable_value",
+   "rounding": "rupee",
+   "section": null,
+   "corresponds_to_1961_section": "194-I(b)"
+  },
+  "source_ref": "Income-tax Act, 2025 (w.e.f. 01.04.2026) — tax deduction at source on payments to residents; successor provision to s.194-I(b) of the Income-tax Act, 1961. Section / table reference NOT yet confirmed",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "ITA_2025",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. Rate and thresholds are carried over from s.194-I(b) of the 1961 Act on the assumption that the 2025 Act re-enacts them unchanged (believed to sit in the s.393 tables). A CA must confirm the section reference, rate and threshold before this row is marked verified."
+ },
+ {
+  "code": "tds.section",
+  "key": "rent_plant_machinery",
+  "jurisdiction": "IN",
+  "effective_from": "2025-04-01",
+  "title": "TDS — Rent of plant, machinery or equipment (s.194-I(a), Income-tax Act, 1961)",
+  "params": {
+   "rates_bps": {
+    "individual_huf": 200,
+    "other": 200
+   },
+   "no_pan_rate_bps": 2000,
+   "single_threshold_minor": null,
+   "aggregate_threshold_minor": 5000000,
+   "aggregate_period": "month",
+   "year_start_month": 4,
+   "on_crossing": "cumulative",
+   "base": "taxable_value",
+   "rounding": "rupee",
+   "section": "194-I(a)"
+  },
+  "source_ref": "Income-tax Act, 1961 s.194-I(a) and s.206AA, as amended by the Finance Act, 2025; CBDT Circular No. 23/2017 (TDS on the value excluding GST shown separately)",
+  "verification_status": "unverified",
+  "version": 1,
+  "effective_to": "2026-03-31",
+  "regime": "ITA_1961",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. Thresholds are the post-Finance Act, 2025 figures applicable to FY 2025-26; earlier years are not on file. Lower-deduction certificates (s.197) and declarations are not modelled."
+ },
+ {
+  "code": "tds.section",
+  "key": "rent_plant_machinery",
+  "jurisdiction": "IN",
+  "effective_from": "2026-04-01",
+  "title": "TDS — Rent of plant, machinery or equipment (Income-tax Act, 2025)",
+  "params": {
+   "rates_bps": {
+    "individual_huf": 200,
+    "other": 200
+   },
+   "no_pan_rate_bps": 2000,
+   "single_threshold_minor": null,
+   "aggregate_threshold_minor": 5000000,
+   "aggregate_period": "month",
+   "year_start_month": 4,
+   "on_crossing": "cumulative",
+   "base": "taxable_value",
+   "rounding": "rupee",
+   "section": null,
+   "corresponds_to_1961_section": "194-I(a)"
+  },
+  "source_ref": "Income-tax Act, 2025 (w.e.f. 01.04.2026) — tax deduction at source on payments to residents; successor provision to s.194-I(a) of the Income-tax Act, 1961. Section / table reference NOT yet confirmed",
+  "verification_status": "unverified",
+  "version": 1,
+  "regime": "ITA_2025",
+  "notes": "Seeded by engineering from public sources; not reviewed by a Chartered Accountant. Confirm before relying on it. Rate and thresholds are carried over from s.194-I(a) of the 1961 Act on the assumption that the 2025 Act re-enacts them unchanged (believed to sit in the s.393 tables). A CA must confirm the section reference, rate and threshold before this row is marked verified."
+ }
+]

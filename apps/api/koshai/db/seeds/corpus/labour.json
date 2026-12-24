@@ -1,0 +1,113 @@
+[
+ {
+  "document": {
+    "slug": "labour-codes", "title": "Labour Codes (in force 21 November 2025) — starter notes",
+    "authority": "Ministry of Labour and Employment", "regime": "LABOUR_CODES", "act_or_rule": "Code on Social Security, 2020",
+    "source_url": "https://labour.gov.in/", "version": 1
+  },
+  "defaults": {"effective_from": "2025-11-21", "verification_status": "unverified",
+               "notes": "Paraphrased summary prepared by engineering from public sources; not reviewed by a Chartered Accountant or labour-law practitioner. Central and State rules and schemes under the Codes are still being notified — confirm the transitional position."},
+  "chunks": [
+    {"key": "codes.wages_definition", "topic": "wages_definition", "act_or_rule": "Code on Wages, 2019",
+     "section_ref": "Code on Wages Section 2(y); Code on Social Security Section 2(88)",
+     "title": "The uniform definition of wages and the 50 per cent rule",
+     "content": "The Labour Codes use one definition of wages: basic pay, dearness allowance and retaining allowance, with listed exclusions such as house rent allowance, conveyance, overtime, bonus and employer social-security contributions. If the excluded components together exceed one half of total remuneration, the excess is added back and treated as wages. Statutory amounts computed on wages, such as provident fund contributions, gratuity and leave encashment, therefore rise for pay structures that keep basic pay low. The cap percentage is held as an effective-dated statutory rule (wages.definition).",
+     "keywords": "wages definition 50% rule basic pay allowances add back labour codes ctc restructuring",
+     "source_ref": "Code on Wages, 2019 s.2(y); Code on Social Security, 2020 s.2(88)"},
+    {"key": "codes.epf", "topic": "epf", "section_ref": "Code on Social Security Chapter III",
+     "title": "Employees' provident fund under the Code on Social Security",
+     "content": "Chapter III of the Code on Social Security continues the provident fund, pension and deposit-linked insurance schemes for establishments at or above the employee-count threshold in the First Schedule, with voluntary coverage below it. Employer and employee contribute at the notified rate on wages up to the wage ceiling, and the employer remits both shares with the monthly electronic return by the due date of the following month. Rates, ceilings and the threshold are held as effective-dated statutory rules (epf.contribution).",
+     "keywords": "epf pf provident fund eps edli contribution employer employee ecr 20 employees",
+     "source_ref": "Code on Social Security, 2020 Chapter III and First Schedule; EPF Scheme, 1952 (continued)"},
+    {"key": "codes.esi", "topic": "esi", "section_ref": "Code on Social Security Chapter IV",
+     "title": "Employees' State Insurance under the Code on Social Security",
+     "content": "Chapter IV of the Code on Social Security continues Employees' State Insurance for establishments at or above the employee-count threshold in the First Schedule, covering employees whose wages do not exceed the notified wage limit. Employer and employee contribute at notified rates on wages, remitted monthly; an employee who crosses the wage limit mid-way continues to be covered until the end of that contribution period. Rates and limits are held as effective-dated statutory rules (esi.contribution).",
+     "keywords": "esi esic employees state insurance contribution wage limit 10 employees",
+     "source_ref": "Code on Social Security, 2020 Chapter IV and First Schedule"},
+    {"key": "codes.gratuity", "topic": "gratuity", "section_ref": "Code on Social Security Section 53",
+     "title": "Gratuity, including fixed-term employees after one year",
+     "content": "Section 53 of the Code on Social Security makes gratuity payable on termination of employment after continuous service of the qualifying period, computed at fifteen days' wages for every completed year on the last drawn wages, up to the notified ceiling. The qualifying period does not apply on death or disablement, and a fixed-term employee becomes eligible on a pro-rata basis after one year. Because gratuity is computed on wages as defined in the Code, the 50 per cent rule increases the liability, which should be provided for in the books each period.",
+     "keywords": "gratuity provision fixed term one year 15 days wages liability accrual",
+     "source_ref": "Code on Social Security, 2020 s.53 and Chapter V"}
+  ]
+ },
+ {
+  "document": {
+    "slug": "legacy-labour-acts", "title": "Legacy labour statutes (periods before 21 November 2025) — starter notes",
+    "authority": "Ministry of Labour and Employment", "regime": "LEGACY_LABOUR", "act_or_rule": "Employees' Provident Funds and Miscellaneous Provisions Act, 1952",
+    "source_url": "https://labour.gov.in/", "version": 1
+  },
+  "defaults": {"effective_from": "1952-03-04", "effective_to": "2025-11-20", "verification_status": "unverified",
+               "notes": "Paraphrased summary prepared by engineering from public sources; not reviewed by a Chartered Accountant or labour-law practitioner. Applies to wage periods before the Labour Codes took effect."},
+  "chunks": [
+    {"key": "legacy.wages_definition", "topic": "wages_definition",
+     "section_ref": "EPF Act Section 2(b) and Section 6",
+     "title": "Wages for provident fund under the legacy law",
+     "content": "Before the Labour Codes, each statute had its own wage definition. Provident fund contributions were computed on basic wages, dearness allowance and retaining allowance under sections 2(b) and 6 of the Employees' Provident Funds and Miscellaneous Provisions Act, 1952, excluding house rent allowance, overtime, bonus and commission; allowances paid universally and ordinarily to all employees have been held to form part of basic wages. There was no general 50 per cent cap on exclusions.",
+     "keywords": "wages definition basic wages legacy epf act allowances",
+     "source_ref": "Employees' Provident Funds and Miscellaneous Provisions Act, 1952 s.2(b), s.6"},
+    {"key": "legacy.epf", "topic": "epf", "section_ref": "EPF Act Section 1(3) and Section 6; EPF Scheme, 1952",
+     "title": "Provident fund under the 1952 Act",
+     "content": "The Employees' Provident Funds and Miscellaneous Provisions Act, 1952 applied to establishments employing the threshold number of persons stated in section 1(3), with voluntary coverage below it. Employer and employee each contributed at the statutory rate on basic wages up to the wage ceiling, part of the employer's share going to the pension scheme, and the employer remitted contributions with the monthly electronic challan-cum-return by the due date of the following month.",
+     "keywords": "epf pf provident fund 1952 act contribution employer employee ecr",
+     "source_ref": "Employees' Provident Funds and Miscellaneous Provisions Act, 1952 s.1(3), s.6; EPF Scheme, 1952 paras 29, 30, 38"},
+    {"key": "legacy.esi", "topic": "esi", "act_or_rule": "Employees' State Insurance Act, 1948",
+     "section_ref": "ESI Act Section 2(22) and Section 39",
+     "title": "Employees' State Insurance under the 1948 Act", "effective_from": "1948-04-19",
+     "content": "The Employees' State Insurance Act, 1948 covered factories and notified establishments at or above the employee-count threshold, for employees whose wages did not exceed the notified limit. Employer and employee contributed at notified rates on wages as defined in section 2(22), remitted monthly.",
+     "keywords": "esi esic 1948 act contribution wage limit",
+     "source_ref": "Employees' State Insurance Act, 1948 s.2(22), s.39; ESI (Central) Rules, 1950 rules 50, 51"},
+    {"key": "legacy.gratuity", "topic": "gratuity", "act_or_rule": "Payment of Gratuity Act, 1972",
+     "section_ref": "Gratuity Act Section 4", "effective_from": "1972-09-16",
+     "title": "Gratuity under the 1972 Act",
+     "content": "Under section 4 of the Payment of Gratuity Act, 1972 gratuity was payable on termination after five years of continuous service (not required on death or disablement), at fifteen days' wages for every completed year of service on last drawn wages, up to the notified ceiling. Fixed-term employees had no separate one-year eligibility. The liability accrues with service and should be provided for in the books.",
+     "keywords": "gratuity provision five years 1972 act 15 days wages liability",
+     "source_ref": "Payment of Gratuity Act, 1972 s.2A, s.4"}
+  ]
+ },
+ {
+  "document": {
+    "slug": "state-labour-levies", "title": "State professional tax and shops & establishments law — starter notes",
+    "authority": "State Governments", "regime": "STATE_LABOUR", "act_or_rule": "State professional tax and shops and establishments enactments",
+    "version": 1
+  },
+  "defaults": {"effective_from": "2017-04-01", "verification_status": "unverified",
+               "notes": "Paraphrased summary prepared by engineering from public sources; not reviewed by a Chartered Accountant or labour-law practitioner. State law changes often — confirm the current position."},
+  "chunks": [
+    {"key": "pt.general", "topic": "professional_tax", "act_or_rule": "Constitution of India",
+     "section_ref": "Article 276", "authority": "Constitution of India / State Governments", "effective_from": "1988-12-15",
+     "title": "Professional tax is a State levy and differs State by State",
+     "content": "Professional tax is levied by States under Article 276 of the Constitution, which caps the amount payable by any one person per year. Each State that levies it has its own Act, slabs, registration and return requirements, and some States and Union territories levy none. An employer deducts it from salary according to the slab of the State where the employee works and pays it under that State's enrolment and registration certificates. A rule for one State must never be applied to another.",
+     "keywords": "professional tax pt state levy slabs article 276 employer deduction",
+     "source_ref": "Constitution of India, Article 276"},
+    {"key": "pt.karnataka", "topic": "professional_tax", "jurisdiction_state": "IN-KA", "authority": "Government of Karnataka",
+     "act_or_rule": "Karnataka Tax on Professions, Trades, Callings and Employments Act, 1976",
+     "section_ref": "Karnataka PT Act Schedule and Section 6-A",
+     "title": "Karnataka professional tax",
+     "content": "In Karnataka, professional tax on salary earners is deducted monthly by the employer at the amount in the Schedule to the Karnataka Tax on Professions, Trades, Callings and Employments Act, 1976 for employees above the salary limit, with a different amount in one month of the year, and paid with a monthly statement by the due date in the following month; the employer also holds its own enrolment. Slabs and the due date are held as effective-dated statutory rules for Karnataka (pt.slabs, IN-KA).",
+     "keywords": "karnataka professional tax pt slab bengaluru bangalore monthly",
+     "source_ref": "Karnataka Tax on Professions, Trades, Callings and Employments Act, 1976, Schedule and s.6-A"},
+    {"key": "pt.maharashtra", "topic": "professional_tax", "jurisdiction_state": "IN-MH", "authority": "Government of Maharashtra",
+     "act_or_rule": "Maharashtra State Tax on Professions, Trades, Callings and Employments Act, 1975",
+     "section_ref": "Maharashtra PT Act Schedule I",
+     "title": "Maharashtra professional tax",
+     "content": "In Maharashtra, professional tax on salary earners is deducted by the employer under Schedule I to the Maharashtra State Tax on Professions, Trades, Callings and Employments Act, 1975. The slabs differ for men and women and a higher amount is deducted in February. Whether the employer's return is monthly or annual depends on its tax liability in the previous year. Slabs are held as effective-dated statutory rules for Maharashtra (pt.slabs, IN-MH).",
+     "keywords": "maharashtra professional tax pt slab mumbai pune women february",
+     "source_ref": "Maharashtra State Tax on Professions, Trades, Callings and Employments Act, 1975, Schedule I; Maharashtra PT Rules, 1975 rule 11"},
+    {"key": "shops.karnataka", "topic": "shops_establishments", "jurisdiction_state": "IN-KA", "authority": "Government of Karnataka",
+     "act_or_rule": "Karnataka Shops and Commercial Establishments Act, 1961",
+     "section_ref": "Karnataka S&E Act Section 4", "effective_from": "1962-03-01",
+     "title": "Karnataka shops and establishments registration",
+     "content": "A commercial establishment in Karnataka registers under section 4 of the Karnataka Shops and Commercial Establishments Act, 1961 within the prescribed period of commencing business, and the Act regulates working hours, weekly holidays, leave and conditions of employment. Exemptions for information-technology establishments are given by State notification and change periodically.",
+     "keywords": "karnataka shops and establishments registration working hours leave",
+     "source_ref": "Karnataka Shops and Commercial Establishments Act, 1961 s.4"},
+    {"key": "shops.maharashtra", "topic": "shops_establishments", "jurisdiction_state": "IN-MH", "authority": "Government of Maharashtra",
+     "act_or_rule": "Maharashtra Shops and Establishments (Regulation of Employment and Conditions of Service) Act, 2017",
+     "section_ref": "Maharashtra S&E Act Section 6 and Section 7", "effective_from": "2017-12-19",
+     "title": "Maharashtra shops and establishments registration",
+     "content": "Under the Maharashtra Shops and Establishments (Regulation of Employment and Conditions of Service) Act, 2017 an establishment employing workers at or above the threshold in the Act registers under section 6, while a smaller establishment only gives an online intimation of commencement under section 7. The Act regulates working hours, leave and welfare, and differs materially from the Karnataka law.",
+     "keywords": "maharashtra shops and establishments registration intimation workers",
+     "source_ref": "Maharashtra Shops and Establishments (Regulation of Employment and Conditions of Service) Act, 2017 s.6, s.7"}
+  ]
+ }
+]

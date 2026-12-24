@@ -1,0 +1,112 @@
+[
+  {
+    "code": "incident.report.certin",
+    "key": "",
+    "jurisdiction": "IN",
+    "effective_from": "2022-06-27",
+    "regime": "IT_ACT_2000",
+    "title": "CERT-In: report cyber security incidents within the stated window of noticing them",
+    "params": {
+      "authority": "CERT-In",
+      "authority_name": "Indian Computer Emergency Response Team",
+      "commencement_date": "2022-06-27",
+      "commencement_status": "in_force",
+      "applies_when": "any",
+      "clock_starts": "noticing the incident or being brought to notice about it",
+      "milestones": [
+        {
+          "key": "report",
+          "label": "Report the incident to CERT-In",
+          "recipients": ["CERT-In"],
+          "window_hours": 6
+        }
+      ],
+      "penalties": [
+        {
+          "label": "Failure to provide information or comply with a CERT-In direction",
+          "max_minor": 1000000000,
+          "reference": "Section 70B(7), Information Technology Act, 2000 (as amended by the Jan Vishwas (Amendment of Provisions) Act, 2023)"
+        }
+      ],
+      "channels": {
+        "email": "incident@cert-in.org.in",
+        "phone": "1800-11-4949",
+        "fax": "1800-11-6969",
+        "form": "CERT-In incident reporting form (see cert-in.org.in)"
+      }
+    },
+    "source_ref": "CERT-In Directions No. 20(3)/2022-CERT-In dated 28.04.2022 under Section 70B(6) of the Information Technology Act, 2000, direction (ii)",
+    "source_url": "https://www.cert-in.org.in/Directions70B.jsp",
+    "verification_status": "unverified",
+    "notes": "Seeded by engineering from public sources; not reviewed by counsel. Effective date is 60 days after issue; some entities had an extension to 25.09.2022. Reportable incident types are listed in Annexure I of the Directions. Confirm the window, channel and applicability before relying on it.",
+    "version": 1
+  },
+  {
+    "code": "incident.report.dpdp",
+    "key": "",
+    "jurisdiction": "IN",
+    "effective_from": "2025-11-14",
+    "regime": "DPDP_ACT_2023",
+    "title": "DPDP: intimate personal data breaches to affected Data Principals and the Board",
+    "params": {
+      "authority": "DPBI",
+      "authority_name": "Data Protection Board of India",
+      "commencement_date": "2027-05-13",
+      "commencement_status": "estimated",
+      "applies_when": "personal_data",
+      "clock_starts": "becoming aware of the personal data breach",
+      "milestones": [
+        {
+          "key": "intimation",
+          "label": "Intimate each affected Data Principal and the Board",
+          "recipients": ["Affected Data Principals", "Data Protection Board of India"],
+          "without_delay": true
+        },
+        {
+          "key": "detailed_report",
+          "label": "Detailed breach report to the Board",
+          "recipients": ["Data Protection Board of India"],
+          "window_hours": 72
+        }
+      ],
+      "penalties": [
+        {
+          "label": "Failure to take reasonable security safeguards to prevent a personal data breach",
+          "max_minor": 250000000000,
+          "reference": "Schedule, item 1, Digital Personal Data Protection Act, 2023"
+        },
+        {
+          "label": "Failure to give notice of a personal data breach to the Board or affected Data Principals",
+          "max_minor": 200000000000,
+          "reference": "Schedule, item 2, Digital Personal Data Protection Act, 2023"
+        }
+      ],
+      "channels": {
+        "form": "As prescribed by the Data Protection Board of India once the Rule commences"
+      }
+    },
+    "source_ref": "Digital Personal Data Protection Act, 2023, Section 8(6); Digital Personal Data Protection Rules, 2025, Rule 7 (commencement per Rule 1: eighteen months after publication)",
+    "source_url": "https://www.meity.gov.in/documents/act-and-policies",
+    "verification_status": "unverified",
+    "notes": "Seeded by engineering from public sources; not reviewed by counsel. The commencement date is an ESTIMATE (eighteen months after Gazette publication) and must be confirmed against the official notification; until then this clock is shown as not yet in force. The Board may allow a longer period for the detailed report on request.",
+    "version": 1
+  },
+  {
+    "code": "incident.certin.log_retention",
+    "key": "",
+    "jurisdiction": "IN",
+    "effective_from": "2022-06-27",
+    "regime": "IT_ACT_2000",
+    "title": "CERT-In: retain ICT system logs for a rolling period within Indian jurisdiction",
+    "params": {
+      "authority": "CERT-In",
+      "retention_days": 180,
+      "location": "within Indian jurisdiction"
+    },
+    "source_ref": "CERT-In Directions No. 20(3)/2022-CERT-In dated 28.04.2022, direction (iv)",
+    "source_url": "https://www.cert-in.org.in/Directions70B.jsp",
+    "verification_status": "unverified",
+    "notes": "Seeded by engineering from public sources; not reviewed by counsel.",
+    "version": 1
+  }
+]
