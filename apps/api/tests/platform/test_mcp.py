@@ -248,7 +248,7 @@ async def test_no_webhook_secret_or_api_key_is_stored_in_plaintext(world, instal
     founder = await world.founder()
     plugin = await install_plugin(founder, ["ledger.read"], ["ledger.entry_posted"])
     rotated = await founder.ok("post", f"/platform/plugins/{plugin['id']}/rotate-secret")
-    secrets = [plugin["api_key"], plugin["api_key"].split("_")[-1], plugin["signing_secret"], rotated["signing_secret"]]
+    secrets = [plugin["api_key"], plugin["api_key"].split("_", 2)[2], plugin["signing_secret"], rotated["signing_secret"]]
     tables = ("platform_plugins", "api_keys", "audit_log", "events", "jobs", "platform_webhook_deliveries",
               "notifications", "platform_workflows")
     for table in tables:
