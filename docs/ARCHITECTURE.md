@@ -39,7 +39,7 @@ human sees and rejects; it cannot move a paisa.
 | API | FastAPI, Pydantic v2, psycopg 3 (async) | One transaction per request, pinned to a tenant. Modules are vertical slices under `koshai/modules`. |
 | Worker | `python -m koshai.worker` | Durable jobs, outbox event delivery, recurring schedules — all on PostgreSQL (`FOR UPDATE SKIP LOCKED`). |
 | Database | PostgreSQL 16 (Neon in production), pgvector | Ledger kernel, RLS, hash chains, statutory rules, job queue, outbox. |
-| AI | Sarvam AI (India-hosted) behind `AIGateway` | Saaras v4 (speech), Bulbul v4 Flash (voice), Prism (calibrated decisions), Sarvam Vision (documents), Sarvam-105B (language). Only models made by Sarvam are used (a test enforces it); retrieval is keywords plus word-count vectors, no model. An offline gateway keeps everything working without a key. |
+| AI | Sarvam AI (India-hosted) behind `AIGateway` | Saaras v4 (speech), Bulbul v4 Flash (voice), Prism (calibrated decisions), Clef (pictures), Sarvam Vision (documents), Sarvam-105B (language). EmbeddingGemma 2 (search by meaning). Sarvam's own model is used wherever it has one; Clef and EmbeddingGemma cover the two jobs it has none for, on the same key (a test enforces this). An offline gateway keeps everything working without a key. |
 | Optional | Redis, ClamAV | Shared rate-limit counters across replicas; attachment malware scanning. Neither is required for correctness. |
 
 ### Modules

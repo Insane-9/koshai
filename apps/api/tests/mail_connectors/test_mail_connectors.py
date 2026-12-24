@@ -73,7 +73,7 @@ async def test_prism_second_opinion_is_used_when_available_and_cannot_hide_bank_
             self.p_yes = p_yes
             self.calls = 0
 
-        async def decide(self, state, questions):  # type: ignore[no-untyped-def]
+        async def decide(self, state, questions, *, images=None):  # type: ignore[no-untyped-def]
             self.calls += 1
             assert "UNTRUSTED email" in state
             return {"financial": Decision("noul", "true" if self.p_yes >= 0.5 else "false", max(self.p_yes, 1 - self.p_yes),

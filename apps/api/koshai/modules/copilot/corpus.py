@@ -31,6 +31,7 @@ from typing import Any
 import psycopg
 from pydantic import BaseModel, Field
 
+from koshai.ai.gateway import AIError
 from koshai.ai.offline import hashed_embedding
 from koshai.core.container import Container
 from koshai.core.db import Tx
@@ -127,16 +128,17 @@ def _vector_literal(vector: list[float]) -> str:
     return "[" + ",".join(f"{v:.6f}" for v in vector) + "]"
 
 
-def load_seeds(conn: psycopg.Connection[Any], *, seed_dir: Path | None = None) -> int:
+def load_seeds(conn: psycopg.Connection[Any], *, embeddings: dict[str, list[float]] | None = None,
+               provider: str = "offline", seed_dir: Path | None = None) -> int:
     """Upsert the reviewed seed corpus. Run as ``koshai_owner`` inside a transaction. Idempotent.
 
     * a chunk is only replaced by a seed with a higher ``version``; the old row is kept as history;
     * ``verification_status`` already stored for the same version is never overwritten (a
       reviewer's 'verified' survives reloads);
-    * embeddings are (re)written when missing or not made by KoshAI itself.
+    * embeddings are (re)written when missing or produced by a different provider.
 
-    The vectors are word and word-pair counts (``hashed_embedding``), not a model: Sarvam makes no embedding
-    model and KoshAI uses only Sarvam's own.
+    ``embeddings`` maps chunk_key -> 768-dim vector from ``c.ai.embed(kind="document")``; without
+    it the deterministic offline embedding is used.
     """
     chunks, fingerprint = read_seeds(seed_dir)
     conn.execute("SELECT pg_advisory_xact_lock(hashtext('koshai.copilot.corpus'))")
@@ -152,7 +154,9 @@ def load_seeds(conn: psycopg.Connection[Any], *, seed_dir: Path | None = None) -
         ).fetchone()
         assert row is not None
         document_id = row[0] if not isinstance(row, dict) else row["id"]
-        literal = _vector_literal(hashed_embedding(embedding_text(chunk)))
+        vector = (embeddings or {}).get(chunk["chunk_key"])
+        chunk_provider = provider if vector is not None else "offline"
+        literal = _vector_literal(vector if vector is not None else hashed_embedding(embedding_text(chunk)))
         current = conn.execute(
             "SELECT id, version, embedding_provider, embedding IS NULL FROM regulatory_chunks "
             "WHERE chunk_key = %s AND is_current", (chunk["chunk_key"],)).fetchone()
@@ -160,9 +164,9 @@ def load_seeds(conn: psycopg.Connection[Any], *, seed_dir: Path | None = None) -
             cur_id, cur_version, cur_provider, no_vector = (
                 tuple(current.values()) if isinstance(current, dict) else current)
             if cur_version >= chunk["version"]:
-                if no_vector or cur_provider != "offline":
+                if no_vector or cur_provider != chunk_provider:
                     conn.execute("UPDATE regulatory_chunks SET embedding = %s::vector, embedding_provider = %s WHERE id = %s",
-                                 (literal, "offline", cur_id))
+                                 (literal, chunk_provider, cur_id))
                     changed += 1
                 continue
             conn.execute("UPDATE regulatory_chunks SET is_current = false, verification_status = 'superseded' WHERE id = %s",
@@ -176,7 +180,7 @@ def load_seeds(conn: psycopg.Connection[Any], *, seed_dir: Path | None = None) -
             " %(effective_to)s, %(source_ref)s, %(source_url)s, %(verification_status)s, %(conflicting_rulings)s, "
             " %(embedding)s::vector, %(embedding_provider)s)",
             {**{k: v for k, v in chunk.items() if k != "document"}, "document_id": document_id,
-             "embedding": literal, "embedding_provider": "offline"})
+             "embedding": literal, "embedding_provider": chunk_provider})
         changed += 1
     count = conn.execute("SELECT count(*) FROM regulatory_chunks WHERE is_current").fetchone()
     assert count is not None
@@ -185,14 +189,28 @@ def load_seeds(conn: psycopg.Connection[Any], *, seed_dir: Path | None = None) -
         "INSERT INTO regulatory_corpus_state (singleton, fingerprint, embedding_provider, chunk_count) "
         "VALUES (true, %s, %s, %s) ON CONFLICT (singleton) DO UPDATE SET fingerprint = EXCLUDED.fingerprint, "
         " embedding_provider = EXCLUDED.embedding_provider, chunk_count = EXCLUDED.chunk_count, loaded_at = now()",
-        (fingerprint, "offline", total))
+        (fingerprint, provider if embeddings is not None else "offline", total))
     return changed
 
 
-def _load_as_owner(owner_url: str) -> int:
+def _load_as_owner(owner_url: str, embeddings: dict[str, list[float]] | None, provider: str) -> int:
     with psycopg.connect(owner_url, autocommit=True) as conn, conn.transaction():
         conn.execute("SET LOCAL ROLE koshai_owner")
-        return load_seeds(conn)
+        return load_seeds(conn, embeddings=embeddings, provider=provider)
+
+
+async def embed_seeds(c: Container) -> tuple[dict[str, list[float]] | None, str]:
+    """Embed every seed chunk through the gateway. Falls back to the offline embedding on failure."""
+    chunks, _ = read_seeds()
+    if not chunks:
+        return None, "offline"
+    try:
+        vectors = await c.ai.embed([embedding_text(ch) for ch in chunks], kind="document")
+    except AIError:
+        return None, "offline"
+    if len(vectors) != len(chunks) or any(len(v) != 768 for v in vectors):
+        return None, "offline"
+    return {ch["chunk_key"]: v for ch, v in zip(chunks, vectors, strict=True)}, c.ai.provider
 
 
 _state: dict[str, Any] = {"checked": None, "status": None}
@@ -213,7 +231,7 @@ async def ensure_loaded(c: Container, *, force: bool = False) -> dict[str, Any]:
         async with c.db.system() as tx:
             row = await corpus_state(tx)
         if not force and row is not None and row["fingerprint"] == fingerprint and (
-                row["embedding_provider"] == "offline" or _state["checked"] == marker):
+                row["embedding_provider"] == c.ai.provider or _state["checked"] == marker):
             status = {"loaded": True, "chunks": row["chunk_count"], "embedding_provider": row["embedding_provider"],
                       "loaded_at": row["loaded_at"], "changed": 0}
         elif not c.settings.owner_database_url:
@@ -224,7 +242,8 @@ async def ensure_loaded(c: Container, *, force: bool = False) -> dict[str, Any]:
                       "reason": "The regulatory corpus is not up to date and this process cannot load it. "
                                 "Run `python -m koshai.modules.copilot.corpus` with the owner database URL."}
         else:
-            changed = await asyncio.to_thread(_load_as_owner, c.settings.owner_database_url)
+            embeddings, provider = await embed_seeds(c)
+            changed = await asyncio.to_thread(_load_as_owner, c.settings.owner_database_url, embeddings, provider)
             async with c.db.system() as tx:
                 row = await corpus_state(tx)
             assert row is not None
@@ -371,11 +390,23 @@ def _coverage(tokens: tuple[str, ...], row: dict[str, Any]) -> tuple[float, bool
     return hits / len(tokens), any_strong
 
 
-async def _query_vector(tx: Tx, text: str) -> tuple[str | None, str | None]:
-    """The question as a vector; ``None`` leaves keyword search alone until the stored vectors match."""
+async def _query_vector(c: Container, tx: Tx, text: str) -> tuple[str | None, str | None]:
+    """Embed the question with whatever produced the stored vectors; ``None`` disables vector search."""
     state = await corpus_state(tx)
     provider = state["embedding_provider"] if state else None
-    return (_vector_literal(hashed_embedding(text)) if provider == "offline" else None), provider
+    if provider is None:
+        return None, None
+    if provider == "offline":
+        return _vector_literal(hashed_embedding(text)), provider
+    if provider != c.ai.provider:
+        return None, provider
+    try:
+        vectors = await c.ai.embed([text], kind="query")
+    except AIError:
+        return None, provider
+    if not vectors or len(vectors[0]) != 768:
+        return None, provider
+    return _vector_literal(vectors[0]), provider
 
 
 async def retrieve(c: Container, tx: Tx, query: LegalQuery, *, k: int = TOP_K) -> list[dict[str, Any]]:
@@ -386,7 +417,7 @@ async def retrieve(c: Container, tx: Tx, query: LegalQuery, *, k: int = TOP_K) -
     """
     if not query.tokens:
         return []
-    vector, provider = await _query_vector(tx, query.text)
+    vector, provider = await _query_vector(c, tx, query.text)
     tsquery = " | ".join(t for t in query.tokens if t.isalnum())
     jurisdictions = ["IN", *[f"IN-{s}" for s in query.states]]
     out: list[dict[str, Any]] = []
@@ -574,13 +605,34 @@ def main() -> None:  # pragma: no cover - deployment entry point
     import os
     import sys
 
-    from koshai.config import normalize_pg_url
+    from koshai.ai.sarvam import SarvamGateway
+    from koshai.ai.spend import cost_micro
+    from koshai.ai.usage import collect_usage
+    from koshai.config import get_settings, normalize_pg_url
+    from koshai.core.container import build_container
 
     url = os.environ.get("KOSHAI_OWNER_DATABASE_URL") or os.environ.get("DATABASE_URL")
     if not url:
         sys.exit("KOSHAI_OWNER_DATABASE_URL (or DATABASE_URL) is not set")
-    changed = _load_as_owner(normalize_pg_url(url))
-    print(f"regulatory corpus: {changed} chunk(s) written")
+    settings = get_settings()
+    container = build_container(settings)
+    owner_url = normalize_pg_url(url)
+    with psycopg.connect(owner_url, autocommit=True) as conn, conn.transaction():
+        conn.execute("SET LOCAL ROLE koshai_owner")
+        row = conn.execute("SELECT fingerprint, embedding_provider FROM regulatory_corpus_state").fetchone()
+    if row is not None and tuple(row) == (read_seeds()[1], container.ai.provider):
+        print("regulatory corpus: up to date")  # embedding costs credits, so only when something changed
+        return
+    if container.ai.available:
+        container.ai = SarvamGateway(settings)  # no API database here; the cost is written by the owner below
+    with collect_usage() as used:
+        embeddings, provider = asyncio.run(embed_seeds(container))
+    changed = _load_as_owner(owner_url, embeddings, provider)
+    with psycopg.connect(owner_url, autocommit=True) as conn, conn.transaction():
+        conn.execute("SET LOCAL ROLE koshai_owner")
+        for item in used:
+            conn.execute("SELECT app.ai_spend_add(%s, %s, %s)", (item.capability, item.model, cost_micro(item)))
+    print(f"regulatory corpus: {changed} chunk(s) written, embeddings by {provider}")
 
 
 if __name__ == "__main__":  # pragma: no cover

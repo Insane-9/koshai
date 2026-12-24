@@ -195,9 +195,13 @@ class AIGateway(Protocol):
     async def speak(self, text: str, *, language: str = "en-IN", voice: str | None = None) -> SpeechAudio: ...
 
     async def decide(
-        self, state: str, questions: dict[str, Question]
+        self, state: str, questions: dict[str, Question], *, images: list[tuple[bytes, str]] | None = None
     ) -> dict[str, Decision]:
-        """Calibrated classification of text."""
+        """Calibrated classification. Text-only -> sarvam-prism; with images [(bytes, mime)] -> clef."""
+        ...
+
+    async def embed(self, texts: list[str], *, kind: Literal["query", "document"]) -> list[list[float]]:
+        """768-dimension unit vectors. Works offline (deterministic hashed embedding)."""
         ...
 
     async def chat(

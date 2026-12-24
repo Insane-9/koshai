@@ -1,6 +1,6 @@
 """Deterministic, network-free gateway.
 
-* ``hashed_embedding`` — feature-hashed bag of words/bigrams, L2-normalised to 768 dims. Good enough
+* ``embed``  — feature-hashed bag of words/bigrams, L2-normalised to 768 dims. Good enough
   for lexical retrieval over the regulatory corpus in dev/CI; identical input -> identical vector.
 * ``decide`` — transparent keyword overlap between the state and each option. It exists so
   pipelines run end to end; probabilities are deliberately modest so nothing auto-approves on it.
@@ -13,7 +13,7 @@ from __future__ import annotations
 import hashlib
 import math
 import re
-from typing import Any
+from typing import Any, Literal
 
 from koshai.ai.gateway import (
     EMBEDDING_DIM,
@@ -72,7 +72,8 @@ class OfflineGateway:
     async def speak(self, text: str, *, language: str = "en-IN", voice: str | None = None) -> SpeechAudio:
         raise AIUnavailable("Speech synthesis needs a Sarvam API key.")
 
-    async def decide(self, state: str, questions: dict[str, Question]) -> dict[str, Decision]:
+    async def decide(self, state: str, questions: dict[str, Question], *,
+                     images: list[tuple[bytes, str]] | None = None) -> dict[str, Decision]:
         state_tokens = set(_tokens(state))
         out: dict[str, Decision] = {}
         for qid, q in questions.items():
@@ -92,6 +93,9 @@ class OfflineGateway:
                 probs = {str(i): 1.0 / n for i in range(n)}
                 out[qid] = Decision("score", str((n - 1) // 2), 1.0 / n, probs, score=(n - 1) / 2)
         return out
+
+    async def embed(self, texts: list[str], *, kind: Literal["query", "document"]) -> list[list[float]]:
+        return [hashed_embedding(t) for t in texts]
 
     async def chat(self, messages: list[ChatMessage], *, json_schema: dict[str, Any] | None = None,
                    max_tokens: int = 2048, temperature: float = 0.0, conversational: bool = False) -> ChatResult:

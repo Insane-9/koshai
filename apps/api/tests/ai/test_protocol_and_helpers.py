@@ -18,7 +18,7 @@ from koshai.ai.gateway import (
     Question,
     wrap_untrusted,
 )
-from koshai.ai.offline import OfflineGateway, hashed_embedding
+from koshai.ai.offline import OfflineGateway
 from koshai.ai.sarvam import SarvamGateway
 from koshai.ai.usage import Usage, collect_usage, record_usage
 from koshai.config import Settings
@@ -28,7 +28,7 @@ PROTOCOL_METHODS = [name for name, member in vars(AIGateway).items()
 
 
 def test_protocol_lists_every_capability():
-    assert set(PROTOCOL_METHODS) == {"transcribe", "speak", "decide", "chat", "parse_document",
+    assert set(PROTOCOL_METHODS) == {"transcribe", "speak", "decide", "embed", "chat", "parse_document",
                                      "extract_document", "transcribe_stream", "health", "aclose"}
 
 
@@ -58,7 +58,7 @@ def test_both_gateways_expose_provider_and_availability():
 
 async def test_offline_gateway_still_works_end_to_end():
     offline: AIGateway = OfflineGateway()
-    vectors = [hashed_embedding(t) for t in ("GST on cloud hosting", "GST on cloud hosting", "rent")]
+    vectors = await offline.embed(["GST on cloud hosting", "GST on cloud hosting", "rent"], kind="document")
     assert len(vectors) == 3 and all(len(v) == EMBEDDING_DIM for v in vectors) and vectors[0] == vectors[1] != vectors[2]
     assert abs(sum(x * x for x in vectors[0]) - 1.0) < 1e-9
     decisions = await offline.decide("AWS cloud hosting invoice", {

@@ -26,7 +26,7 @@ MICRO = 1_000_000
 # Rupees per million tokens is the same number as micro-rupees per token: (input, cached input, output), in hundredths.
 _TOKENS = {
     **{m.id: m.micro_per_100_tokens() for m in CHAT_MODELS.values()},
-    "sarvam-prism": (400, 400, 0),
+    "sarvam-prism": (400, 400, 0), "clef": (2000, 2000, 0), "embeddinggemma-2": (200, 200, 0),
 }
 _UNKNOWN_TOKENS = (20000, 20000, 95000)  # a model without a price here is charged like the dearest one
 _STT_PER_MINUTE = 490_000

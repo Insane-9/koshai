@@ -20,6 +20,7 @@ from koshai.config import Settings
     (Usage("chat", "sarvam-105b", input_tokens=1_000_000, cached_tokens=1_000_000, output_tokens=1_000_000), 25.25),
     (Usage("chat", "sarvam-105b-conversations", input_tokens=1_000_000, output_tokens=1_000_000), 35),
     (Usage("decide", "sarvam-prism", input_tokens=1_000_000, output_tokens=500), 4),
+    (Usage("embed", "embeddinggemma-2", input_tokens=1_000_000), 2),
     (Usage("speak", "bulbul:v4-flash", characters=1000), 2),
     (Usage("transcribe", "saaras:v4", audio_ms=60_000), 0.49),
     (Usage("transcribe", "saaras:v4", audio_ms=None), 0.245),
@@ -119,9 +120,11 @@ async def test_reasoning_is_off_on_every_model(gw, api, model, sent):
     assert body["model"] == model and body.get("reasoning_effort") == sent
 
 
-def test_only_models_made_by_sarvam_are_used():
-    """The owner's rule. Sarvam's platform also hosts other makers' models (Gemma, GLM, DeepSeek, Clef): none of them here."""
+def test_sarvam_models_come_first():
+    """The owner's rule: Sarvam's own model wherever it has one. Another maker's only for a job Sarvam has no model for."""
     from koshai.ai import sarvam, spend
 
+    no_sarvam_model = {"clef", "embeddinggemma-2"}  # judging pictures; search by meaning
     ids = {v for k, v in vars(sarvam).items() if k.startswith("MODEL_")} | set(models.CHAT_MODELS) | set(spend._TOKENS)
-    assert ids and all(i.startswith(("sarvam-", "saaras:", "bulbul:")) for i in ids), ids
+    others = {i for i in ids if not i.startswith(("sarvam-", "saaras:", "bulbul:"))}
+    assert others == no_sarvam_model

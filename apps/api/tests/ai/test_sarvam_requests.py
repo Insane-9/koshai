@@ -12,8 +12,8 @@ import httpx
 import pytest
 
 from koshai.ai.audio import pcm16_to_wav
-from koshai.ai.gateway import AIError, AIUnavailable, ChatMessage, ExtractionResult, Question
-from koshai.ai.sarvam import SarvamGateway
+from koshai.ai.gateway import EMBEDDING_DIM, AIError, AIUnavailable, ChatMessage, ExtractionResult, Question
+from koshai.ai.sarvam import DOCUMENT_PREFIX, EMBED_BATCH, QUERY_PREFIX, SarvamGateway
 from koshai.ai.usage import collect_usage
 from koshai.config import Settings
 from tests.ai.conftest import KEY, field, multipart
@@ -205,6 +205,23 @@ async def test_decide_text_uses_prism_and_maps_noul_choice_score(gw, api):
     assert (used[0].capability, used[0].model, used[0].input_tokens, used[0].output_tokens) == ("decide", "sarvam-prism", 153, 0)
 
 
+async def test_decide_with_images_uses_clef_and_base64_data_uris(gw, api):
+    route = api.post("/v2/systemone").respond(200, json={
+        "model": "clef", "answers": {"tampered": {"type": "noul", "noul": 0.12}}, "usage": {"input_tokens": 900, "output_tokens": 0}})
+    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+    with collect_usage() as used:
+        out = await gw.decide({"vendor": "ACME"}, {"tampered": Question("noul", "Does the invoice look altered?")},  # type: ignore[arg-type]
+                              images=[(png, "image/png")])
+    body = json.loads(route.calls.last.request.content)
+    assert body["model"] == "clef"
+    assert body["images"] == ["data:image/png;base64," + base64.b64encode(png).decode()]  # top-level, sibling of state
+    assert body["state"] == {"vendor": "ACME"}
+    assert out["tampered"].top == "false" and out["tampered"].probability == pytest.approx(0.88)
+    assert (used[0].model, used[0].images) == ("clef", 1)
+    with pytest.raises(AIError):  # remote URLs / non-images are a 400 upstream: refuse locally
+        await gw.decide("s", {"q": Question("noul", "x?")}, images=[(b"%PDF-1.7", "application/pdf")])
+
+
 async def test_decide_validates_option_and_level_counts_before_sending(gw, api):
     route = api.post("/v2/systemone").respond(200, json=ANSWERS)
     bad = [
@@ -250,6 +267,76 @@ async def test_decide_splits_questions_when_the_model_is_overloaded(gw, api):
     assert set(out) == {"a", "b"}
     assert route.call_count == 5  # 3 attempts for the pair (503 each), then one request per question
     assert used[0].input_tokens == 20 and used[0].attempts == 5
+
+
+# --- embeddings ----------------------------------------------------------------------------
+
+
+def _vector(seed: float) -> list[float]:
+    return [seed] * EMBEDDING_DIM
+
+
+async def test_embed_adds_the_mandatory_task_prefixes(gw, api):
+    route = api.post("/v2/embeddings").respond(200, json={
+        "object": "list", "model": "embeddinggemma-2",
+        "data": [{"object": "embedding", "index": 1, "embedding": _vector(0.2)},
+                 {"object": "embedding", "index": 0, "embedding": _vector(0.1)}],
+        "usage": {"prompt_tokens": 33, "total_tokens": 33, "completion_tokens": 0}})
+    with collect_usage() as used:
+        vectors = await gw.embed(["how do I reset my password", "GST on cloud services"], kind="query")
+    body = json.loads(route.calls.last.request.content)
+    assert body["model"] == "embeddinggemma-2"
+    assert body["input"] == [QUERY_PREFIX + "how do I reset my password", QUERY_PREFIX + "GST on cloud services"]
+    assert QUERY_PREFIX == "task: search result | query: "
+    assert "dimensions" not in body  # any value is a 400
+    assert vectors[0][0] == 0.1 and vectors[1][0] == 0.2  # re-ordered by `index`
+    assert all(len(v) == 768 for v in vectors)
+    assert (used[0].capability, used[0].model, used[0].input_tokens) == ("embed", "embeddinggemma-2", 33)
+
+    route = api.post("/v2/embeddings").respond(200, json={"data": [{"index": 0, "embedding": _vector(0.3)}], "usage": {}})
+    await gw.embed(["To reset your password, open Settings."], kind="document")
+    sent = json.loads(route.calls.last.request.content)["input"]
+    assert sent == [DOCUMENT_PREFIX + "To reset your password, open Settings."] and DOCUMENT_PREFIX == "title: none | text: "
+    with pytest.raises(AIError):
+        await gw.embed(["x"], kind="passage")  # type: ignore[arg-type]
+
+
+async def test_embed_batches_and_preserves_order(gw, api):
+    def handler(request: httpx.Request) -> httpx.Response:
+        inputs = json.loads(request.content)["input"]
+        data = [{"index": i, "embedding": _vector(float(text.rsplit(" ", 1)[1]))} for i, text in enumerate(inputs)]
+        return httpx.Response(200, json={"data": data, "usage": {"prompt_tokens": len(inputs)}})
+
+    route = api.post("/v2/embeddings").mock(side_effect=handler)
+    count = EMBED_BATCH * 2 + 5
+    with collect_usage() as used:
+        vectors = await gw.embed([f"doc {i}" for i in range(count)], kind="document")
+    assert route.call_count == 3
+    assert [len(json.loads(c.request.content)["input"]) for c in route.calls] == [EMBED_BATCH, EMBED_BATCH, 5]
+    assert [v[0] for v in vectors] == [float(i) for i in range(count)]
+    assert used[0].input_tokens == count and used[0].attempts == 3
+    assert await gw.embed([], kind="query") == [] and route.call_count == 3
+
+
+@pytest.mark.parametrize("data", [
+    [{"index": 0, "embedding": [0.1] * 767}],  # wrong dimension
+    [{"index": 0, "embedding": [0.1] * 768}, {"index": 0, "embedding": [0.1] * 768}],  # wrong count / duplicate index
+    [{"index": 5, "embedding": [0.1] * 768}],  # index out of range
+    [{"index": 0, "embedding": ["a"] * 768}],  # not numbers
+    "nope",
+])
+async def test_embed_validates_dimension_count_and_indices(gw, api, data):
+    api.post("/v2/embeddings").respond(200, json={"data": data})
+    with pytest.raises(AIError) as exc:
+        await gw.embed(["one"], kind="query")
+    assert exc.value.code == "malformed_response"
+
+
+async def test_embed_clips_over_long_inputs_so_one_string_cannot_fail_the_batch(gw, api):
+    route = api.post("/v2/embeddings").respond(200, json={"data": [{"index": 0, "embedding": _vector(0.1)}]})
+    await gw.embed(["word " * 9000], kind="document")
+    sent = json.loads(route.calls.last.request.content)["input"][0]
+    assert len(sent.split()) < 6500
 
 
 # --- chat ----------------------------------------------------------------------------------
@@ -349,11 +436,11 @@ async def test_chat_accepts_fenced_json_and_reports_refusals(gw, api):
 
 async def test_health_reports_which_expected_models_are_live_without_sending_the_key(gw, api):
     route = api.get("/v2/models").respond(200, json={"object": "list", "data": [
-        {"id": "sarvam-prism"}, {"id": "sarvam-105b"}, {"id": "glm5.3"}]})
+        {"id": "sarvam-prism"}, {"id": "clef"}, {"id": "sarvam-105b"}, {"id": "embeddinggemma-2"}, {"id": "glm5.3"}]})
     report = await gw.health()
     assert "api-subscription-key" not in route.calls.last.request.headers  # public endpoint: no key needed
     assert report["provider"] == "sarvam" and report["available"] and report["reachable"]
-    assert report["models"] == {"sarvam-prism": True, "sarvam-105b": True,
+    assert report["models"] == {"sarvam-prism": True, "clef": True, "embeddinggemma-2": True, "sarvam-105b": True,
                                 "sarvam-105b-conversations": False}
     assert report["missing"] == ["sarvam-105b-conversations"]
     assert report["breakers"]["decide"]["state"] == "closed"
@@ -361,18 +448,18 @@ async def test_health_reports_which_expected_models_are_live_without_sending_the
 
 
 @pytest.mark.parametrize("payload", [
-    ["sarvam-prism", "x"], {"models": [{"name": "sarvam-prism"}, {"model": "x"}]},
-    {"sarvam-prism": {"context": 32768}, "x": {}}])
+    ["sarvam-prism", "clef"], {"models": [{"name": "sarvam-prism"}, {"model": "clef"}]},
+    {"sarvam-prism": {"context": 32768}, "clef": {}}])
 async def test_health_tolerates_undocumented_catalogue_shapes(gw, api, payload):
     api.get("/v2/models").respond(200, json=payload)
     report = await gw.health()
-    assert report["models"]["sarvam-prism"] and not report["models"]["sarvam-105b"]
+    assert report["models"]["sarvam-prism"] and report["models"]["clef"] and not report["models"]["sarvam-105b"]
 
 
 async def test_health_never_raises(gw, api):
     api.get("/v2/models").mock(side_effect=httpx.ConnectError("dns"))
     report = await gw.health()
-    assert report["reachable"] is False and report["error"] == "ConnectError" and len(report["missing"]) == 3
+    assert report["reachable"] is False and report["error"] == "ConnectError" and len(report["missing"]) == 5
     api.get("/v2/models").respond(503, text="down")
     assert (await gw.health())["error"] == "http_503"
 

@@ -44,6 +44,7 @@ from koshai.ai import models
 from koshai.ai import schema as schema_check
 from koshai.ai.audio import join_wavs, probe_duration
 from koshai.ai.gateway import (
+    EMBEDDING_DIM,
     AIError,
     AIUnavailable,
     ChatMessage,
@@ -64,12 +65,14 @@ from koshai.config import Settings
 # --- model ids (case-sensitive, verbatim from the contract) --------------------------------
 MODEL_STT = "saaras:v4"
 MODEL_TTS = "bulbul:v4-flash"
-MODEL_DECIDE = "sarvam-prism"
+MODEL_DECIDE_TEXT = "sarvam-prism"
+MODEL_DECIDE_VISION = "clef"
+MODEL_EMBED = "embeddinggemma-2"
 MODEL_CHAT = "sarvam-105b"
 MODEL_CHAT_CONVERSATIONS = "sarvam-105b-conversations"
 MODEL_DOCUMENT = "sarvam-vision-v1"
 # What GET /v2/models is expected to list (speech and document models are not Token Factory models).
-EXPECTED_CATALOG_MODELS = (MODEL_DECIDE, MODEL_CHAT, MODEL_CHAT_CONVERSATIONS)
+EXPECTED_CATALOG_MODELS = (MODEL_DECIDE_TEXT, MODEL_DECIDE_VISION, MODEL_EMBED, MODEL_CHAT, MODEL_CHAT_CONVERSATIONS)
 
 STT_LANGUAGES = frozenset(
     "unknown hi-IN bn-IN kn-IN ml-IN mr-IN od-IN pa-IN ta-IN te-IN en-IN gu-IN as-IN ur-IN ne-IN kok-IN ks-IN "
@@ -81,10 +84,16 @@ MAX_AUDIO_SECONDS = 30.0  # REST speech-to-text limit
 MAX_KEYTERMS = 50
 MAX_KEYTERM_CHARS = 64
 MAX_TTS_CHARS = 2500
+EMBED_BATCH = 32  # the per-request maximum is not documented: stay small
+EMBED_MAX_WORDS = 5000  # the API rejects ~6,500+ English words (estimate-based); leave headroom
+EMBED_MAX_CHARS = 20_000  # Indic estimate behaviour is not documented: cap characters too
+QUERY_PREFIX = "task: search result | query: "
+DOCUMENT_PREFIX = "title: none | text: "
 DOC_TERMINAL = frozenset({"completed", "partially_completed", "failed", "rejected"})
 DOC_INPUT_TYPES = frozenset({
     "application/pdf", "image/jpeg", "image/png", "image/tiff", "application/zip",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document"})
+IMAGE_TYPES = frozenset({"image/jpeg", "image/png", "image/webp"})
 
 _EXTENSIONS = {
     "audio/wav": "wav", "audio/x-wav": "wav", "audio/wave": "wav", "audio/mpeg": "mp3", "audio/mp3": "mp3",
@@ -237,6 +246,7 @@ class SarvamGateway:
                 "transcribe": interactive * 1.5,  # 30 s of audio is uploaded and decoded server-side
                 "speak": interactive,
                 "decide": 65.0,  # the service gives up at 60 s and answers 503 model_overloaded
+                "embed": interactive,
                 "chat": interactive * 4,
                 "document_submit": interactive * 2,
                 "document_poll": 15.0,
@@ -252,7 +262,7 @@ class SarvamGateway:
         self._breakers: dict[str, CircuitBreaker] = {
             name: CircuitBreaker(name, failure_threshold=breaker_threshold, cooldown_seconds=breaker_cooldown_seconds,
                                  clock=clock)
-            for name in ("transcribe", "transcribe_stream", "speak", "decide", "chat", "document")
+            for name in ("transcribe", "transcribe_stream", "speak", "decide", "embed", "chat", "document")
         }
         self.recent_usage: deque[Usage] = deque(maxlen=200)
         self._reasoning_off: str | None = "none"  # see _chat_request(): how to switch 105b reasoning off
@@ -481,17 +491,24 @@ class SarvamGateway:
 
     # ------------------------------------------------------------------ decisions -------
 
-    async def decide(self, state: str, questions: dict[str, Question]) -> dict[str, Decision]:
-        """Calibrated classification of text with ``sarvam-prism``."""
+    async def decide(self, state: str, questions: dict[str, Question], *,
+                     images: list[tuple[bytes, str]] | None = None) -> dict[str, Decision]:
+        """Calibrated classification: ``sarvam-prism`` for text, ``clef`` when images are attached."""
         if not questions:
             raise AIError("At least one question is required.", retryable=False, code="invalid_request_error")
-        wire = {qid: _question_payload(qid, q) for qid, q in questions.items()}
-        async with self._track("decide", MODEL_DECIDE) as meter:
-            answers = await self._decide(meter, state, wire)
+        model = MODEL_DECIDE_VISION if images else MODEL_DECIDE_TEXT
+        wire = {qid: _question_payload(qid, q, model) for qid, q in questions.items()}
+        uris = [_data_uri(data, mime) for data, mime in images or []]
+        async with self._track("decide", model) as meter:
+            meter.images = len(uris)
+            answers = await self._decide(meter, model, state, wire, uris)
             return {qid: _decision(qid, questions[qid], answers.get(qid)) for qid in questions}
 
-    async def _decide(self, meter: _Meter, state: str, wire: dict[str, dict[str, Any]]) -> dict[str, Any]:
-        payload: dict[str, Any] = {"model": MODEL_DECIDE, "state": state, "questions": wire}
+    async def _decide(self, meter: _Meter, model: str, state: str, wire: dict[str, dict[str, Any]],
+                      uris: list[str]) -> dict[str, Any]:
+        payload: dict[str, Any] = {"model": model, "state": state, "questions": wire}
+        if uris:
+            payload["images"] = uris  # top-level sibling of `state`; base64 data URIs only (clef)
         try:
             response = await self._send(meter, "decide", "POST", "/v2/systemone", service="v2", budget="decide",
                                         json=payload)
@@ -501,8 +518,8 @@ class SarvamGateway:
             if exc.status == 503 and len(wire) > 1 and self._breakers["decide"].state == "closed":
                 ids = list(wire)
                 half = len(ids) // 2
-                first = await self._decide(meter, state, {i: wire[i] for i in ids[:half]})
-                second = await self._decide(meter, state, {i: wire[i] for i in ids[half:]})
+                first = await self._decide(meter, model, state, {i: wire[i] for i in ids[:half]}, uris)
+                second = await self._decide(meter, model, state, {i: wire[i] for i in ids[half:]}, uris)
                 return {**first, **second}
             raise
         body = self._json(response, "decision")
@@ -513,6 +530,45 @@ class SarvamGateway:
         meter.input_tokens += _int(usage.get("input_tokens"))
         meter.output_tokens += _int(usage.get("output_tokens"))
         return answers
+
+    # ------------------------------------------------------------------ embeddings ------
+
+    async def embed(self, texts: list[str], *, kind: Literal["query", "document"]) -> list[list[float]]:
+        """768-dimension unit vectors from ``embeddinggemma-2``. Task prefixes are added here."""
+        if kind not in ("query", "document"):
+            raise AIError("Embedding kind must be 'query' or 'document'.", retryable=False, code="invalid_request_error")
+        if not texts:
+            return []
+        prefix = QUERY_PREFIX if kind == "query" else DOCUMENT_PREFIX
+        prepared = [prefix + _clip_for_embedding(t) for t in texts]
+        out: list[list[float]] = []
+        async with self._track("embed", MODEL_EMBED) as meter:
+            for start in range(0, len(prepared), EMBED_BATCH):
+                batch = prepared[start:start + EMBED_BATCH]
+                response = await self._send(meter, "embed", "POST", "/v2/embeddings", service="v2", budget="embed",
+                                            json={"model": MODEL_EMBED, "input": batch, "encoding_format": "float"})
+                body = self._json(response, "embeddings")
+                rows = body.get("data")
+                if not isinstance(rows, list) or len(rows) != len(batch):
+                    raise _malformed("embeddings")
+                vectors: list[list[float] | None] = [None] * len(batch)
+                for position, row in enumerate(rows):
+                    if not isinstance(row, dict):
+                        raise _malformed("embeddings")
+                    index = row.get("index", position)
+                    vector = row.get("embedding")
+                    if (not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < len(batch)
+                            or vectors[index] is not None or not isinstance(vector, list)
+                            or len(vector) != EMBEDDING_DIM
+                            or not all(isinstance(x, int | float) and not isinstance(x, bool) for x in vector)):
+                        raise _malformed("embeddings")
+                    vectors[index] = [float(x) for x in vector]
+                out.extend(v for v in vectors if v is not None)
+                usage = body.get("usage") if isinstance(body.get("usage"), dict) else {}
+                meter.input_tokens += _int(usage.get("prompt_tokens"))
+            if len(out) != len(texts):
+                raise _malformed("embeddings")
+        return out
 
     # ------------------------------------------------------------------ chat ------------
 
@@ -772,8 +828,15 @@ def _split_for_speech(text: str) -> list[str]:
     return [c for c in chunks if c]
 
 
-def _question_payload(qid: str, q: Question) -> dict[str, Any]:
+def _clip_for_embedding(text: str) -> str:
+    words = text.split()
+    clipped = " ".join(words[:EMBED_MAX_WORDS]) if len(words) > EMBED_MAX_WORDS else text.strip()
+    return clipped[:EMBED_MAX_CHARS]
+
+
+def _question_payload(qid: str, q: Question, model: str) -> dict[str, Any]:
     """Only ``type``, ``instructions`` and ``criteria`` are accepted per question (anything else is a 422)."""
+    clef = model == MODEL_DECIDE_VISION
     instructions = (q.instructions or "").strip()
     if q.type == "noul":
         if not instructions:
@@ -781,21 +844,31 @@ def _question_payload(qid: str, q: Question) -> dict[str, Any]:
         return {"type": "noul", "instructions": instructions}
     if q.type == "choice":
         options = q.options or {}
-        if not 2 <= len(options) <= 255:
-            raise AIError(f"Question '{qid}' needs between 2 and 255 options.", retryable=False,
+        if not (1 if clef else 2) <= len(options) <= 255:
+            raise AIError(f"Question '{qid}' needs between {1 if clef else 2} and 255 options.", retryable=False,
                           code="invalid_request_error")
         body: dict[str, Any] = {"type": "choice", "criteria": {str(k): (v or None) for k, v in options.items()}}
     elif q.type == "score":
         levels = list(q.levels or [])
-        if not 2 <= len(levels) <= 10:
-            raise AIError(f"Question '{qid}' needs between 2 and 10 levels.", retryable=False,
+        if not (1 if clef else 2) <= len(levels) <= 10:
+            raise AIError(f"Question '{qid}' needs between {1 if clef else 2} and 10 levels.", retryable=False,
                           code="invalid_request_error")
         body = {"type": "score", "criteria": levels}  # an ARRAY, lowest level first
     else:
         raise AIError(f"Question '{qid}' has an unknown type.", retryable=False, code="invalid_request_error")
     if instructions:
         body["instructions"] = instructions
+    elif clef:
+        raise AIError(f"Question '{qid}' needs instructions (clef does not use the question id).", retryable=False,
+                      code="invalid_request_error")
     return body
+
+
+def _data_uri(data: bytes, mime: str) -> str:
+    kind = (mime or "").split(";")[0].strip().lower()
+    if kind not in IMAGE_TYPES or not data:
+        raise AIError("Images must be JPEG, PNG or WebP.", retryable=False, code="invalid_request_error")
+    return f"data:{kind};base64,{base64.b64encode(data).decode('ascii')}"
 
 
 def _probability(value: Any) -> float | None:

@@ -12,7 +12,7 @@ import math
 
 import pytest
 
-from koshai.ai.gateway import ChatMessage, Question
+from koshai.ai.gateway import EMBEDDING_DIM, ChatMessage, Question
 from koshai.ai.sarvam import SarvamGateway
 from koshai.config import Settings
 from tests.ai.conftest import live_key
@@ -40,6 +40,12 @@ async def test_live_prism_choice_and_noul(live):
                              options={"cloud": "Cloud and hosting", "rent": "Office rent", "travel": "Travel"})})
     assert out["is_expense"].top == "true" and out["category"].top == "cloud"
     assert math.isclose(sum(out["category"].probabilities.values()), 1.0, abs_tol=0.02)
+
+
+async def test_live_embeddings_are_768_unit_vectors(live):
+    vectors = await live.embed(["GST input credit on cloud services"], kind="query")
+    assert len(vectors[0]) == EMBEDDING_DIM
+    assert math.isclose(math.sqrt(sum(x * x for x in vectors[0])), 1.0, abs_tol=0.01)
 
 
 async def test_live_chat_structured_output_with_reasoning_off(live):

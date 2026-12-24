@@ -21,6 +21,7 @@ from typing import Any
 
 from pydantic import Field
 
+from koshai.ai.gateway import AIError, Question, wrap_untrusted
 from koshai.core import filesafety, storage
 from koshai.core.container import Container
 from koshai.core.db import J, Tx
@@ -48,6 +49,7 @@ from koshai.modules.ledger.service import JournalBuilder, JournalIn
 
 EDITABLE = ("draft", "rejected")
 ITC_ACCOUNTS = {"cgst": "gst_input_cgst", "sgst": "gst_input_sgst", "igst": "gst_input_igst"}
+AI_RISK_FLAG_AT = 0.8
 
 
 class BillLineIn(StrictModel):
@@ -446,13 +448,15 @@ async def attach(tx: Tx, c: Container, p: Principal, bill_id: uuid.UUID, data: b
         raise Conflict("A void bill cannot take attachments.", code="bill_void")
     obj = await storage.put(c, tx, data, filename=filename, purpose="bill", uploaded_by=p.user_id,
                             allowed=filesafety.DOCUMENT_TYPES)
-    flags = await link_object(tx, p.user_id, bill, obj)
+    risk = await _ai_risk(tx, c, bill, data, obj["mime"])
+    flags = await link_object(tx, p.user_id, bill, obj, ai_risk=risk)
     return {"attachment": {"object_id": obj["id"], "sha256": obj["sha256"], "filename": obj["filename"],
                            "mime": obj["mime"], "size_bytes": obj["size_bytes"]},
             "duplicates": flags, "bill": await get_bill(tx, bill_id)}
 
 
-async def link_object(tx: Tx, user_id: uuid.UUID | None, bill: dict[str, Any], obj: dict[str, Any]) -> list[dict[str, Any]]:
+async def link_object(tx: Tx, user_id: uuid.UUID | None, bill: dict[str, Any], obj: dict[str, Any], *,
+                      ai_risk: float | None = None) -> list[dict[str, Any]]:
     """Attach an already-stored object to a bill and flag byte-identical files uploaded earlier by anyone."""
     bill_id = bill["id"]
     twins = await storage.duplicates(tx, obj["sha256"], exclude_id=obj["id"])
@@ -474,6 +478,8 @@ async def link_object(tx: Tx, user_id: uuid.UUID | None, bill: dict[str, Any], o
             flags += [{**base, "bill_id": str(b["id"]), "invoice_number": b["invoice_number"]} for b in linked]
         else:
             flags.append(base)
+    if ai_risk is not None and ai_risk >= AI_RISK_FLAG_AT:
+        flags.append({"kind": "ai_risk", "object_id": str(obj["id"]), "probability": round(ai_risk, 4)})
     await tx.execute(
         "INSERT INTO bill_attachments (org_id, bill_id, object_id, uploaded_by) "
         "VALUES (app.current_org(), %(b)s, %(o)s, %(u)s) ON CONFLICT DO NOTHING",
@@ -491,8 +497,32 @@ async def link_object(tx: Tx, user_id: uuid.UUID | None, bill: dict[str, Any], o
             link=f"/commerce/bills/{bill_id}")
     await tx.audit("commerce.bill_attachment_added", "bill", bill_id,
                    {"object_id": str(obj["id"]), "sha256": obj["sha256"], "size_bytes": obj["size_bytes"],
-                    "duplicate_of": [f.get("object_id") for f in flags]})
+                    "duplicate_of": [f.get("object_id") for f in flags if f["kind"] == "file_hash"],
+                    "ai_risk": round(ai_risk, 4) if ai_risk is not None else None})
     return flags
+
+
+async def _ai_risk(tx: Tx, c: Container, bill: dict[str, Any], data: bytes, mime: str) -> float | None:
+    """Optional vision check (Clef) for a re-used or altered invoice. Advisory: it can add a flag, never clear one,
+    and its absence changes nothing."""
+    if not c.ai.available or mime not in ("image/png", "image/jpeg", "image/webp"):
+        return None
+    recent = await tx.fetch_all(
+        "SELECT invoice_number, bill_date, total_minor FROM bills WHERE org_id = app.current_org() "
+        "AND vendor_id = %(v)s AND id <> %(i)s AND status NOT IN ('void', 'reversed') ORDER BY bill_date DESC LIMIT 10",
+        {"v": bill["vendor_id"], "i": bill["id"]})
+    facts = "\n".join(f"{r['invoice_number']} | {r['bill_date'].isoformat()} | {format_inr(r['total_minor'])}" for r in recent)
+    state = ("An invoice image was uploaded for a bill numbered "
+             f"{bill['invoice_number']} dated {bill['bill_date'].isoformat()} for {format_inr(bill['total_minor'])}.\n"
+             + wrap_untrusted("EARLIER BILLS FROM THE SAME VENDOR", facts or "(none)"))
+    try:
+        answer = await c.ai.decide(state, {"dup": Question(
+            "noul", "The uploaded invoice image is a re-submission, copy or altered version of one of the earlier bills.")},
+            images=[(data, mime)])
+    except AIError:
+        return None
+    decision = answer.get("dup")
+    return float(decision.yes) if decision is not None else None
 
 
 async def clear_duplicates(tx: Tx, p: Principal, bill_id: uuid.UUID, reason: str) -> dict[str, Any]:
