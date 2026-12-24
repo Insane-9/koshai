@@ -1,0 +1,119 @@
+name: ci
+
+# Blocking gates for every pull request. Mapping to the security test plan (docs/SECURITY.md §5):
+#   Gate 1 SAST ............ ruff (bandit rules), bandit, semgrep (incl. infra/security/semgrep.yml), CodeQL
+#   Gate 2 SCA & secrets ... pip-audit, npm audit, gitleaks, trivy, CycloneDX SBOM
+#   Gate 3 unit & fuzz ..... pytest + Hypothesis (money, ledger, payroll edge cases)
+#   Gate 4 security suite .. pytest -m security (RLS isolation, authz, tamper evidence) on real PostgreSQL
+#   Gate 5 AI adversarial .. pytest -m adversarial (prompt injection, BEC, numerical fidelity)
+# Gates 6–8 (DAST, pentest, recovery drills) run from nightly.yml / on a schedule.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: API · lint, types, tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults: { run: { working-directory: apps/api } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: apps/api/pyproject.toml }
+      - run: pip install -e ".[dev]"
+      - name: Lint (ruff, includes bandit rule set)
+        run: ruff check koshai tests
+      - name: Bandit
+        run: bandit -q -r koshai -c pyproject.toml
+      - name: Unit, edge-case and property tests (real PostgreSQL via pgserver)
+        run: python -m pytest -m "not security and not adversarial and not live" --maxfail=5
+      - name: Gate 4 — tenant isolation, authorisation, tamper evidence
+        run: python -m pytest -m security
+      - name: Gate 5 — AI adversarial evals
+        run: python -m pytest -m adversarial
+
+  web:
+    name: Web · types, lint, build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults: { run: { working-directory: apps/web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit
+      - run: npx eslint src
+      - run: npm run build
+
+  e2e:
+    name: End-to-end smoke (browser)
+    runs-on: ubuntu-24.04
+    needs: [api, web]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
+      - run: pip install -e "apps/api[dev]"
+      - run: npm ci --no-audit --no-fund
+        working-directory: apps/web
+      - name: Start stack
+        run: |
+          python scripts/dev.py --no-reload &
+          (cd apps/web && npm run build && npm run start &)
+          npx --yes wait-on -t 180000 http://127.0.0.1:8000/readyz http://localhost:3000/login
+      - run: node e2e/smoke.mjs
+        working-directory: apps/web
+
+  supply-chain:
+    name: Dependencies, secrets, SBOM
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Secrets (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}", GITLEAKS_CONFIG: .gitleaks.toml }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Python dependencies (pip-audit)
+        run: |
+          pip install pip-audit
+          pip install -e apps/api
+          pip-audit --strict
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: npm dependencies
+        working-directory: apps/web
+        run: npm ci --no-audit --no-fund && npm audit --omit=dev --audit-level=high
+      - name: Filesystem and IaC scan (trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with: { scan-type: fs, scanners: "vuln,misconfig,secret", severity: "HIGH,CRITICAL", exit-code: "1", ignore-unfixed: true }
+      - name: SBOM (CycloneDX)
+        uses: anchore/sbom-action@v0
+        with: { format: cyclonedx-json, output-file: sbom.cdx.json }
+      - uses: actions/upload-artifact@v4
+        with: { name: sbom, path: sbom.cdx.json }
+
+  sast:
+    name: Static analysis (semgrep)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container: { image: semgrep/semgrep }
+    steps:
+      - uses: actions/checkout@v4
+      - run: semgrep scan --error --config p/owasp-top-ten --config p/python --config p/typescript --config infra/security/semgrep.yml apps

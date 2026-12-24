@@ -1,0 +1,85 @@
+# Project-specific static-analysis rules: the invariants a generic ruleset cannot know about.
+rules:
+  - id: koshai-no-float-money
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Money is integer paise. Do not convert amounts through float; use koshai.core.money
+      (to_minor, percent_of, allocate, round_half_up) and Decimal.
+    patterns:
+      - pattern-either:
+          - pattern: float($X)
+          - pattern: round($X * 100)
+          - pattern: int($X * 100)
+      - metavariable-regex:
+          metavariable: $X
+          regex: .*(amount|minor|paise|rupee|price|total|salary|tax|balance|debit|credit).*
+    paths: { include: ["apps/api/koshai/**"] }
+
+  - id: koshai-no-string-built-sql
+    languages: [python]
+    severity: ERROR
+    message: >-
+      SQL must be parameterised (%(name)s). Never build SQL from request data with f-strings,
+      concatenation or .format(); identifiers must be constants.
+    pattern-either:
+      - pattern: $TX.execute(f"...{$VAR}...", ...)
+      - pattern: $TX.fetch_all(f"...{$VAR}...", ...)
+      - pattern: $TX.fetch_one(f"...{$VAR}...", ...)
+      - pattern: $TX.fetch_val(f"...{$VAR}...", ...)
+      - pattern: $TX.execute("..." + $VAR, ...)
+      - pattern: $TX.execute("...".format(...), ...)
+    paths: { include: ["apps/api/koshai/**"] }
+
+  - id: koshai-no-direct-ledger-writes
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Only the kernel (app.post_journal / app.reverse_journal) writes ledger tables. Build a
+      journal with JournalBuilder and post it from an approved-handler.
+    pattern-regex: (?i)(insert\s+into|update|delete\s+from)\s+(journal_entries|ledger_lines|chain_heads|audit_log)\b
+    paths: { include: ["apps/api/koshai/modules/**"] }
+
+  - id: koshai-no-statutory-constants
+    languages: [python]
+    severity: WARNING
+    message: >-
+      This looks like a hardcoded statutory value. Rates, ceilings, slabs and thresholds must
+      come from koshai.core.statutory (effective-dated, with provenance).
+    pattern-regex: (?i)\b(pf|epf|esi|gratuity|tds|gst|cess|surcharge|professional_tax|pt_slab)[a-z_]*\s*=\s*\d+(\.\d+)?\b
+    paths: { include: ["apps/api/koshai/modules/**"], exclude: ["**/tests/**"] }
+
+  - id: koshai-no-secret-logging
+    languages: [python]
+    severity: ERROR
+    message: Do not log credentials, tokens, codes or decrypted identifiers.
+    patterns:
+      - pattern-either:
+          - pattern: $LOG.$LEVEL(..., $K=$V, ...)
+      - metavariable-regex: { metavariable: $LEVEL, regex: ^(debug|info|warning|error|exception|critical)$ }
+      - metavariable-regex:
+          metavariable: $K
+          regex: (?i).*(password|secret|token|totp|otp|api_key|pan$|aadhaar|account_number|cvv|recovery_code).*
+    paths: { include: ["apps/api/koshai/**"] }
+
+  - id: koshai-no-dangerous-html
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      Never inject API data as HTML. Invoices, emails and OCR text are attacker-controlled;
+      render them as text.
+    pattern: <$EL ... dangerouslySetInnerHTML={...} ... />
+    paths: { include: ["apps/web/src/**"], exclude: ["apps/web/src/app/layout.tsx"] }
+
+  - id: koshai-no-browser-token-storage
+    languages: [typescript]
+    severity: ERROR
+    message: Session material and financial data must not be written to web storage.
+    patterns:
+      - pattern-either:
+          - pattern: localStorage.setItem($K, ...)
+          - pattern: sessionStorage.setItem($K, ...)
+          - pattern: window.localStorage.setItem($K, ...)
+          - pattern: window.sessionStorage.setItem($K, ...)
+      - metavariable-regex: { metavariable: $K, regex: (?i).*(token|csrf|session|secret|key|password|draft|ledger).* }
+    paths: { include: ["apps/web/src/**"] }

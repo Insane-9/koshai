@@ -1,0 +1,48 @@
+name: nightly
+
+# Gate 6 (DAST) and the slow fuzz suite. Runs against a freshly built stack; never against production data.
+on:
+  schedule:
+    - cron: "30 20 * * *"   # 02:00 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: Long property-based and volume tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults: { run: { working-directory: apps/api } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e ".[dev]"
+      - run: python -m pytest -m "slow or security or adversarial" --hypothesis-profile=nightly
+
+  dast:
+    name: OWASP ZAP baseline + API scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: pip install -e "apps/api[dev]"
+      - run: npm ci --no-audit --no-fund && npm run build
+        working-directory: apps/web
+      - name: Start stack
+        run: |
+          python scripts/dev.py --no-reload &
+          (cd apps/web && npm run start &)
+          npx --yes wait-on -t 180000 http://127.0.0.1:8000/readyz http://localhost:3000/login
+      - name: ZAP baseline (web)
+        uses: zaproxy/action-baseline@v0.14.0
+        with: { target: "http://localhost:3000", rules_file_name: infra/security/zap-rules.tsv, fail_action: true, allow_issue_writing: false }
+      - name: ZAP API scan (OpenAPI)
+        uses: zaproxy/action-api-scan@v0.9.0
+        with: { target: "http://127.0.0.1:8000/openapi.json", format: openapi, fail_action: true, allow_issue_writing: false }

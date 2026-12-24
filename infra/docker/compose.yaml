@@ -1,0 +1,110 @@
+# Self-hosted reference stack. Production targets Neon (PostgreSQL) in an India region; this
+# file mirrors that topology with a local pgvector Postgres so the whole product runs anywhere.
+#
+#   cp .env.example .env    # fill in the secrets
+#   docker compose -f infra/docker/compose.yaml --env-file .env up --build
+name: koshai
+
+x-api-env: &api-env
+  KOSHAI_ENV: ${KOSHAI_ENV:-prod}
+  KOSHAI_PUBLIC_URL: ${KOSHAI_PUBLIC_URL:?set KOSHAI_PUBLIC_URL}
+  KOSHAI_ALLOWED_ORIGINS: '["${KOSHAI_PUBLIC_URL}"]'
+  KOSHAI_DATABASE_URL: postgresql://koshai_app:${KOSHAI_APP_DB_PASSWORD:?}@db:5432/koshai
+  KOSHAI_AUTH_DATABASE_URL: postgresql://koshai_auth:${KOSHAI_AUTH_DB_PASSWORD:?}@db:5432/koshai
+  KOSHAI_KEK_B64: "${KOSHAI_KEK_B64:?generate with: openssl rand -base64 32}"
+  KOSHAI_PEPPER: "${KOSHAI_PEPPER:?generate with: openssl rand -hex 32}"
+  KOSHAI_SARVAM_API_KEY: ${KOSHAI_SARVAM_API_KEY:-}
+  # No value here: taken from .env when set there, left out when not (docs/CONNECT.md).
+  KOSHAI_SARVAM_CREDIT_INR:
+  KOSHAI_SARVAM_STOP_AT_PERCENT:
+  KOSHAI_SARVAM_SPENT_BEFORE_INR:
+  KOSHAI_GOOGLE_CLIENT_ID:
+  KOSHAI_GOOGLE_CLIENT_SECRET:
+  KOSHAI_MICROSOFT_CLIENT_ID:
+  KOSHAI_MICROSOFT_CLIENT_SECRET:
+  KOSHAI_RAZORPAY_CLIENT_ID:
+  KOSHAI_RAZORPAY_CLIENT_SECRET:
+  KOSHAI_RAZORPAY_WEBHOOK_SECRET:
+  KOSHAI_RAZORPAY_MODE:
+  KOSHAI_REDIS_URL: redis://redis:6379/0
+  KOSHAI_CLAMD_SOCKET: tcp://clamav:3310
+  KOSHAI_TRUSTED_PROXY_HOPS: "1"
+  KOSHAI_RUN_WORKER_IN_PROCESS: "false"
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: koshai
+      POSTGRES_USER: koshai_admin
+      POSTGRES_PASSWORD: ${KOSHAI_ADMIN_DB_PASSWORD:?}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U koshai_admin -d koshai"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [backend]
+
+  migrate:
+    build: { context: ../.., dockerfile: infra/docker/api.Dockerfile }
+    command: ["python", "-m", "koshai.db.migrate"]
+    environment:
+      KOSHAI_OWNER_DATABASE_URL: postgresql://koshai_admin:${KOSHAI_ADMIN_DB_PASSWORD}@db:5432/koshai
+      KOSHAI_APP_DB_PASSWORD: ${KOSHAI_APP_DB_PASSWORD}
+      KOSHAI_AUTH_DB_PASSWORD: ${KOSHAI_AUTH_DB_PASSWORD}
+    depends_on: { db: { condition: service_healthy } }
+    networks: [backend]
+    restart: "no"
+
+  api:
+    build: { context: ../.., dockerfile: infra/docker/api.Dockerfile }
+    environment: *api-env
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    read_only: true
+    tmpfs: [/tmp]
+    volumes: [objects:/var/lib/koshai/objects]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [backend, edge]
+
+  worker:
+    build: { context: ../.., dockerfile: infra/docker/api.Dockerfile }
+    command: ["python", "-m", "koshai.worker"]
+    environment: *api-env
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    read_only: true
+    tmpfs: [/tmp]
+    volumes: [objects:/var/lib/koshai/objects]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [backend]
+
+  web:
+    build: { context: ../.., dockerfile: infra/docker/web.Dockerfile }
+    environment:
+      KOSHAI_API_URL: http://api:8000
+    depends_on: [api]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:3000:3000"]   # put a TLS-terminating proxy in front; never expose plain HTTP
+    networks: [edge]
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]   # rate-limit counters only; nothing durable
+    networks: [backend]
+
+  clamav:
+    image: clamav/clamav:stable
+    networks: [backend]
+
+volumes:
+  pgdata:
+  objects:
+
+networks:
+  backend: { internal: true }   # database, redis and clamav are unreachable from outside
+  edge:

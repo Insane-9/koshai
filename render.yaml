@@ -1,0 +1,72 @@
+# Render Blueprint — zero-config single-click deploy on Render (free tier compatible).
+# Note: Render free web services spin down after 15 min idle and free Postgres expires after 30 days;
+# for a persistent free Postgres with pgvector in India (ap-south-1), swap DATABASE_URL for Neon
+# (https://neon.tech) and set KOSHAI_DB_PGBOUNCER=true when using Neon's pooled URL.
+
+databases:
+  - name: koshai-db
+    plan: free
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: koshai-api
+    runtime: python
+    plan: free
+    rootDir: apps/api
+    buildCommand: pip install .
+    startCommand: python -m koshai.boot
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.3"
+      - key: KOSHAI_ENV
+        value: prod
+      - key: KOSHAI_AUTO_MIGRATE
+        value: "true"
+      - key: KOSHAI_RUN_WORKER_IN_PROCESS
+        value: "true"
+      - key: KOSHAI_STORAGE_BACKEND
+        value: db
+      - key: KOSHAI_TRUSTED_PROXY_HOPS
+        value: "1"
+      - key: KOSHAI_MASTER_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: koshai-db
+          property: connectionString
+      - key: KOSHAI_PUBLIC_URL
+        fromService:
+          name: koshai-web
+          type: web
+          property: host
+      - key: KOSHAI_SARVAM_API_KEY
+        sync: false
+      - key: KOSHAI_GOOGLE_CLIENT_ID
+        sync: false
+      - key: KOSHAI_GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: KOSHAI_MICROSOFT_CLIENT_ID
+        sync: false
+      - key: KOSHAI_MICROSOFT_CLIENT_SECRET
+        sync: false
+      # Razorpay sign-in: add its keys in the dashboard once approved (docs/CONNECT.md).
+
+  - type: web
+    name: koshai-web
+    runtime: node
+    plan: free
+    rootDir: apps/web
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      - key: KOSHAI_API_URL
+        fromService:
+          name: koshai-api
+          type: web
+          property: hostport
