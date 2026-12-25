@@ -26,6 +26,9 @@ services:
       # Visited every 10 minutes from 9:30 am to 7:30 pm IST, so the free services do not sleep by day.
       - key: KOSHAI_KEEP_AWAKE_URLS
         value: '["https://koshai.onrender.com/login", "https://koshai-api.onrender.com/healthz"]'
+      # Nights too while the hackathon runs. The free hours start again on 1 January.
+      - key: KOSHAI_KEEP_AWAKE_ALL_DAY_UNTIL
+        value: "2026-12-31"
       - key: KOSHAI_STORAGE_BACKEND
         value: db
       # The visitor's own address is the third from the right in what Render's edge reports.

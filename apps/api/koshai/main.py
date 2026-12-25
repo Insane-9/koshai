@@ -104,7 +104,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         if settings.keep_awake_urls:
             from koshai.keep_awake import keep_awake
 
-            background.append(asyncio.create_task(keep_awake(settings.keep_awake_urls), name="koshai-keep-awake"))
+            background.append(asyncio.create_task(keep_awake(settings.keep_awake_urls, settings.keep_awake_all_day_until), name="koshai-keep-awake"))
         try:
             yield
         finally:

@@ -18,6 +18,7 @@ import base64
 import hashlib
 import hmac
 import os
+from datetime import date
 from functools import lru_cache
 from typing import Literal
 from urllib.parse import quote, urlsplit, urlunsplit
@@ -146,6 +147,7 @@ class Settings(BaseSettings):
     # --- Background work ---------------------------------------------------------------
     run_worker_in_process: bool = True
     keep_awake_urls: list[str] = Field(default_factory=list)  # visited by day, on free hosts that sleep (koshai/keep_awake.py)
+    keep_awake_all_day_until: date | None = None  # nights too, up to and including this date
 
     @property
     def is_prod_like(self) -> bool:

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime
+from datetime import date, datetime
 
 import httpx
 import pytest
@@ -15,6 +15,13 @@ from koshai import keep_awake as ka
 def test_only_through_the_indian_working_day(clock: str, awake: bool) -> None:
     assert ka.awake_hours(datetime.fromisoformat(f"2026-12-25T{clock}:00+05:30")) is awake
     assert ka.awake_hours(datetime.fromisoformat("2026-12-25T04:00:00+00:00")) is True  # 9:30 am in India
+
+
+def test_nights_too_until_the_date_given() -> None:
+    until = date(2026, 12, 31)
+    assert ka.awake_hours(datetime.fromisoformat("2026-12-31T23:59:00+05:30"), until) is True
+    assert ka.awake_hours(datetime.fromisoformat("2027-01-01T00:00:00+05:30"), until) is False
+    assert ka.awake_hours(datetime.fromisoformat("2027-01-01T10:00:00+05:30"), until) is True
 
 
 def test_a_month_fits_in_the_free_hours() -> None:
@@ -33,7 +40,7 @@ async def test_one_dead_address_does_not_stop_the_round(monkeypatch) -> None:
 
     real = httpx.AsyncClient
     monkeypatch.setattr(ka.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(answer)))
-    monkeypatch.setattr(ka, "awake_hours", lambda now: True)
+    monkeypatch.setattr(ka, "awake_hours", lambda now, until: True)
     monkeypatch.setattr(ka, "EVERY_SECONDS", 0.01)
     with pytest.raises(TimeoutError):
         await asyncio.wait_for(ka.keep_awake(["https://down.example", "https://up.example"]), 0.2)
