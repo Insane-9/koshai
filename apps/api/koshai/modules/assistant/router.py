@@ -65,7 +65,7 @@ async def suggest_layout(body: LayoutIn, p: Principal = Depends(TALK), c: Contai
 @router.get("/credits")
 async def credits(p: Principal = Depends(require("org.manage")), c: Container = Depends(container)) -> dict[str, Any]:
     """Estimated spend on the Sarvam key, across the whole server. Sarvam itself has no balance endpoint."""
-    return {"provider": c.ai.provider, **await c.spend.summary(), "model": models.chosen(), "models": models.catalogue()}
+    return {"provider": c.ai.provider, **await c.spend.summary(p.email), "model": models.chosen(), "models": models.catalogue()}
 
 
 class CreditsIn(BaseModel):
@@ -77,7 +77,7 @@ class CreditsIn(BaseModel):
 @router.put("/credits")
 async def set_credits(body: CreditsIn, p: Principal = Depends(require("org.manage")), c: Container = Depends(container)) -> dict[str, Any]:
     """The balance as Sarvam's billing page shows it now (counting goes on from there), and the share of it at which to stop."""
-    if not c.spend.editable:
+    if not c.spend.editable_by(p.email):
         raise Forbidden("Sarvam credits are set by whoever runs this server.", code="credits_not_editable")
     changes = body.model_dump(exclude_none=True)
     if not changes:

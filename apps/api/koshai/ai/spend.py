@@ -65,8 +65,12 @@ class SpendMeter:
         key = settings.sarvam_api_key
         self._key_mark = hashlib.sha256(key.get_secret_value().encode()).hexdigest()[:16] if key else ""
         self._typed: dict[str, Any] | None = None  # the balance someone read off Sarvam's billing page; it wins over the settings
-        # One key serves every workspace on the server, so on a hosted server only its operator (the settings) sets these.
-        self.editable = settings.env in ("dev", "test") and bool(self._key_mark)
+        self._local = settings.env in ("dev", "test")
+        self._operators = {e.strip().lower() for e in settings.operator_emails}
+
+    def editable_by(self, email: str) -> bool:
+        """One key serves every workspace on the server, so on a hosted server only its operators set the limits."""
+        return bool(self._key_mark) and (self._local or email.strip().lower() in self._operators)
 
     @property
     def credit(self) -> int | None:
@@ -123,13 +127,13 @@ class SpendMeter:
         except Exception as exc:
             log.warning("ai.spend_not_saved", reason=type(exc).__name__)
 
-    async def summary(self) -> dict[str, Any]:
+    async def summary(self, email: str) -> dict[str, Any]:
         async with self._db.system() as tx:
             rows = await tx.fetch_all("SELECT capability, calls, cost_micro FROM app.ai_spend_by_capability()")
             await self._read_choices(tx)
         self._counted = max(self._counted, sum(int(r["cost_micro"]) for r in rows))
         return {"credit_micro": self.credit, "spent_micro": self.spent, "stop_at_micro": self.stop_at, "stop_percent": self.stop_percent,
-                "spent_before_micro": 0 if self._typed else self._before, "editable": self.editable,
+                "spent_before_micro": 0 if self._typed else self._before, "editable": self.editable_by(email),
                 "balance_set_at": self._typed["set_at"] if self._typed else None, "paused": self.paused, "items": rows}
 
 

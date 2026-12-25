@@ -113,6 +113,7 @@ class Settings(BaseSettings):
     ai_provider: Literal["auto", "sarvam", "offline"] = "auto"
     sarvam_credit_inr: float | None = Field(default=None, ge=0)  # all credits ever bought on the key; unset = no viewer and no stop
     sarvam_stop_at_percent: int = Field(default=80, ge=1, le=100)  # stop calling Sarvam at this share of the credits
+    operator_emails: list[str] = Field(default_factory=list)  # who may change the credits on a hosted server: ["you@example.in"]
     sarvam_spent_before_inr: float = Field(default=0, ge=0)  # used elsewhere on the same key
     ai_timeout_seconds: float = 30.0
 

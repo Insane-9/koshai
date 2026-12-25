@@ -103,10 +103,10 @@ async def test_who_may_type_the_balance(world, monkeypatch):
     assert (await founder.ok("put", "/assistant/credits", {"stop_percent": 50}))["stop_at_micro"] == 250_000_000
     for bad in ({"balance_micro": -1}, {"stop_percent": 0}, {"stop_percent": 101}, {}):
         assert (await founder.put("/assistant/credits", bad)).status_code in (400, 422)
-    hosted = SpendMeter(_settings(sarvam_credit_inr=100), world.container.db)
-    hosted.editable = False
-    monkeypatch.setattr(world.container, "spend", hosted)
-    assert (await founder.put("/assistant/credits", {"balance_micro": 1})).status_code == 403
+    for operators, status in (([], 403), (["someone.else@koshai.in"], 403), ([founder.email.upper()], 200)):
+        hosted = _settings(sarvam_credit_inr=100).model_copy(update={"env": "prod", "operator_emails": operators})
+        monkeypatch.setattr(world.container, "spend", SpendMeter(hosted, world.container.db))
+        assert (await founder.put("/assistant/credits", {"stop_percent": 70})).status_code == status
 
 
 async def test_the_app_role_cannot_rewrite_the_meter(world):

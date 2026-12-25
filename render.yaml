@@ -41,11 +41,16 @@ services:
         value: https://koshai.onrender.com
       - key: KOSHAI_SARVAM_API_KEY
         sync: false
-      # Anyone can sign up on a public site, so it gets its own small share of the credits (rupees).
+      # Anyone can sign up on a public site, so Sarvam stops at 80% of these credits (rupees). An operator can change both in the app.
       - key: KOSHAI_SARVAM_CREDIT_INR
-        value: "100"
+        value: "1100"
+      - key: KOSHAI_SARVAM_SPENT_BEFORE_INR
+        value: "10.21"
       - key: KOSHAI_SARVAM_STOP_AT_PERCENT
         value: "80"
+      # Whose sign-in may change the credits, as a list: ["you@example.in"]. Sign up with it before you set it.
+      - key: KOSHAI_OPERATOR_EMAILS
+        sync: false
       - key: KOSHAI_GOOGLE_CLIENT_ID
         sync: false
       - key: KOSHAI_GOOGLE_CLIENT_SECRET
