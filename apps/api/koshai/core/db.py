@@ -135,14 +135,27 @@ class Database:
 
     def _pool(self, url: str, name: str) -> AsyncConnectionPool[psycopg.AsyncConnection[Row]]:
         s = self._settings
-        kwargs: dict[str, Any] = {
-            "row_factory": dict_row,
-            "options": f"-c statement_timeout={s.db_statement_timeout_ms} -c idle_in_transaction_session_timeout=60000",
-        }
+        kwargs: dict[str, Any] = {"row_factory": dict_row}
         if s.db_pgbouncer:
             kwargs["prepare_threshold"] = None
+
+        async def limits(conn: psycopg.AsyncConnection[Row]) -> None:
+            # Set after connecting, not as startup options: Supabase's pooler drops those without a word.
+            await conn.execute(
+                "SELECT set_config('statement_timeout', %(t)s, false),"
+                "       set_config('idle_in_transaction_session_timeout', '60000', false)",
+                {"t": str(s.db_statement_timeout_ms)},
+            )
+            await conn.commit()
+
         return AsyncConnectionPool(
-            url, min_size=s.db_pool_min, max_size=s.db_pool_max, kwargs=kwargs, name=name, open=False
+            url,
+            min_size=s.db_pool_min,
+            max_size=s.db_pool_max,
+            kwargs=kwargs,
+            configure=limits,
+            name=name,
+            open=False,
         )
 
     async def open(self) -> None:
