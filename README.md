@@ -1,5 +1,15 @@
 # KoshAI
 
+## ₹10 lakh tax due in 10 days. Did you know?
+
+KoshAI shows every tax, bill and salary weeks before it is due, and helps you get late customers to pay in time. You just talk to it, in your own language.
+
+**[Open KoshAI](https://koshai.onrender.com)**, and press “Ask them when they will pay”, or tell the dashboard on the first page to “put tax first”. No account is needed for those.
+
+1. **Say it. It is written.** Say what you paid or received. It goes into proper books after you say yes.
+2. **See trouble early.** Bills, salaries, taxes and customers, day by day, with the day your money runs short.
+3. **Get paid without the awkward call.** Send one link. Your customer picks the day they will pay, in their language.
+
 ### Meet Mira. She looks after your Kosh.
 
 **Kosh** is your treasury. **Mira** is the voice that opens it.
@@ -10,15 +20,34 @@
 | **What it is** | The place your business's money records are kept | The assistant you talk to |
 | **What it does for you** | Keeps your books, bills, payroll, contracts and approvals together, in a ledger that shows if anyone has tampered with it | Takes down what you spent or earned, and answers questions about your cash, dues and profit |
 
-**Just say it, in English, Hindi, Hinglish, Bengali, Tamil, Telugu or Marathi:**
+**[How to use every part of it](https://koshai.onrender.com/guide)**, in short steps.
+
+**Just say it, in English, Hindi, Hinglish, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi or Odia:**
 
 - "Hey Mira, who owes me money?"
 - "Paid 5,000 for office chairs"
 - "Ramesh ko 5000 diye" (paid Ramesh 5,000)
 
 **You stay in charge.** Mira prepares each entry and reads it back; nothing is recorded until you say yes.
-"Hey Mira" stays off until you switch it on in Voice settings. Every login needs your password and a code from
-your authenticator app. Mira supports your Chartered Accountant and does not replace them.
+
+**"Hey Mira" works at once.** Your browser asks for the microphone when the app opens. Say no, or switch it off in
+Voice settings, and everything else works the same.
+
+**Every login is locked twice**, with your password and a code from your authenticator app. Mira supports your
+Chartered Accountant and does not replace them.
+
+### How is it different from other AI accounting tools?
+
+Many of them sit on top of Tally and help an accountant type less. KoshAI is for the founder who has no accountant yet.
+
+| | Tools made for accountants | KoshAI |
+|---|---|---|
+| **To begin, you need** | Tally, and someone who runs it | Nothing. Books start here, and export to Tally or Zoho Books |
+| **Your part** | Upload statements, check categories | Say what happened, in any of 11 languages |
+| **It tells you** | What already happened | What is due in the next 90 days, and what to do today |
+| **Late customers** | A list of who is late | A link that gets you a date |
+
+If you already have Tally and an accountant you are happy with, one of those tools may suit you better.
 
 ---
 
@@ -94,6 +123,11 @@ node e2e/reminders.mjs                      # late details, reminders coming due
 node e2e/dashboard.mjs                      # customisable dashboards and their versions
 node e2e/connect.mjs                        # connecting accounts: needs the API started with --practice-logins
 node e2e/tools.mjs                          # Mira does the work, and forms fill from one sentence
+node e2e/landing.mjs                        # front page at six sizes, and "Hey Mira" on a phone
+node e2e/guide.mjs                          # the public guide: search, and every link
+node e2e/header.mjs                         # phones: every top-bar button stays on screen
+node e2e/cash.mjs                           # the cash plan
+node e2e/talk.mjs                           # payment links, as founder and as customer
 node e2e/credits.mjs                        # credit panel and model selector: needs a key, spends nothing
 node e2e/live.mjs --clip speech.wav         # real Sarvam voice and layout: spends about 40 paise
 node e2e/transitions.mjs                    # every clickable, page, tab and overlay animates
@@ -101,9 +135,8 @@ KOSHAI_WEB_URL=http://localhost:3000 node e2e/responsive_matrix.mjs
 # Running many at once hits the sign-up limit; start the test API with KOSHAI_AUTH_RATE_LIMIT_PER_MINUTE=200.
 ```
 
-Status on 24 Dec 2026: backend suite 1396 passed, 5 skipped (live Sarvam tests need a key), 0 failed; ruff clean. Type-check, lint and production
-build are clean. The browser suites pass; `credits.mjs` (needs a key)
-and `live.mjs` (spends credits) were not re-run after reminders were added.
+Status on 26 Dec 2026: 1,604 backend tests and 132 web tests pass; ruff, type-check, lint and the production build are clean.
+Every browser suite passes except `live.mjs`, which spends credits and was not re-run.
 
 ---
 
@@ -111,7 +144,7 @@ and `live.mjs` (spends credits) were not re-run after reminders were added.
 
 **Mira** is one window for logging and asking, typed or spoken. It tracks what an entry still needs, asks one
 question at a time, offers options, and records only the exact version you said yes to. Off-topic requests are
-double-checked before a conversation is flagged. "Hey Mira" is off until a person switches it on.
+double-checked before a conversation is flagged. "Hey Mira" listens while the app is in front, once the browser has your permission, and can be switched off.
 
 **Reminders.** For equipment, Mira also asks for the brand, serial number and invoice. Any answer can wait: "I don't
 remember, remind me later", "log it for now, remind me to upload the invoice after 5.5 hours". Times are read by rules
@@ -136,7 +169,10 @@ pass through the same rules. That endpoint sees the request and card names, and 
 | Approvals | Solo self-approval (marked in the audit trail), maker-checker when a second approver joins, quorum, delegation, escalation | `/approvals` |
 | Ledger & accounting | Double-entry kernel in SQL, SHA-256 hash chain with an independent verifier, periods and checklist-driven close, year-end close, opening balances, FX rates, budgets, cost centres, forecast, ratios | Journal, chart of accounts, reports (TB, P&L, BS, cash flow, GL, Schedule III, budget vs actual, cost centres), `/ledger/close` |
 | Languages | Mira picks up the language from what you say and answers in it. Yes, no and cancel use fixed word lists, and a figure that changes in translation is asked again (`capture/languages.py`) | Everywhere Mira is |
-| Capture | Voice and text to a drafted journal with deterministic checks; Hinglish amounts; prompt-injection refusal; document capture | Capture dock, `/capture` |
+| Cash plan | Bills, invoices, promises, salaries and taxes day by day for up to 90 days, what to do first, and warnings in the bell: a tax 30 and 10 days ahead, a shortage once a week | `/cash-plan` |
+| Payment links | A customer picks the day they will pay, without an account, in one of 11 languages; talking to Mira there is optional ([docs/PAYMENT-TALKS.md](docs/PAYMENT-TALKS.md)) | `/receivables`, `/talk` |
+| Guide | Short steps for every part, searchable, open to everyone | `/guide` |
+| Capture | Voice and text to a drafted journal with deterministic checks; Hinglish amounts; prompt-injection refusal; document capture; "Tell your whole day" splits up to five minutes of talk into entries | Capture dock, `/capture` |
 | Reminders | Missing details and invoices added after logging, natural-language times, snooze, in-app alerts; private to each person | `/reminders` |
 | Commerce | Vendors and customers, bank-change freeze with call-back and cooling-off, bills with GST and TDS, duplicate and 3-way match, payments with allocations, invoices, credit/debit notes, agings tied to the ledger, cards (last four digits only), statement import, reconciliation, subscriptions | `/payables`, `/receivables`, `/cards` |
 | Payroll | Effective-dated EPF/EPS/EDLI, ESI, PT, LWF, salary TDS (new regime), gratuity provision, Labour Codes wage definition, runs with approval, payslip PDFs, bank file, statutory dues | `/payroll` |
@@ -149,14 +185,14 @@ pass through the same rules. That endpoint sees the request and card names, and 
 
 Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Engineering rules: [docs/ENGINEERING.md](docs/ENGINEERING.md) ·
 Frontend: [docs/FRONTEND.md](docs/FRONTEND.md) · Security: [docs/SECURITY.md](docs/SECURITY.md) · Plugins: [docs/PLUGINS.md](docs/PLUGINS.md) ·
-Deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+Deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) · Payment links: [docs/PAYMENT-TALKS.md](docs/PAYMENT-TALKS.md)
 
 ---
 
 ## Not built yet
 
 **Needs credentials, a vendor or a human.** These fail closed until configured:
-- Live Sarvam calls (code and mocks exist; run `pytest -m live` with a key).
+- A real call between a customer and a Sarvam Voice Agent (tested against a stand-in).
 - Sign in with Google, Microsoft or Razorpay needs a one-time registration ([docs/CONNECT.md](docs/CONNECT.md)). Tested only against practice providers so far.
 - Automatic bank feeds, automatic card feeds and Zoho Books live sync are not available; the app says what to use instead.
 - Aadhaar eSign provider, NBFC lending partner, card-issuer feeds.
