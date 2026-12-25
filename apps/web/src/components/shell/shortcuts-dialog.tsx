@@ -6,16 +6,16 @@ import { Dialog } from "@/components/ui/overlay";
 
 export const SHORTCUT_CHORDS: { chord: string; href: string; label: string }[] = [
   { chord: "h", href: "/home", label: "Home" },
-  { chord: "c", href: "/capture", label: "Capture" },
+  { chord: "c", href: "/capture", label: "Tell Mira" },
   { chord: "a", href: "/approvals", label: "Approvals" },
   { chord: "m", href: "/reminders", label: "Reminders" },
   { chord: "j", href: "/ledger", label: "Journal" },
   { chord: "l", href: "/ledger/accounts", label: "Chart of accounts" },
   { chord: "r", href: "/reports", label: "Reports" },
-  { chord: "p", href: "/payables", label: "Payables" },
-  { chord: "i", href: "/receivables", label: "Receivables" },
+  { chord: "p", href: "/payables", label: "Bills to pay" },
+  { chord: "i", href: "/receivables", label: "Get paid" },
   { chord: "o", href: "/copilot", label: "CA Copilot" },
-  { chord: "g", href: "/org", label: "Organisation" },
+  { chord: "g", href: "/org", label: "Team" },
   { chord: "s", href: "/settings", label: "Settings" },
 ];
 

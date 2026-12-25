@@ -8,7 +8,8 @@ import { eventLabel, isFailure, isNewDevice } from "@/components/settings/sign-i
 import { Button } from "@/components/ui/button";
 import { Avatar, Badge, Card, CardHeader, Skeleton } from "@/components/ui/card";
 import { StatCard } from "@/components/ui/page";
-import { Dashboard, type DashboardWidget } from "@/components/dashboard/dashboard";
+import { Dashboard } from "@/components/dashboard/dashboard";
+import type { DashboardWidget } from "@/components/dashboard/grid";
 import { api, errorMessage } from "@/lib/api";
 import { fmtDate, relativeTime } from "@/lib/format";
 import { useSession } from "@/lib/session";

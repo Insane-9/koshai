@@ -41,7 +41,7 @@ function Integrations() {
 
   return (
     <Page>
-      <PageHeader eyebrow="Control" title="Integrations" description="Every mailbox, payment channel, bank and card KoshAI listens to. Add any of them, as many as you need."
+      <PageHeader eyebrow="Control" title="Connect accounts" description="Every mailbox, payment channel, bank and card KoshAI listens to. Add any of them, as many as you need."
         actions={
           <div className="flex flex-wrap gap-2">
             {can("ledger.export") && <Button icon={<Download className="h-4 w-4" />} onClick={() => setExporting(true)}>Export books</Button>}

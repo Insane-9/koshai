@@ -119,9 +119,9 @@ export function AboutTab() {
     <div className="space-y-4">
       <section className={`${CARD} grain relative overflow-hidden px-6 py-10 sm:px-10 sm:py-14`}>
         <p className={EYEBROW}>About KoshAI</p>
-        <h2 className={`${DISPLAY} mt-4 text-[36px] leading-[1.08] sm:text-[52px]`}>Your treasury,<br />with a voice.</h2>
+        <h2 className={`${DISPLAY} mt-4 text-[36px] leading-[1.08] sm:text-[52px]`}>Know if your money will last.</h2>
         <p className="mt-5 max-w-[54ch] text-[15px] leading-relaxed text-ink-2">
-          KoshAI is a financial home for Indian businesses. Say what happened in English, Hindi, Bengali, Tamil, Telugu or Marathi, and your books keep up.
+          KoshAI is a financial home for Indian businesses. Say what happened in English or any of ten Indian languages, and your books keep up.
         </p>
       </section>
       <AboutNames />

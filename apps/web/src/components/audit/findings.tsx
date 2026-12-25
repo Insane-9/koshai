@@ -11,7 +11,8 @@ import { Badge, Callout, Card, EmptyState, StatusBadge } from "@/components/ui/c
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Dialog, Sheet } from "@/components/ui/overlay";
 import { StatCard } from "@/components/ui/page";
-import { Dashboard, type DashboardWidget } from "@/components/dashboard/dashboard";
+import { Dashboard } from "@/components/dashboard/dashboard";
+import type { DashboardWidget } from "@/components/dashboard/grid";
 import { PlainFacts } from "@/components/ui/plain-facts";
 import { DataState, Money, Pagination, Table, Td, Th, THead, Tr } from "@/components/ui/table";
 import { api, type Page as Paged } from "@/lib/api";

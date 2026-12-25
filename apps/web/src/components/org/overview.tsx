@@ -9,7 +9,8 @@ import { Avatar, Badge, Callout, Card, CardBody, CardHeader, Skeleton } from "@/
 import { Field, Input, MoneyInput, Select } from "@/components/ui/input";
 import { Dialog } from "@/components/ui/overlay";
 import { DescriptionList, StatCard } from "@/components/ui/page";
-import { Dashboard, type DashboardWidget } from "@/components/dashboard/dashboard";
+import { Dashboard } from "@/components/dashboard/dashboard";
+import type { DashboardWidget } from "@/components/dashboard/grid";
 import { DataState } from "@/components/ui/table";
 import { Tooltip } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
