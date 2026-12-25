@@ -9,7 +9,7 @@ import { TabbedPage, WorkingCapitalStrip } from "@/components/commerce/tabbed-pa
 
 function Payables() {
   return (
-    <TabbedPage title="Payables" description="Vendor bills with GST and TDS worked out, duplicate and bank-change checks, approvals and payouts."
+    <TabbedPage title="Bills to pay" description="Vendor bills with GST and TDS worked out, duplicate and bank-change checks, approvals and payouts."
       strip={<WorkingCapitalStrip side="ap" />}
       tabs={[
         { value: "bills", label: "Bills", render: () => <BillsTab /> },

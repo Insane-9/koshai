@@ -20,7 +20,18 @@ from koshai.core.db import Tx
 from koshai.core.deps import Principal, container, require, tenant_tx
 from koshai.core.errors import Invalid
 from koshai.core.money import MAX_MINOR
-from koshai.modules.accounting import budgets, close, common, consolidation, costing, exports, fpa, fx, runs
+from koshai.modules.accounting import (
+    budgets,
+    cash_plan,
+    close,
+    common,
+    consolidation,
+    costing,
+    exports,
+    fpa,
+    fx,
+    runs,
+)
 
 router = APIRouter(tags=["accounting"])
 
@@ -200,6 +211,13 @@ async def forecast(months: Months = 12, as_of: date | None = None, entity_id: uu
     """Rolling forecast: trailing-three-month average plus known items; assumptions included."""
     return await fpa.forecast(tx, p, months=months, as_of=as_of, entity_id=entity_id,
                               revenue_growth_bps=revenue_growth_bps)
+
+
+@router.get("/reports/cash-plan")
+async def get_cash_plan(days: Annotated[int, Query(ge=7, le=90)] = 45, entity_id: uuid.UUID | None = None,
+                        p: Principal = Read, tx: Tx = Depends(tenant_tx, scope="function")) -> dict[str, Any]:
+    """Day by day from real bills, invoices, promises, salaries and taxes: when money runs short and what to do about it."""
+    return await cash_plan.plan(tx, p, days=days, entity_id=entity_id)
 
 
 @router.get("/reports/scenario")
