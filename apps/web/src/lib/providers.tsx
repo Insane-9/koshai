@@ -39,6 +39,9 @@ export function Providers({ children }: { children: ReactNode }) {
         <ServiceWorker />
         <Toaster
           position="top-center"
+          // Below the 56px top bar, so a message never covers its buttons.
+          offset={{ top: 66 }}
+          mobileOffset={{ top: 66, left: 12, right: 12 }}
           toastOptions={{
             classNames: {
               toast: "!bg-surface !text-ink !border !border-line !shadow-md !rounded-[10px] !font-sans",

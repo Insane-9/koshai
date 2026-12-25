@@ -95,11 +95,11 @@ export function SarvamCredits() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button type="button" className="mr-1 hidden rounded-full sm:block" aria-label={`Sarvam credits: about ${rupees(left)} left`}>
-          <Badge tone={tone} className="num">{data.paused ? "Sarvam paused" : `Sarvam ${rupees(left)}`}</Badge>
+        <button type="button" className="shrink-0 rounded-full sm:mr-1" aria-label={`Sarvam credits: about ${rupees(left)} left`}>
+          <Badge tone={tone} className="num"><span className="max-sm:hidden">{data.paused ? "Sarvam paused" : `Sarvam ${rupees(left)}`}</span><span className="sm:hidden">{data.paused ? "Paused" : `₹${Math.round(left / 1_000_000).toLocaleString("en-IN")}`}</span></Badge>
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-80 p-4">
+      <PopoverContent className="max-h-[calc(100dvh-5rem)] w-[min(320px,calc(100vw-1rem))] overflow-y-auto p-4">
         <p className="text-[13px] font-semibold text-ink">Sarvam credits</p>
         <p className="mt-1 text-[13px] text-ink-2"><span className="num font-medium text-ink">About {rupees(left)}</span> left of {rupees(data.credit_micro)}</p>
         <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-surface-3" role="img" aria-label={`${Math.round(used)}% used`}>

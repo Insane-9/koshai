@@ -16,6 +16,7 @@ const password = "seven purple ledgers hum at dawn";
 
 const ROUTES = [
   "/home",
+  "/cash-plan",
   "/capture",
   "/approvals",
   "/reminders",
@@ -194,7 +195,8 @@ try {
   await page.getByRole("button", { name: "Close navigation" }).waitFor();
   await page.getByRole("button", { name: "Close navigation" }).click();
 
-  await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+  await page.getByRole("button", { name: "Account menu" }).click(); // no keyboard button on phones
+  await page.getByRole("menuitem", { name: /^Keyboard shortcuts/ }).click();
   await page.getByText("Go to page (press G then key)").waitFor();
   await checkLayout("/home#shortcuts-dialog", "mobile");
   await page.keyboard.press("Escape");

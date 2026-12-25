@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, Check, ChevronsUpDown, Info, Keyboard, LogOut, Menu as MenuIcon, Mic, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, ShieldAlert, Sun, WifiOff, X } from "lucide-react";
+import { Bell, Check, ChevronDown, ChevronsUpDown, Info, Keyboard, LogOut, Menu as MenuIcon, Mic, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, ShieldAlert, Sun, WifiOff, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -22,7 +22,7 @@ import { useSession } from "@/lib/session";
 import { ReminderAlert } from "@/components/reminders/reminder-alert";
 import { CommandPalette } from "./command-palette";
 import { IdleLock } from "./idle-lock";
-import { activeHref, SECONDARY, visibleNav, type NavItem } from "./nav";
+import { activeHref, SECONDARY, visibleNav, type NavGroup, type NavItem } from "./nav";
 import { SarvamCredits } from "./sarvam-credits";
 import { SHORTCUT_CHORDS, ShortcutsDialog } from "./shortcuts-dialog";
 
@@ -73,6 +73,8 @@ function Sidebar({ collapsed, onToggle, onNavigate, mobile = false }: { collapse
   const { can } = useSession();
   const groups = visibleNav(can);
   const current = activeHref(pathname);
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
+  const isOpen = (group: NavGroup) => !group.folded || (opened[group.label ?? ""] ?? group.items.some((i) => i.href === current));
   const reminders = useReminders();
   const badges = useBadges({ drafts: can("capture.read"), approvals: can("approvals.read") });
 
@@ -98,12 +100,17 @@ function Sidebar({ collapsed, onToggle, onNavigate, mobile = false }: { collapse
           </Tooltip>
         </div>
       )}
-      <div className={cn("min-h-0 flex-1 space-y-5 overflow-y-auto pb-4 pt-2", collapsed ? "px-2" : "px-3")}>
+      <div className={cn("min-h-0 flex-1 space-y-2 overflow-y-auto pb-4 pt-2", collapsed ? "px-2" : "px-3")}>
         {groups.map((group) => (
           <div key={group.label ?? "main"}>
-            {group.label && !collapsed && <div className="eyebrow mb-1.5 px-2.5">{group.label}</div>}
+            {group.label && !collapsed && (
+              <button type="button" aria-expanded={isOpen(group)} onClick={() => setOpened((o) => ({ ...o, [group.label!]: !isOpen(group) }))}
+                className="flex h-9 w-full items-center justify-between rounded-[9px] px-2.5 text-[13.5px] font-medium text-ink-2 hover:bg-surface/70 hover:text-ink">
+                {group.label}<ChevronDown className={cn("h-4 w-4 text-ink-3 transition-transform", isOpen(group) && "rotate-180")} aria-hidden="true" />
+              </button>
+            )}
             {group.label && collapsed && <div className="mx-2 mb-2 h-px bg-line" />}
-            <div className="space-y-0.5">
+            <div className={cn("space-y-0.5", !collapsed && !isOpen(group) && "hidden")}>
               {group.items.map((item) => (
                 <NavLink key={item.href} item={item} active={current === item.href} collapsed={collapsed} onNavigate={onNavigate}
                   count={item.badge === "drafts" ? badges.drafts : item.badge === "approvals" ? badges.approvals : item.badge === "reminders" ? reminders.data?.due ?? 0 : 0} />
@@ -134,10 +141,10 @@ function WorkspaceSwitcher() {
   };
   return (
     <Menu>
-      <MenuTrigger className="flex h-9 min-w-0 max-w-[145px] items-center gap-2 rounded-[9px] border border-line bg-surface px-2.5 text-sm shadow-sm hover:bg-surface-2 sm:max-w-[240px]">
+      <MenuTrigger className="flex h-9 min-w-0 max-w-[145px] items-center gap-2 rounded-[9px] border border-line bg-surface px-2 sm:px-2.5 text-sm shadow-sm hover:bg-surface-2 sm:max-w-[240px]">
         <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] bg-ink text-[11px] font-semibold text-ink-inverse">{session?.workspace?.name?.[0]?.toUpperCase() ?? "?"}</span>
-        <span className="truncate font-medium">{session?.workspace?.name ?? "Workspace"}</span>
-        <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-ink-3" />
+        <span className="truncate font-medium max-[379px]:sr-only">{session?.workspace?.name ?? "Workspace"}</span>
+        <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-ink-3 max-[379px]:hidden" />
       </MenuTrigger>
       <MenuContent align="start" className="w-64">
         <MenuLabel>Workspaces</MenuLabel>
@@ -303,6 +310,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, [router]);
 
+  // <main> is "relative" so hidden labels inside it cannot make the whole page scroll and push the top bar away.
   // Each page eases in. Played on <main> itself, so nothing is remounted and scrolling is untouched.
   const main = useRef<HTMLElement>(null);
   const pathname = usePathname();
@@ -332,16 +340,16 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-bg/85 px-3 backdrop-blur sm:px-4">
-          <button type="button" className="rounded-[9px] p-2 text-ink-2 hover:bg-surface-2 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><MenuIcon className="h-5 w-5" /></button>
+        <header className="flex h-14 shrink-0 items-center gap-1 border-b border-line bg-bg/85 px-2 backdrop-blur sm:gap-2 sm:px-4">
+          <button type="button" className="shrink-0 rounded-[9px] p-2 text-ink-2 hover:bg-surface-2 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><MenuIcon className="h-5 w-5" /></button>
           <WorkspaceSwitcher />
           <button type="button" onClick={() => setPaletteOpen(true)}
             className="ml-1 hidden h-9 min-w-0 flex-1 items-center gap-2.5 rounded-[9px] border border-line bg-surface px-3 text-[13.5px] text-ink-3 shadow-sm hover:border-line-strong sm:flex sm:max-w-sm">
             <Search className="h-4 w-4 shrink-0" /> <span className="truncate">Search, jump to, or ask…</span>
             <span className="ml-auto flex gap-1"><Kbd>⌘</Kbd><Kbd>K</Kbd></span>
           </button>
-          <div className="ml-auto flex items-center gap-1">
-            {!online && <Badge tone="warn" className="mr-1"><WifiOff className="h-3 w-3" /> Offline</Badge>}
+          <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
+            {!online && <Badge tone="warn" className="mr-1"><WifiOff className="h-3 w-3" /> <span className="max-sm:sr-only">Offline</span></Badge>}
             <SarvamCredits />
             {session?.ai_provider === "offline" && (
               <Tooltip content="No Sarvam API key is configured. Typed capture and rule-based parsing work; speech, OCR and generated explanations are off.">
@@ -361,7 +369,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={() => setShortcutsOpen(true)}
-                className="flex h-9 w-9 items-center justify-center rounded-[9px] text-ink-2 hover:bg-surface-2 hover:text-ink"
+                // Phones have no keyboard; the account menu still lists the shortcuts.
+                className="hidden h-9 w-9 items-center justify-center rounded-[9px] text-ink-2 hover:bg-surface-2 hover:text-ink sm:flex"
                 aria-label="Keyboard shortcuts"
               >
                 <Keyboard className="h-[18px] w-[18px]" strokeWidth={1.9} />
@@ -380,7 +389,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
 
-        <main ref={main} id="main" className="min-h-0 flex-1 overflow-y-auto pb-24 lg:pb-0">{children}</main>
+        <main ref={main} id="main" className="relative min-h-0 flex-1 overflow-y-auto pb-24 lg:pb-0">{children}</main>
       </div>
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} onCapture={() => capture.open()} onShortcuts={() => setShortcutsOpen(true)} />
