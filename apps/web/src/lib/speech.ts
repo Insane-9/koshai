@@ -1,5 +1,9 @@
 /** Playing a spoken reply: Sarvam's voice only. Without it the reply stays on screen, silent. */
 
+import { onFirstTouch } from "./first-touch";
+
+const WAIT_FOR_TOUCH_MS = 20_000;
+
 let playing: HTMLAudioElement | null = null;
 let release: (() => void) | null = null;
 
@@ -29,14 +33,22 @@ export function speakAloud(speech: { text: string; language: string; audio_base6
       release = null;
       resolve(ok);
     };
-    release = () => finish(false);
+    let forget = () => {};
+    release = () => { forget(); finish(false); };
     if (speech.audio_base64) {
       url = toBlobUrl(speech.audio_base64, speech.mime ?? "audio/wav");
       const audio = new Audio(url);
       playing = audio;
       audio.onended = () => finish(true);
       audio.onerror = () => finish(false);
-      audio.play().catch(() => finish(false));
+      audio.play().catch((err: unknown) => {
+        if (settled) return;
+        if (!(err instanceof DOMException && err.name === "NotAllowedError")) { finish(false); return; }
+        // Nobody has touched the page yet, so the browser holds the sound back: speak at the first touch instead.
+        const timeout = window.setTimeout(() => { forget(); finish(false); }, WAIT_FOR_TOUCH_MS);
+        const stopWaiting = onFirstTouch(() => { window.clearTimeout(timeout); if (!settled) audio.play().catch(() => finish(false)); });
+        forget = () => { window.clearTimeout(timeout); stopWaiting(); };
+      });
       return;
     }
     finish(false);

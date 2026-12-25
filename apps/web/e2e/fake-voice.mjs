@@ -5,7 +5,9 @@
  */
 const tone = () => { const n = 1600, b = Buffer.alloc(44 + n * 2); b.write("RIFF", 0); b.writeUInt32LE(36 + n * 2, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(16000, 24); b.writeUInt32LE(32000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(n * 2, 40); return b.toString("base64"); };
 
-export async function fakeVoice(context, base) {
+/** "Hey Mira" is on by default and keeps the microphone open, so suites that test something else start with it off. */
+export async function fakeVoice(context, base, { wake = false } = {}) {
+  if (!wake) await context.addInitScript(() => { if (window.localStorage.getItem("koshai.kosh.wake") === null) window.localStorage.setItem("koshai.kosh.wake", "0"); });
   const voice = { spoken: [], clips: 0 };
   let words = "";
   await context.addInitScript(() => {

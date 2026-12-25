@@ -21,7 +21,7 @@ let step = 0;
 
 const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"] });
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "en-IN", timezoneId: "Asia/Kolkata", permissions: ["microphone"] });
-const voice = await fakeVoice(context, BASE);
+const voice = await fakeVoice(context, BASE, { wake: true });
 const page = await context.newPage();
 const { hear, listening } = voice.on(page);
 page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource.*(401|403|404|409|422)/.test(m.text())) problems.push(`console: ${m.text()}`); });
@@ -142,7 +142,7 @@ try {
   await page.goto(`${BASE}/home`);
   await page.getByRole("button", { name: "Ask Mira" }).click();
   await page.getByRole("button", { name: "Voice settings" }).click();
-  await page.getByRole("switch", { name: "Listen for Hey Mira" }).click();
+  if (!await page.getByRole("switch", { name: "Listen for Hey Mira" }).isChecked()) problems.push("Hey Mira should be on from the start");
   await shot("voice-settings");
   await page.keyboard.press("Escape");
   await page.getByLabel("Message Mira").waitFor({ state: "detached" });

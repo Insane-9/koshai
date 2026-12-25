@@ -4,7 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Bot, CalendarClock, Check, Inbox, ListChecks, Mic, PenLine, ShieldAlert, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Dashboard, type DashboardWidget } from "@/components/dashboard/dashboard";
+import { CashPlanCard } from "@/components/commerce/cash-plan";
+import { Dashboard } from "@/components/dashboard/dashboard";
+import type { DashboardWidget } from "@/components/dashboard/grid";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader, Skeleton } from "@/components/ui/card";
 import { BarList, TrendChart } from "@/components/ui/charts";
@@ -147,13 +149,14 @@ export default function HomePage() {
               <span>
                 <span className="block text-[15px] font-semibold text-ink">Say what happened</span>
                 <span className="block text-[13px] text-ink-2">“Paid AWS dedh lakh from HDFC card”</span>
-                <span className="mt-1 block text-xs text-ink-3">Hold Space anywhere to talk</span>
+                <span className="mt-1 block text-xs text-ink-3"><span className="pointer-coarse:hidden">Hold Space anywhere to talk</span><span className="pointer-fine:hidden">Or say “Hey Mira”</span></span>
               </span>
             </button>
           )}
         </div>
       </section>
     ) },
+    { id: "cash-plan", title: "Will your money last?", aliases: ["cash plan", "enough money", "what to do today"], size: "full", minSize: "half", render: ({ title }) => books && hasActivity && <CashPlanCard title={title} /> },
     { id: "revenue", title: "Revenue this month", aliases: ["revenue", "income this month", "sales", "kamai"], size: "quarter", render: ({ title }) => books && (
       <StatCard label={title} value={d ? inrCompact(d.month_to_date.revenue_minor) : "—"} hint={d ? `${inrCompact(d.fiscal_year_to_date.revenue_minor)} this financial year` : undefined} href="/reports/profit-loss" />
     ) },

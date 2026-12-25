@@ -49,7 +49,8 @@ export function KoshProvider({ children }: { children: ReactNode }) {
   const [queued, setQueued] = useState(0);
   const [seed, setSeed] = useState<KoshController["seed"]>({ text: "", at: 0 });
   const [voicePref, setVoicePref] = useStored("koshai.kosh.voice", "1");
-  const [wakePref, setWakePref] = useStored("koshai.kosh.wake", "0");
+  const [wakePref, setWakePref] = useStored("koshai.kosh.wake", "1"); // on unless switched off: the browser asks for the microphone when the app opens
+  const [wakeTold, setWakeTold] = useStored("koshai.kosh.wake-told", "0");
   const [checkPref, setCheckPref] = useStored("koshai.kosh.check", "0");
   const [languagePref, setLanguagePref] = useStored("koshai.kosh.language", "auto");
   const language = MIRA_LANGUAGES.some(([code]) => code === languagePref) ? languagePref : "auto";
@@ -244,7 +245,7 @@ export function KoshProvider({ children }: { children: ReactNode }) {
 
   const close = useCallback(() => { cancelListening(); stopSpeaking(); setOpen(false); }, [cancelListening]);
 
-  const wake = useWakeWord({
+  const { state: wake, retry: retryWake } = useWakeWord({
     enabled: allowed && wakeEnabled,
     supported: sarvamVoice,
     paused: phase !== "idle" || speaking || isOpen || micTaken,
@@ -254,6 +255,17 @@ export function KoshProvider({ children }: { children: ReactNode }) {
       else void listenRef.current(true);
     },
   });
+
+  // Once per device, as the browser asks for the microphone: what it is for, what leaves the device, and how to say no.
+  useEffect(() => {
+    if (wake !== "listening" || wakeTold === "1") return;
+    toast.message("Say “Hey Mira” to talk to KoshAI", {
+      id: "hey-mira", duration: 15_000,
+      description: "While the app is open, short clips of talk near this device go to Sarvam to check for her name, then are dropped.",
+      action: { label: "Turn off", onClick: () => setWakePref("0") },
+      onDismiss: () => setWakeTold("1"), onAutoClose: () => setWakeTold("1"),
+    });
+  }, [wake, wakeTold, setWakeTold, setWakePref]);
 
   // Push-to-talk: hold Space anywhere outside a text field.
   useEffect(() => {
@@ -319,7 +331,7 @@ export function KoshProvider({ children }: { children: ReactNode }) {
     voiceReplies, setVoiceReplies: (on) => { setVoicePref(on ? "1" : "0"); if (!on) stopSpeaking(); },
     checkFirst, setCheckFirst: (on) => setCheckPref(on ? "1" : "0"),
     language, setLanguage: setLanguagePref,
-    wakeEnabled, setWakeEnabled: (on) => setWakePref(on ? "1" : "0"), wake,
+    wakeEnabled, setWakeEnabled: (on) => { setWakePref(on ? "1" : "0"); setWakeTold("1"); retryWake(); }, wake,
   };
   const capture = useMemo<CaptureController>(() => ({ isOpen, open, close }), [isOpen, open, close]);
 

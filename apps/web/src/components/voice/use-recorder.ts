@@ -1,20 +1,25 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { onFirstTouch } from "@/lib/first-touch";
 
 export type RecorderState = "idle" | "requesting" | "recording" | "denied" | "unsupported";
 
 const MAX_SECONDS = 30; // one REST transcription request covers at most 30 s of audio
-const SPEECH_LEVEL = 0.09; // smoothed input level that counts as someone talking
+// Someone is talking when the level is well above the room's own noise. A phone at arm's length is much quieter than a laptop.
+const QUIETEST_SPEECH = 0.04;
+const LOUDEST_ROOM = 0.12;
+const ABOVE_ROOM = 2.5;
+const SETTLE_MS = 400;
 const QUIET_AFTER_SPEECH_MS = 1500;
 const NOBODY_SPOKE_MS = 7000;
 const MIME_CANDIDATES = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4", "audio/webm"];
 
 /**
- * Microphone capture with a live input level (for the orb) and a hard 30-second ceiling.
+ * Microphone capture with a live input level (for the orb) and a hard ceiling: 30 seconds unless the caller asks for longer.
  * Audio never leaves the page until `stop()` resolves and the caller chooses to upload it.
  */
-export function useRecorder(onAutoStop?: (blob: Blob) => void, onNobodySpoke?: () => void) {
+export function useRecorder(onAutoStop?: (blob: Blob) => void, onNobodySpoke?: () => void, maxSeconds = MAX_SECONDS) {
   const [state, setState] = useState<RecorderState>("idle");
   const [seconds, setSeconds] = useState(0);
   const [level, setLevel] = useState(0);
@@ -24,6 +29,8 @@ export function useRecorder(onAutoStop?: (blob: Blob) => void, onNobodySpoke?: (
   const raf = useRef<number | null>(null);
   const timer = useRef<number | null>(null);
   const chunks = useRef<Blob[]>([]);
+  const held = useRef(false); // keep the microphone open between recordings
+  const room = useRef(0.036); // how loud this room is when nobody speaks
   const resolveStop = useRef<((blob: Blob | null) => void) | null>(null);
   const autoStop = useRef(onAutoStop);
   const silent = useRef(onNobodySpoke);
@@ -37,37 +44,51 @@ export function useRecorder(onAutoStop?: (blob: Blob) => void, onNobodySpoke?: (
     if (timer.current) window.clearInterval(timer.current);
     raf.current = null;
     timer.current = null;
+    recorder.current = null;
+    setLevel(0);
+    if (held.current) return;
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
     void audioCtx.current?.close().catch(() => undefined);
     audioCtx.current = null;
-    recorder.current = null;
-    setLevel(0);
   }, []);
 
-  useEffect(() => cleanup, [cleanup]);
+  useEffect(() => () => { held.current = false; cleanup(); }, [cleanup]);
 
-  /** `handsFree` ends the recording by itself once the speaker goes quiet (the blob arrives via `onAutoStop`). */
-  const start = useCallback(async ({ handsFree = false }: { handsFree?: boolean } = {}): Promise<boolean> => {
+  /**
+   * `handsFree` ends the recording by itself once the speaker goes quiet (the blob arrives via `onAutoStop`).
+   * `hold` keeps the microphone open afterwards, so the next `start` misses nothing; `cancel` lets go of it.
+   */
+  const start = useCallback(async ({ handsFree = false, hold = false }: { handsFree?: boolean; hold?: boolean } = {}): Promise<boolean> => {
     if (recorder.current) return true;
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       setState("unsupported");
       return false;
     }
-    setState("requesting");
-    try {
-      stream.current = await navigator.mediaDevices.getUserMedia({
-        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      });
-    } catch {
-      setState("denied");
-      return false;
+    held.current = hold;
+    if (stream.current && !stream.current.getAudioTracks().some((t) => t.readyState === "live")) { // unplugged, or taken by a call
+      held.current = false;
+      cleanup();
+      held.current = hold;
+    }
+    if (!stream.current) {
+      setState("requesting");
+      try {
+        stream.current = await navigator.mediaDevices.getUserMedia({
+          audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        });
+      } catch {
+        held.current = false;
+        setState("denied");
+        return false;
+      }
     }
     const mimeType = MIME_CANDIDATES.find((m) => MediaRecorder.isTypeSupported(m));
     const rec = new MediaRecorder(stream.current, mimeType ? { mimeType, audioBitsPerSecond: 32_000 } : undefined);
     chunks.current = [];
     rec.ondataavailable = (e) => e.data.size > 0 && chunks.current.push(e.data);
     rec.onstop = () => {
+      source.disconnect();
       const blob = chunks.current.length ? new Blob(chunks.current, { type: rec.mimeType || "audio/webm" }) : null;
       cleanup();
       setState("idle");
@@ -82,10 +103,16 @@ export function useRecorder(onAutoStop?: (blob: Blob) => void, onNobodySpoke?: (
 
     // Input level for the orb: RMS of the time-domain signal, smoothed.
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    audioCtx.current = new Ctx();
-    const analyser = audioCtx.current.createAnalyser();
+    const ctx = (audioCtx.current ??= new Ctx());
+    // Phones may keep the meter asleep until the screen is touched; asleep, it would report silence for ever.
+    if (ctx.state !== "running") {
+      void ctx.resume().catch(() => undefined);
+      onFirstTouch(() => { if (ctx.state !== "running" && ctx.state !== "closed") void ctx.resume().catch(() => undefined); });
+    }
+    const analyser = ctx.createAnalyser();
     analyser.fftSize = 512;
-    audioCtx.current.createMediaStreamSource(stream.current).connect(analyser);
+    const source = ctx.createMediaStreamSource(stream.current);
+    source.connect(analyser);
     const buffer = new Uint8Array(analyser.fftSize);
     let smooth = 0;
     const openedAt = performance.now();
@@ -98,7 +125,8 @@ export function useRecorder(onAutoStop?: (blob: Blob) => void, onNobodySpoke?: (
       setLevel(smooth);
       if (handsFree && rec.state === "recording") {
         const now = performance.now();
-        if (smooth > SPEECH_LEVEL) lastSpeech = now;
+        if (smooth > Math.min(LOUDEST_ROOM, Math.max(QUIETEST_SPEECH, room.current * ABOVE_ROOM))) lastSpeech = now;
+        if (now - openedAt > SETTLE_MS) room.current = Math.min(smooth, room.current + 0.0001);
         if (lastSpeech !== null && now - lastSpeech > QUIET_AFTER_SPEECH_MS) { rec.stop(); return; }
         if (lastSpeech === null && now - openedAt > NOBODY_SPOKE_MS) {
           resolveStop.current = () => undefined; // nothing was said: throw it away
@@ -116,13 +144,13 @@ export function useRecorder(onAutoStop?: (blob: Blob) => void, onNobodySpoke?: (
     timer.current = window.setInterval(() => {
       const elapsed = (Date.now() - startedAt) / 1000;
       setSeconds(Math.floor(elapsed));
-      if (elapsed >= MAX_SECONDS && recorder.current?.state === "recording") recorder.current.stop();
+      if (elapsed >= maxSeconds && recorder.current?.state === "recording") recorder.current.stop();
     }, 200);
 
     rec.start(250);
     setState("recording");
     return true;
-  }, [cleanup]);
+  }, [cleanup, maxSeconds]);
 
   /** Stop and return the recording (null when nothing was captured). */
   const stop = useCallback((): Promise<Blob | null> => {
@@ -136,6 +164,7 @@ export function useRecorder(onAutoStop?: (blob: Blob) => void, onNobodySpoke?: (
 
   /** Throw the recording away. */
   const cancel = useCallback(() => {
+    held.current = false;
     const rec = recorder.current;
     if (rec && rec.state === "recording") {
       resolveStop.current = () => undefined;
@@ -146,5 +175,5 @@ export function useRecorder(onAutoStop?: (blob: Blob) => void, onNobodySpoke?: (
     }
   }, [cleanup]);
 
-  return { state, seconds, level, start, stop, cancel, maxSeconds: MAX_SECONDS };
+  return { state, seconds, level, start, stop, cancel, maxSeconds };
 }
