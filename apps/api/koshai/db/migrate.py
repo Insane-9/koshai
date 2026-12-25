@@ -86,8 +86,9 @@ def bootstrap(conn: psycopg.Connection, passwords: dict[str, str | None]) -> Non
             )
     # The app may *drop* to the read-only auditor role; it can never climb to the owner.
     conn.execute("GRANT koshai_auditor TO koshai_app")
-    # Let the admin connection act as the owner for DDL.
-    conn.execute(sql.SQL("GRANT koshai_owner TO {}").format(sql.Identifier(conn.info.user)))
+    # Let the admin connection act as the owner for DDL. CURRENT_USER and not the login name: a pooler's
+    # login name ("postgres.project" on Supabase) is not a role.
+    conn.execute("GRANT koshai_owner TO CURRENT_USER")
     conn.execute(sql.SQL("GRANT CONNECT ON DATABASE {} TO koshai_app, koshai_auth").format(sql.Identifier(dbname)))
     conn.execute(sql.SQL("GRANT CREATE ON DATABASE {} TO koshai_owner").format(sql.Identifier(dbname)))
     conn.execute("GRANT ALL ON SCHEMA public TO koshai_owner")
@@ -98,10 +99,13 @@ def bootstrap(conn: psycopg.Connection, passwords: dict[str, str | None]) -> Non
     if available:
         conn.execute("CREATE EXTENSION IF NOT EXISTS pgcrypto")
 
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS public.schema_migrations ("
-        " name text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())"
-    )
+    # Created as the owner: Supabase hands its public API roles full rights on tables the admin creates.
+    with conn.transaction():
+        conn.execute("SET LOCAL ROLE koshai_owner")
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS public.schema_migrations ("
+            " name text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())"
+        )
     conn.execute("ALTER TABLE public.schema_migrations OWNER TO koshai_owner")
 
 
