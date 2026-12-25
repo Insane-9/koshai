@@ -1,18 +1,15 @@
-# Render Blueprint — zero-config single-click deploy on Render (free tier compatible).
-# Note: Render free web services spin down after 15 min idle and free Postgres expires after 30 days;
-# for a persistent free Postgres with pgvector in India (ap-south-1), swap DATABASE_URL for Neon
-# (https://neon.tech) and set KOSHAI_DB_PGBOUNCER=true when using Neon's pooled URL.
-
-databases:
-  - name: koshai-db
-    plan: free
-    postgresMajorVersion: "16"
+# Render Blueprint: the two KoshAI services. The database is a separate Supabase project (docs/DEPLOYMENT.md).
+# Free services sleep after 15 minutes without a visitor and take about a minute to wake. Reminders and other
+# background work wait while the API sleeps. Free services also cannot be reached over Render's private network,
+# so the web service calls the API by its public address. If Render adds a suffix to a name because it is taken,
+# correct KOSHAI_PUBLIC_URL and KOSHAI_API_URL below.
 
 services:
   - type: web
     name: koshai-api
     runtime: python
     plan: free
+    region: singapore  # the nearest to India; cannot be changed later
     rootDir: apps/api
     buildCommand: pip install .
     startCommand: python -m koshai.boot
@@ -32,15 +29,13 @@ services:
         value: "1"
       - key: KOSHAI_MASTER_SECRET
         generateValue: true
-      - key: DATABASE_URL
-        fromDatabase:
-          name: koshai-db
-          property: connectionString
+      # Supabase: Connect > Session pooler, port 5432, with ?sslmode=require at the end. Asked for once, when the Blueprint is created.
+      - key: KOSHAI_OWNER_DATABASE_URL
+        sync: false
+      - key: KOSHAI_DB_POOL_MAX
+        value: "6"  # Supabase's free pooler allows 15 connections for each role
       - key: KOSHAI_PUBLIC_URL
-        fromService:
-          name: koshai-web
-          type: web
-          property: host
+        value: https://koshai.onrender.com
       - key: KOSHAI_SARVAM_API_KEY
         sync: false
       - key: KOSHAI_GOOGLE_CLIENT_ID
@@ -54,19 +49,19 @@ services:
       # Razorpay sign-in: add its keys in the dashboard once approved (docs/CONNECT.md).
 
   - type: web
-    name: koshai-web
+    name: koshai
     runtime: node
     plan: free
+    region: singapore
     rootDir: apps/web
-    buildCommand: npm ci && npm run build
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: npm run start
     envVars:
+      - key: NODE_VERSION
+        value: "24"
       - key: NODE_ENV
         value: production
       - key: NEXT_TELEMETRY_DISABLED
         value: "1"
       - key: KOSHAI_API_URL
-        fromService:
-          name: koshai-api
-          type: web
-          property: hostport
+        value: https://koshai-api.onrender.com
