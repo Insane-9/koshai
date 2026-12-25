@@ -17,9 +17,7 @@ from datetime import date
 from fractions import Fraction
 from typing import Any, Literal
 
-import orjson
-
-from koshai.core import storage
+from koshai.core import jsonio, storage
 from koshai.core.container import Container
 from koshai.core.db import J, Tx
 from koshai.core.deps import Principal
@@ -229,7 +227,7 @@ async def _facts_hash(tx: Tx, run: dict[str, Any]) -> bytes:
         "extras": extras, "inputs": inputs, "components": components, "rules_at": rules_at, "attested": attested,
         "providers": adjustment_registry.providers(),
     }
-    return hashlib.sha256(orjson.dumps(document, option=orjson.OPT_SORT_KEYS, default=str)).digest()
+    return hashlib.sha256(jsonio.dumps(document, sort_keys=True, default=str)).digest()
 
 
 async def _tax_context(tx: Tx, loader: RuleLoader, employee_id: uuid.UUID, on: date) -> tuple[TaxContext, date]:

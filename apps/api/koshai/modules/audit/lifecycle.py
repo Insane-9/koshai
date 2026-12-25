@@ -22,10 +22,9 @@ import zipfile
 from datetime import UTC, datetime
 from typing import Any
 
-import orjson
 from psycopg import sql
 
-from koshai.core import storage
+from koshai.core import jsonio, storage
 from koshai.core.container import Container
 from koshai.core.db import J, Tx
 from koshai.core.deps import Principal
@@ -92,12 +91,12 @@ async def build_archive(tx: Tx) -> tuple[bytes, dict[str, Any]]:
     buffer = io.BytesIO()
     # Stored, not deflated: the archive is encrypted at rest anyway and stays far from zip-bomb heuristics.
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_STORED) as archive:
-        archive.writestr("organization.json", orjson.dumps(org, option=orjson.OPT_INDENT_2, default=str))
+        archive.writestr("organization.json", jsonio.dumps(org, indent=True, default=str))
         people = await tx.fetch_all(
             "SELECT m.user_id, u.full_name, u.email, r.key AS role_key, m.status, m.created_at, m.expires_at "
             "FROM memberships m JOIN users u ON u.id = m.user_id JOIN roles r ON r.org_id = m.org_id AND r.id = m.role_id "
             "WHERE m.org_id = app.current_org() ORDER BY m.created_at")
-        archive.writestr("members.jsonl", b"".join(orjson.dumps(r, default=str) + b"\n" for r in people))
+        archive.writestr("members.jsonl", b"".join(jsonio.dumps(r, default=str) + b"\n" for r in people))
         for table, columns in await _tables(tx):
             dropped = [col for col in columns if col.endswith(_SECRET_SUFFIXES)]
             query = sql.SQL("SELECT to_jsonb(t) - %(drop)s::text[] AS row FROM {} t WHERE t.org_id = app.current_org() "
@@ -109,7 +108,7 @@ async def build_archive(tx: Tx) -> tuple[bytes, dict[str, Any]]:
                 while batch := await cursor.fetchmany(EXPORT_BATCH):
                     for record in batch:
                         if count < EXPORT_MAX_ROWS_PER_TABLE:
-                            lines.write(orjson.dumps(record["row"]) + b"\n")
+                            lines.write(jsonio.dumps(record["row"]) + b"\n")
                         count += 1
             truncated = count > EXPORT_MAX_ROWS_PER_TABLE
             manifest["tables"][table] = {"rows": min(count, EXPORT_MAX_ROWS_PER_TABLE), "truncated": truncated,
@@ -118,7 +117,7 @@ async def build_archive(tx: Tx) -> tuple[bytes, dict[str, Any]]:
                 archive.writestr(f"tables/{table}.jsonl", lines.getvalue())
             if buffer.tell() > EXPORT_MAX_BYTES:
                 raise Invalid("This workspace is too large for a single export archive.", code="export_too_large")
-        archive.writestr("manifest.json", orjson.dumps(manifest, option=orjson.OPT_INDENT_2))
+        archive.writestr("manifest.json", jsonio.dumps(manifest, indent=True))
     return buffer.getvalue(), manifest
 
 

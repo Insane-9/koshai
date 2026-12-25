@@ -19,10 +19,10 @@ import time
 import uuid
 from typing import Annotated, Any
 
-import orjson
 import structlog
 from pydantic import BaseModel, ConfigDict, Field
 
+from koshai.core import jsonio
 from koshai.core.container import Container
 from koshai.core.db import J, Tx
 from koshai.core.deps import Principal
@@ -444,11 +444,11 @@ async def get_delivery(tx: Tx, delivery_id: uuid.UUID) -> dict[str, Any]:
 
 
 def build_body(delivery: dict[str, Any], org_id: Any) -> bytes:
-    return orjson.dumps({
+    return jsonio.dumps({
         "id": str(delivery["id"]), "type": delivery["event_type"], "workspace_id": str(org_id),
         "created_at": delivery["created_at"].isoformat(), "event_id": delivery["event_id"],
         "data": delivery["payload"] or {},
-    }, option=orjson.OPT_SORT_KEYS)
+    }, sort_keys=True)
 
 
 async def deliver(c: Container, org_id: Any, delivery_id: uuid.UUID) -> str:

@@ -34,8 +34,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-import orjson
-
+from koshai.core import jsonio
 from koshai.core.db import J, Tx
 from koshai.core.deps import Principal
 from koshai.core.errors import Conflict, Forbidden, Invalid, NotFound
@@ -87,7 +86,7 @@ class Submission:
 
 
 def payload_hash(payload: Any) -> bytes:
-    return hashlib.sha256(orjson.dumps(payload, option=orjson.OPT_SORT_KEYS, default=str)).digest()
+    return hashlib.sha256(jsonio.dumps(payload, sort_keys=True, default=str)).digest()
 
 
 def assert_unchanged(request: dict[str, Any], payload: Any) -> None:

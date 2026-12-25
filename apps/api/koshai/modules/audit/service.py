@@ -19,6 +19,7 @@ import uuid
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
+from koshai.core import jsonio
 from koshai.core.container import Container
 from koshai.core.db import J, Tx
 from koshai.core.deps import Principal
@@ -514,9 +515,8 @@ async def export_audit_log_csv(tx: Tx, **filters: Any) -> tuple[bytes, dict[str,
                            {"n": len(rows), "d": J({"threshold": threshold, "filters": described})})
     header = ["seq", "at", "actor_kind", "actor_user_id", "actor_name", "action", "subject_type", "subject_id",
               "detail", "ip", "request_id", "hash"]
-    import orjson
 
     data = [[r["seq"], r["at"].isoformat(), r["actor_kind"], r["actor_user_id"], r["actor_name"], r["action"],
-             r["subject_type"], r["subject_id"], orjson.dumps(r["detail"]).decode(), r["ip"], r["request_id"],
+             r["subject_type"], r["subject_id"], jsonio.dumps(r["detail"]).decode(), r["ip"], r["request_id"],
              r["hash"]] for r in rows]
     return common.render_csv(header, data), {"rows": len(rows), "truncated": truncated, "mass_export": mass}

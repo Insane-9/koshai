@@ -13,8 +13,7 @@ from datetime import date
 from fractions import Fraction
 from typing import Any
 
-import orjson
-
+from koshai.core import jsonio
 from koshai.core.db import J, Tx
 from koshai.core.deps import Principal
 from koshai.core.errors import Conflict, Invalid, NotFound
@@ -65,7 +64,7 @@ async def _conventions(tx: Tx) -> dict[str, Any]:
 
 def _fingerprint(result: dict[str, Any]) -> str:
     document = {k: result[k] for k in ("earnings", "deductions", "employer_contributions", "totals", "adjustments")}
-    return hashlib.sha256(orjson.dumps(document, option=orjson.OPT_SORT_KEYS, default=str)).hexdigest()
+    return hashlib.sha256(jsonio.dumps(document, sort_keys=True, default=str)).hexdigest()
 
 
 async def _compute(tx: Tx, p: Principal, employee: dict[str, Any], body: FnfIn,

@@ -19,7 +19,6 @@ dependencies = [
   "pyotp>=2.9",
   "cryptography>=43",
   "python-multipart>=0.0.9",
-  "orjson>=3.10",
   "structlog>=24.4",
   "reportlab>=4.2",
   "pypdf>=5.0",
@@ -93,3 +92,4 @@ exclude = ["tests/"]
 
 [tool.bandit]
 exclude_dirs = ["tests", ".venv"]
+skips = ["B101", "B104", "B608"]  # ruff checks the same three (S101, S104, S608) with a written reason on each allowed line

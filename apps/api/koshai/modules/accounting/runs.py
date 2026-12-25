@@ -20,8 +20,7 @@ from collections.abc import Awaitable, Callable
 from datetime import date
 from typing import Any
 
-import orjson
-
+from koshai.core import jsonio
 from koshai.core.db import J, Tx
 from koshai.core.deps import Principal
 from koshai.core.errors import Conflict, Invalid, NotFound
@@ -54,7 +53,7 @@ def poster(kind: str) -> Callable[[Poster], Poster]:
 
 def jsonable(value: Any) -> Any:
     """Normalise to plain JSON types (what jsonb hands back), so proposals compare and hash stably."""
-    return orjson.loads(orjson.dumps(value, default=str, option=orjson.OPT_SORT_KEYS))
+    return jsonio.loads(jsonio.dumps(value, default=str, sort_keys=True))
 
 
 def books_changed() -> Conflict:

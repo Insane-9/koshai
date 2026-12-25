@@ -25,11 +25,11 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Any
 
-import orjson
 import structlog
 from fastapi import Request, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from koshai.core import jsonio
 from koshai.core.container import Container
 from koshai.core.db import Tx
 from koshai.core.deps import Principal, client_ip
@@ -298,7 +298,7 @@ class RpcError(Exception):
 
 
 def _json(body: Any, status: int = 200, headers: dict[str, str] | None = None) -> Response:
-    return Response(orjson.dumps(body, default=str), status_code=status, media_type="application/json",
+    return Response(jsonio.dumps(body, default=str), status_code=status, media_type="application/json",
                     headers=headers or {})
 
 
@@ -337,7 +337,7 @@ async def _audit(c: Container, p: Principal, name: str, outcome: str, code: str 
 
 
 def _tool_result(structured: dict[str, Any], *, is_error: bool = False) -> dict[str, Any]:
-    text = orjson.dumps(structured, default=str).decode()
+    text = jsonio.dumps(structured, default=str).decode()
     return {"content": [{"type": "text", "text": text}], "structuredContent": structured, "isError": is_error}
 
 
@@ -404,8 +404,8 @@ async def handle_http(c: Container, request: Request) -> Response:
     if len(raw) > MAX_BODY_BYTES:
         return _error(None, RpcError(INVALID_REQUEST, "The request is too large.", http=413))
     try:
-        message = orjson.loads(raw)
-    except orjson.JSONDecodeError:
+        message = jsonio.loads(raw)
+    except ValueError:
         return _error(None, RpcError(PARSE_ERROR, "Parse error: the body is not valid JSON."))
     if isinstance(message, list):
         return _error(None, RpcError(INVALID_REQUEST, "Batch requests are not supported."))
