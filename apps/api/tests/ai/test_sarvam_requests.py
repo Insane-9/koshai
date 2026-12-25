@@ -11,6 +11,7 @@ import wave
 import httpx
 import pytest
 
+from koshai.ai import spend
 from koshai.ai.audio import pcm16_to_wav
 from koshai.ai.gateway import EMBEDDING_DIM, AIError, AIUnavailable, ChatMessage, ExtractionResult, Question
 from koshai.ai.sarvam import DOCUMENT_PREFIX, EMBED_BATCH, QUERY_PREFIX, SarvamGateway
@@ -96,6 +97,24 @@ async def test_transcribe_rejects_a_malformed_success_body(gw, api):
     with pytest.raises(AIError) as exc:
         await gw.transcribe(_wav(), mime="audio/wav")
     assert exc.value.code == "malformed_response" and not exc.value.retryable
+
+
+# --- translation ----------------------------------------------------------------------------
+
+
+async def test_translate_asks_for_plain_digits(gw, api):
+    route = api.post("/translate").respond(200, json={"request_id": "t1", "translated_text": " ₹5,000 बाकी है ", "source_language_code": "en-IN"})
+    with collect_usage() as used:
+        assert await gw.translate("₹5,000 is due", target="hi-IN") == "₹5,000 बाकी है"
+    body = json.loads(route.calls.last.request.content)
+    assert body == {"input": "₹5,000 is due", "source_language_code": "en-IN", "target_language_code": "hi-IN", "model": "mayura:v1",
+                    "mode": "formal", "numerals_format": "international"}
+    assert used[0].capability == "translate" and used[0].characters == 13
+    assert spend.cost_micro(used[0]) == 26_000
+    for text, target in (("x" * 1001, "hi-IN"), ("  ", "hi-IN"), ("hello", "en-IN"), ("hello", "fr-FR")):
+        with pytest.raises(AIError):
+            await gw.translate(text, target=target)
+    assert route.call_count == 1
 
 
 # --- text to speech ------------------------------------------------------------------------

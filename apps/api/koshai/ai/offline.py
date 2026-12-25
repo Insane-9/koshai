@@ -21,6 +21,7 @@ from koshai.ai.gateway import (
     ChatMessage,
     ChatResult,
     Decision,
+    Dictation,
     ParsedDocument,
     Question,
     SpeechAudio,
@@ -68,6 +69,13 @@ class OfflineGateway:
     async def transcribe(self, audio: bytes, *, mime: str, language: str = "unknown",
                          mode: str = "codemix", keyterms: list[str] | None = None) -> Transcript:
         raise AIUnavailable("Speech recognition needs a Sarvam API key (KOSHAI_SARVAM_API_KEY). Type the entry instead.")
+
+    async def dictate(self, audio: bytes, *, mime: str, seconds: float, output_rules: str | None = None,
+                      vocabulary: list[str] | None = None) -> Dictation:
+        raise AIUnavailable("Listening to a longer recording needs a Sarvam API key. Type the entries instead.")
+
+    async def translate(self, text: str, *, target: str, source: str = "en-IN") -> str:
+        raise AIUnavailable("Translation needs a Sarvam API key.")
 
     async def speak(self, text: str, *, language: str = "en-IN", voice: str | None = None) -> SpeechAudio:
         raise AIUnavailable("Speech synthesis needs a Sarvam API key.")

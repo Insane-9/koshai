@@ -44,7 +44,7 @@ from koshai.core.money import format_inr
 from koshai.modules.assistant import dialogue, history, tasks, topic
 from koshai.modules.assistant.caller import Caller
 from koshai.modules.assistant.phrases import field_name, join, question, say, thing
-from koshai.modules.capture import ingest, languages, readback
+from koshai.modules.capture import ingest, languages, readback, readback_words
 from koshai.modules.capture import service as capture
 from koshai.modules.capture.nlu import guard as capture_guard
 from koshai.modules.capture.nlu import intent as nlu
@@ -101,6 +101,8 @@ class Turn:
     used: list[Usage] = field(default_factory=list)
     card: dict[str, Any] | None = None      # rows a tool found or is about to save
     tool: str | None = None
+    regional: str | None = None             # the Indian language to answer in, when it is not English or Hindi
+    fixed: str | None = None                # the end of the reply that is already in that language
 
     def quick_replies(self, *names: str) -> list[dict[str, str]]:
         return _quick(self, *names)
@@ -109,7 +111,7 @@ class Turn:
         return say(key, self.hinglish, **values)
 
     def respond(self, kind: str, reply: str, *, speech: str | None = None) -> None:
-        self.kind, self.reply, self.speech = kind, reply, speech
+        self.kind, self.reply, self.speech, self.fixed = kind, reply, speech, None
 
 
 # --- small helpers -------------------------------------------------------------------------------
@@ -242,6 +244,11 @@ def _ask_next(t: Turn, row: dict[str, Any], *, prefix: str = "") -> None:
     # The yes is only good for exactly this version of the entry.
     state.update(offer="confirm", read_rev=draft["updated_at"].isoformat())
     t.quick = _quick(t, "yes", "change", "later", "cancel")
+    own_words = readback_words.build(intent, t.regional) if t.regional else None
+    if own_words:
+        t.respond("confirm", prefix)
+        t.fixed = own_words
+        return
     t.respond("confirm", lead + t.say("ready", readback=spoken.text), speech=_spoken(lead) + " " + t.say("ready", readback=spoken.speech))
 
 
@@ -1159,7 +1166,7 @@ async def turn(c: Container, p: Principal, text: str, *, session_id: uuid.UUID |
     clean, _addressed = dialogue.strip_wake(english)
     hinglish = regional is None and language != "en-IN" and (language == "hi-IN" or dialogue.is_hinglish(clean, hint, state["lang"]))
     state["lang"] = regional or ("hi-Latn" if hinglish else "en-IN")
-    t = Turn(c, p, clean, state, session["strikes"], session["is_flagged"], ctx, source="voice" if heard else "text",
+    t = Turn(c, p, clean, state, session["strikes"], session["is_flagged"], ctx, source="voice" if heard else "text", regional=regional,
              hinglish=hinglish, choice=choice, heard=heard, call=call)
     t.used += translated
 
@@ -1175,8 +1182,6 @@ async def turn(c: Container, p: Principal, text: str, *, session_id: uuid.UUID |
         await _pick_up(t, reminder_id)
     elif attached is not None:
         await _attached(t, *attached)
-    elif written in languages.NOT_YET:
-        t.respond("help", f"I don't work in {languages.NOT_YET[written]} yet. You can use English, Hindi, Bengali, Tamil, Telugu or Marathi.")
     elif problem and written:   # nothing in the conversation moves until the person says it again
         t.respond("ask", languages.LANGUAGES[written].says[problem])
     else:
@@ -1187,8 +1192,10 @@ async def turn(c: Container, p: Principal, text: str, *, session_id: uuid.UUID |
             with collect_usage() as translated:
                 t.reply = await languages.from_english(c.ai, p.org_id, t.reply, regional)
             t.used += translated
+        if t.fixed:
+            t.reply = f"{t.reply} {t.fixed}".strip()
         t.quick = [{**q, "label": languages.button(q["label"], regional)} for q in t.quick]
-        state["speech"] = {"text": languages.spoken(t.reply, regional), "language": regional}
+        state["speech"] = {"text": languages.spoken(t.reply, regional, limit=600 if t.fixed else 300), "language": regional}
     else:
         state["speech"] = {"text": (t.speech or _spoken(t.reply))[:900], "language": "hi-IN" if t.hinglish else "en-IN"}
     said = original or (f"📎 {attached[1]}" if attached else "")

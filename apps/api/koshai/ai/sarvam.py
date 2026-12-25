@@ -25,6 +25,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import binascii
+import contextlib
 import gzip
 import json
 import math
@@ -50,6 +51,7 @@ from koshai.ai.gateway import (
     ChatMessage,
     ChatResult,
     Decision,
+    Dictation,
     ExtractionResult,
     ParsedDocument,
     Question,
@@ -64,11 +66,13 @@ from koshai.config import Settings
 
 # --- model ids (case-sensitive, verbatim from the contract) --------------------------------
 MODEL_STT = "saaras:v4"
+MODEL_DICTATE = "dictate-v1"
 MODEL_TTS = "bulbul:v4-flash"
 MODEL_DECIDE_TEXT = "sarvam-prism"
 MODEL_DECIDE_VISION = "clef"
 MODEL_EMBED = "embeddinggemma-2"
 MODEL_CHAT = "sarvam-105b"
+MODEL_TRANSLATE = "mayura:v1"
 MODEL_CHAT_CONVERSATIONS = "sarvam-105b-conversations"
 MODEL_DOCUMENT = "sarvam-vision-v1"
 # What GET /v2/models is expected to list (speech and document models are not Token Factory models).
@@ -205,6 +209,15 @@ def _malformed(what: str) -> AIError:
     return AIError(f"Sarvam returned an unexpected {what} response.", retryable=False, code="malformed_response")
 
 
+def _dictation(body: Any) -> Dictation:
+    if not isinstance(body, dict) or not isinstance(body.get("text"), str) or not isinstance(body.get("transcript"), str):
+        raise _malformed("dictate")
+    output = body.get("output") if isinstance(body.get("output"), dict) else {}
+    usage = body.get("usage") if isinstance(body.get("usage"), dict) else {}
+    return Dictation(text=body["text"].strip(), transcript=body["transcript"].strip(), output=_text(output.get("text")),
+                     language=_text(body.get("language_code")), seconds=_number(usage.get("audio_duration_s")))
+
+
 @dataclass(slots=True)
 class _Meter:
     capability: str
@@ -244,6 +257,7 @@ class SarvamGateway:
             name: httpx.Timeout(read, connect=5.0, pool=5.0)
             for name, read in {
                 "transcribe": interactive * 1.5,  # 30 s of audio is uploaded and decoded server-side
+                "dictate": 60.0,  # an upload of a few minutes of speech
                 "speak": interactive,
                 "decide": 65.0,  # the service gives up at 60 s and answers 503 model_overloaded
                 "embed": interactive,
@@ -256,17 +270,19 @@ class SarvamGateway:
         }
         self._retry = {
             "default": RetryPolicy(max_attempts=3, base_delay=0.5, max_delay=8.0),
+            "once": RetryPolicy(max_attempts=1, base_delay=0.5, max_delay=1.0),  # each try would start another paid job
             "chat": RetryPolicy(max_attempts=2, base_delay=1.0, max_delay=8.0),
             "document_poll": RetryPolicy(max_attempts=4, base_delay=0.5, max_delay=5.0),
         }
         self._breakers: dict[str, CircuitBreaker] = {
             name: CircuitBreaker(name, failure_threshold=breaker_threshold, cooldown_seconds=breaker_cooldown_seconds,
                                  clock=clock)
-            for name in ("transcribe", "transcribe_stream", "speak", "decide", "embed", "chat", "document")
+            for name in ("transcribe", "transcribe_stream", "dictate", "translate", "speak", "decide", "embed", "chat", "document")
         }
         self.recent_usage: deque[Usage] = deque(maxlen=200)
         self._reasoning_off: str | None = "none"  # see _chat_request(): how to switch 105b reasoning off
         self.document_deadline_seconds = 120.0
+        self.dictate_deadline_seconds = 75.0  # the browser waits for this answer
 
     def __repr__(self) -> str:  # never include the key
         return f"SarvamGateway(base_url={self._base_url!r}, available={self.available})"
@@ -446,6 +462,64 @@ class SarvamGateway:
             api_key=self._key, base_url=self._base_url, language=language, mode=mode,
             keyterms=normalise_keyterms(keyterms), sample_rate=sample_rate, model=MODEL_STT,
             before_connect=breaker.before_call, on_finished=finished)
+
+    async def dictate(self, audio: bytes, *, mime: str, seconds: float, output_rules: str | None = None,
+                      vocabulary: list[str] | None = None) -> Dictation:
+        """Finished text from a recording: a clip up to 30 seconds, else a job we wait for and then delete at Sarvam."""
+        kind = (mime or "").split(";")[0].strip().lower()
+        data: dict[str, str] = {}
+        if output_rules:
+            data["output_rules"] = output_rules
+        names = normalise_keyterms(vocabulary)
+        if names:
+            data["vocabulary"] = json.dumps([{"word": name} for name in names], ensure_ascii=False)
+        files = {"file": (f"audio.{_EXTENSIONS.get(kind, 'bin')}", audio, kind or "application/octet-stream")}
+        async with self._track("dictate", MODEL_DICTATE) as meter:
+            meter.audio_ms = int(seconds * 1000)
+            if seconds <= MAX_AUDIO_SECONDS - 1:
+                response = await self._send(meter, "dictate", "POST", "/v2/dictate", service="v2", budget="dictate",
+                                            policy="once", files=files, data=data)
+                return _dictation(self._json(response, "dictate"))
+            response = await self._send(meter, "dictate", "POST", "/v2/dictate/jobs", service="v2", budget="dictate",
+                                        policy="once", files=files, data=data)
+            job_id = _text(self._json(response, "dictate job").get("job_id"))
+            if not job_id or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", job_id):
+                raise _malformed("dictate job")
+            meter.request_id = job_id
+            deadline = self._clock() + self.dictate_deadline_seconds
+            while True:
+                await self._sleep(5.0)
+                response = await self._send(meter, "dictate", "GET", f"/v2/dictate/jobs/{job_id}", service="v2",
+                                            budget="document_poll", policy="document_poll")
+                job = self._json(response, "dictate job")
+                state = job.get("job_state")
+                if state in ("Completed", "Failed"):
+                    # Sarvam would keep the recording's text for 7 days; we do not need it there.
+                    with contextlib.suppress(AIError):
+                        await self._send(meter, "dictate", "DELETE", f"/v2/dictate/jobs/{job_id}", service="v2", budget="document_poll")
+                if state == "Completed":
+                    return _dictation(job.get("result"))
+                if state == "Failed":
+                    reason = job.get("error") if isinstance(job.get("error"), dict) else {}
+                    raise AIError("Sarvam could not read this recording.", retryable=False, code=_text(reason.get("code")) or "job_failed")
+                if self._clock() > deadline:
+                    raise AIError("The recording is taking too long to read.", retryable=True, code="timeout")
+
+    async def translate(self, text: str, *, target: str, source: str = "en-IN") -> str:
+        """Mayura. Its limit is 1,000 characters."""
+        if target not in TTS_LANGUAGES or target == source or source not in {*TTS_LANGUAGES, "auto"}:
+            raise AIError(f"Translation does not support '{target}'.", retryable=False, code="unsupported_language")
+        if not text.strip() or len(text) > 1000:
+            raise AIError("This text cannot be translated in one piece.", retryable=False, code="text_length")
+        async with self._track("translate", MODEL_TRANSLATE) as meter:
+            meter.characters = len(text)
+            response = await self._send(meter, "translate", "POST", "/translate", service="speech", budget="speak", json={
+                "input": text, "source_language_code": source, "target_language_code": target, "model": MODEL_TRANSLATE,
+                "mode": "formal", "numerals_format": "international"})
+            out = _text(self._json(response, "translate").get("translated_text"))
+            if not out or not out.strip():
+                raise _malformed("translate")
+            return out.strip()
 
     async def speak(self, text: str, *, language: str = "en-IN", voice: str | None = None) -> SpeechAudio:
         """Text-to-speech (``bulbul:v4-flash``). Returns WAV bytes."""

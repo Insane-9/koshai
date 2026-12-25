@@ -521,6 +521,20 @@ async def _see_budget(ctx: Ctx, _v: Values) -> Done:
         row(r["name"], inr(r["month"]["actual_minor"]), f"budget {inr(r['month']['budget_minor'])}") for r in found[:SHOWN]], "/reports/budget-vs-actual", "Open Budget")
 
 
+async def _see_cash_plan(ctx: Ctx, _v: Values) -> Done:
+    got = await ctx.call.get("/reports/cash-plan")
+    if got["short_on"]:
+        text = f"No. Money runs short on {day(got['short_on'])}, by {inr(got['gap_minor'])} at the lowest."
+        text += " The steps marked first close the gap." if got["gap_can_close"] else ""
+    elif not got["events"] and not got["actions"]:
+        text = f"You have {inr(got['cash_minor'])} and nothing on file to pay or collect until {day(got['until'])}."
+    else:
+        text = f"Yes. Until {day(got['until'])} your balance stays above {inr(got['lowest_minor'])}, going by the bills and invoices on file."
+    if got["late_minor"]:
+        text += f" {inr(got['late_minor'])} is late from customers and is not counted."
+    return Done(text, [row(a["title"], "", a["why"]) for a in got["actions"]], "/cash-plan", "Open Cash plan")
+
+
 async def _see_forecast(ctx: Ctx, _v: Values) -> Done:
     got = await ctx.call.get("/reports/forecast")
     out = got["cash_out_month"]
@@ -713,7 +727,7 @@ PAGES: tuple[tuple[str, str, str], ...] = (
     ("/reports/balance-sheet", "Balance sheet", r"balance\s+sheet"),
     ("/reports/profit-loss", "Profit and loss", r"profit\s+(?:and|&)\s+loss|p\s*&\s*l|pnl"),
     ("/reports", "Reports", r"reports?"), ("/ledger", "Journal", r"journal|ledger"),
-    ("/payables", "Payables", r"payables?|bills?|vendors?"), ("/receivables", "Receivables", r"receivables?|invoices?|customers?"),
+    ("/cash-plan", "Cash plan", r"cash\s+plan"), ("/payables", "Payables", r"payables?|bills?|vendors?"), ("/receivables", "Receivables", r"receivables?|invoices?|customers?"),
     ("/cards", "Cards", r"cards?"), ("/payroll", "Payroll", r"payroll|salar(?:y|ies)|payslips?"), ("/people", "Claims & advances", r"claims?|advances?"),
     ("/contracts", "Contracts", r"contracts?|e-?sign"), ("/copilot", "CA Copilot", r"(?:ca\s+)?copilot"),
     ("/compliance", "Compliance", r"compliance|due\s+dates?|calendar"), ("/org", "Organisation", r"organi[sz]ation|team|roles?|people"),
@@ -864,6 +878,9 @@ _LIST = [
         Field("month", "From month", "month", required=False, default=TODAY, words=("from", "month", "in")),
         Field("whole_year", "Every month to March", "bool", required=False, words=("every month", "each month", "monthly", "per month", "all year", "whole year", "har mahine"))), page="/reports/budget-vs-actual"),
     Tool("see_budget", "Budget", "Show where we are over budget this month", "ledger.read", see(r"(?:over\s+|within\s+)?budgets?", r"\b(?:over|under|within)\s+(?:the\s+|our\s+)?budget\b"), _see_budget, writes=False),
+    Tool("see_cash_plan", "Cash plan", "Say if there is enough money for the coming weeks and what to do about it", "ledger.read",
+         _w(r"\bcash\s+plan\b|\benough\s+(?:money|cash|funds?)\b|\b(?:run|running|go|going|fall)\s+(?:out|short)\s+of\s+(?:money|cash|funds?)\b|\bmoney\s+(?:will\s+)?(?:last|run\s+(?:out|short))\b"
+            r"|\bcan\s+(?:i|we)\s+(?:pay|afford)\b.{0,20}\b(?:salar(?:y|ies)|bills|everyone|everybody)\b|\bpais[ae]\b.{0,20}\b(?:kam\s+pad\w*|khatam|kaafi|kafi)\b"), _see_cash_plan, writes=False),
     Tool("see_forecast", "Forecast", "Show the cash forecast", "ledger.read", see(r"(?:cash\s+)?forecast|projections?"), _see_forecast, writes=False),
     Tool("add_department", "New department", "Add a department, team or cost centre", "org.manage", make(r"departments?|teams?|cost\s+cent(?:er|re)s?|business\s+units?"), _add_dept, (
         Field("name", "Name", ask="What is it called?", ask_hi="Naam kya hai?", words=("department", "team", "cost centre", "cost center", "called", "named", "business unit")),
@@ -949,7 +966,7 @@ EXAMPLES: dict[str, str] = {
     "give_advance": "give Priya a salary advance of 20,000 for medical, recover 5,000 a month", "add_claim": "claim 850 for cab to the client",
     "see_claims": "show expense claims", "see_advances": "show salary advances", "draft_offer": "draft an offer letter for Meera Joshi",
     "see_contracts": "show contracts", "add_journal": "make a journal entry, debit Travel, credit Cash, 1,200 for taxi", "reverse_entry": "reverse entry 5 because the amount is wrong",
-    "set_budget": "set a budget of 30,000 for travel every month", "see_budget": "are we over budget?", "see_forecast": "show the cash forecast",
+    "set_budget": "set a budget of 30,000 for travel every month", "see_budget": "are we over budget?", "see_forecast": "show the cash forecast", "see_cash_plan": "will I have enough money to pay everyone?",
     "add_department": "add a department called Field Service", "add_project": "add a project called Pune Metro", "set_rate": "save the dollar rate at 84.50",
     "close_month": "close April", "approve": "approve the laptop bill", "reject": "reject the laptop bill because it is a duplicate",
     "see_approvals": "what is waiting for my approval?", "invite": "invite rahul@example.com as accountant", "see_team": "show my team",

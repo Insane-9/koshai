@@ -32,9 +32,12 @@ _TOKENS = {
 }
 _UNKNOWN_TOKENS = (20000, 20000, 95000)  # a model without a price here is charged like the dearest one
 _STT_PER_MINUTE = 490_000
+_DICTATE_PER_MINUTE = 500_000
 _TTS_PER_CHARACTER = 2_000
+_TRANSLATE_PER_CHARACTER = 2_000
 _PAGE = {"parse_document": 500_000, "extract_document": 2_500_000}
 _LONGEST_CLIP_MS = 30_000
+_CALL_PER_MINUTE = 3_500_000  # Voice Agents, each started minute
 _NEVER_SENT = frozenset({"credit_limit", "not_configured", "circuit_open", "insufficient_quota_error", "network_error"})
 
 
@@ -44,8 +47,12 @@ def cost_micro(u: Usage) -> int:
     if u.capability in ("transcribe", "transcribe_stream"):
         ms = _LONGEST_CLIP_MS if u.audio_ms is None else u.audio_ms
         return -(-ms * _STT_PER_MINUTE // 60_000)
+    if u.capability == "dictate":
+        return -(-(u.audio_ms or 0) * _DICTATE_PER_MINUTE // 60_000)
     if u.capability == "speak":
         return u.characters * _TTS_PER_CHARACTER
+    if u.capability == "translate":
+        return u.characters * _TRANSLATE_PER_CHARACTER
     if u.capability in _PAGE:
         return max(1, u.pages) * _PAGE[u.capability]
     fresh, cached, out = _TOKENS.get(u.model, _UNKNOWN_TOKENS)
@@ -113,16 +120,22 @@ class SpendMeter:
         if self.paused:
             raise AIUnavailable("The Sarvam spending limit for this workspace server is reached.", code="credit_limit")
 
+    async def record_call(self, seconds: int) -> None:
+        """One Voice Agent call, counted at its longest when it starts, since the browser holds the line."""
+        await self._save("talk", "voice-agent", -(-seconds // 60) * _CALL_PER_MINUTE)
+
     async def record(self, usage: Usage) -> None:
         """Never raises: a counting problem must not break the reply. The amount still counts in this process."""
         cost = cost_micro(usage)
-        if cost == 0:
-            return
+        if cost:
+            await self._save(usage.capability, usage.model, cost)
+
+    async def _save(self, capability: str, model: str, cost: int) -> None:
         self._counted += cost
         try:
             async with self._db.system() as tx:
                 total = int(await tx.fetch_val("SELECT app.ai_spend_add(%(c)s, %(m)s, %(x)s)",
-                                               {"c": usage.capability, "m": usage.model, "x": cost}))
+                                               {"c": capability, "m": model, "x": cost}))
             self._counted = max(self._counted, total)
         except Exception as exc:
             log.warning("ai.spend_not_saved", reason=type(exc).__name__)

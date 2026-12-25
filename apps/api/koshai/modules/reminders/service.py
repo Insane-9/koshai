@@ -48,7 +48,7 @@ def when_or_error(text: str, now: datetime | None = None) -> datetime:
     return got.at
 
 
-async def _schedule(tx: Tx, reminder_id: uuid.UUID, due_at: datetime) -> None:
+async def schedule(tx: Tx, reminder_id: uuid.UUID, due_at: datetime) -> None:
     delay = max(0, int((due_at - datetime.now(IST)).total_seconds() + 0.999))
     await tx.enqueue("reminders.fire", {"reminder_id": str(reminder_id), "due_at": due_at.isoformat()}, delay_seconds=delay)
 
@@ -75,7 +75,7 @@ async def create(tx: Tx, p: Principal, *, title: str, due_at: datetime, kind: st
         "VALUES (app.current_org(), %(u)s, %(k)s, %(d)s, %(f)s, %(t)s, %(at)s) RETURNING id",
         {"u": p.user_id, "k": kind, "d": draft_id, "f": field, "t": title, "at": due_at})
     assert row is not None
-    await _schedule(tx, row["id"], due_at)
+    await schedule(tx, row["id"], due_at)
     await tx.audit("assistant.reminder_set", "reminder", row["id"], {"kind": kind, "field": field, "due_at": due_at.isoformat()})
     return await get(tx, p, row["id"])
 
@@ -101,7 +101,7 @@ async def snooze(tx: Tx, p: Principal, reminder_id: uuid.UUID, due_at: datetime)
     if not changed:
         await get(tx, p, reminder_id)
         raise Conflict("That reminder is already closed.", code="reminder_closed")
-    await _schedule(tx, reminder_id, due_at)
+    await schedule(tx, reminder_id, due_at)
     return await get(tx, p, reminder_id)
 
 

@@ -146,6 +146,17 @@ class ExtractionResult(dict[str, Any]):
         return None if math.isnan(number) else max(0.0, min(1.0, number))
 
 
+@dataclass(frozen=True, slots=True)
+class Dictation:
+    """A recording as finished text. ``transcript`` is what was heard, ``output`` the text asked for with ``output_rules``."""
+
+    text: str
+    transcript: str
+    output: str | None = None
+    language: str | None = None
+    seconds: float | None = None
+
+
 TranscriptEventType = Literal["begin", "speech_start", "speech_end", "partial", "final", "end", "error"]
 
 
@@ -191,6 +202,13 @@ class AIGateway(Protocol):
         mode: Literal["transcribe", "translate", "verbatim", "translit", "codemix"] = "codemix",
         keyterms: list[str] | None = None,
     ) -> Transcript: ...
+
+    async def dictate(self, audio: bytes, *, mime: str, seconds: float, output_rules: str | None = None,
+                      vocabulary: list[str] | None = None) -> Dictation: ...
+
+    async def translate(self, text: str, *, target: str, source: str = "en-IN") -> str:
+        """Between English and Indian languages; ``source`` may be "auto". It can change a figure, so the caller checks them."""
+        ...
 
     async def speak(self, text: str, *, language: str = "en-IN", voice: str | None = None) -> SpeechAudio: ...
 
