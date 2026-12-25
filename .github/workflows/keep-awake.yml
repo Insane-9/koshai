@@ -1,0 +1,30 @@
+# Render's free services sleep after 15 minutes without a visit. This visits both through the Indian working day.
+#
+# Not round the clock, on purpose: the workspace shares 750 free hours a month and KoshAI is two services. Ten hours a
+# day is about 640 hours; all day would be 1,488, and Render suspends every free service once the hours run out.
+name: Keep awake
+
+on:
+  schedule:
+    - cron: "2-57/5 4-13 * * *" # UTC: 9:32 am to 7:27 pm in India. GitHub often starts late, so every 5 minutes, not 14.
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: keep-awake
+  cancel-in-progress: true
+
+jobs:
+  visit:
+    if: github.repository == 'Insane-9/koshai'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        url: ["https://koshai.onrender.com/login", "https://koshai-api.onrender.com/readyz"]
+    steps:
+      - run: curl --fail --silent --show-error --output /dev/null --max-time 100 --retry 1 --retry-all-errors --write-out '%{http_code} in %{time_total}s\n' "$URL"
+        env:
+          URL: ${{ matrix.url }}

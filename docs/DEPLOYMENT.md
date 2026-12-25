@@ -25,7 +25,8 @@ if it is lost, they are lost.
 
 | Free plan limit | What it means |
 |---|---|
-| Render sleeps after 15 minutes without visitors | The next visit waits about a minute; reminders wait until someone visits |
+| Render sleeps after 15 minutes without visitors | `.github/workflows/keep-awake.yml` visits from about 9:30 am to 7:30 pm IST. Outside that, the next visit waits about a minute and reminders wait until someone visits |
+| 750 free hours a month, shared by every free service in the workspace | Two services for ten hours a day use about 640. If the hours run out, Render suspends them all until the next month |
 | Supabase pauses after a week without activity | Resume it in the dashboard |
 | 500 MB database | Uploaded bills are stored in it too |
 
