@@ -14,6 +14,7 @@ from fractions import Fraction
 from typing import Any
 
 from koshai.core import jsonio
+from koshai.core.clock import today_ist
 from koshai.core.db import J, Tx
 from koshai.core.deps import Principal
 from koshai.core.errors import Conflict, Invalid, NotFound
@@ -384,7 +385,7 @@ async def pay(tx: Tx, p: Principal, settlement_id: uuid.UUID, body: PayIn) -> di
     if row["status"] != "approved":
         raise Conflict("Only an approved settlement can be paid.", code="settlement_not_approved")
     _assert_not_held(row)
-    paid_on = body.paid_on or date.today()
+    paid_on = body.paid_on or today_ist()
     entry_id = await runs.post_payment(
         tx, p, entity_id=row["entity_id"], paid_on=paid_on, net_minor=row["net_minor"], bank_account=body.bank_account,
         approval_request_id=row["approval_request_id"], narration="Full and final settlement payout",

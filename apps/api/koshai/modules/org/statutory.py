@@ -41,7 +41,7 @@ _COLUMNS = (
     "sr.id, sr.code, sr.key, sr.jurisdiction, sr.effective_from, sr.effective_to, sr.regime, sr.title, sr.params, "
     "sr.source_ref, sr.source_url, sr.verification_status, sr.verified_by, sr.verified_at, sr.notes, sr.version, "
     "sr.updated_at, "
-    "(sr.effective_from <= CURRENT_DATE AND (sr.effective_to IS NULL OR sr.effective_to >= CURRENT_DATE)) AS in_force, "
+    "(sr.effective_from <= (now() AT TIME ZONE 'Asia/Kolkata')::date AND (sr.effective_to IS NULL OR sr.effective_to >= (now() AT TIME ZONE 'Asia/Kolkata')::date)) AS in_force, "
     "(SELECT jsonb_build_object('id', a.id, 'status', a.status, 'reviewer_name', a.reviewer_name, "
     "         'reviewer_membership_no', a.reviewer_membership_no, 'note', a.note, 'attested_at', a.attested_at, "
     "         'attested_by', a.attested_by) "

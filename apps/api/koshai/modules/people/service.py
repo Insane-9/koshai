@@ -9,6 +9,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from koshai.core import storage
+from koshai.core.clock import today_ist
 from koshai.core.container import Container
 from koshai.core.db import J, Tx
 from koshai.core.deps import Principal
@@ -302,7 +303,7 @@ async def _post_write_off(tx: Tx, request: dict[str, Any], actor: Principal | No
     adv = await _lock_advance(tx, request["subject_id"])
     approvals.assert_unchanged(request, _writeoff_snapshot(adv))
     outstanding = int(adv["amount_minor"]) - int(adv["recovered_minor"])
-    jb = JournalBuilder(entry_date=date.today(), narration=f"Bad debt — unrecovered salary advance, {adv['employee_name']}",
+    jb = JournalBuilder(entry_date=today_ist(), narration=f"Bad debt — unrecovered salary advance, {adv['employee_name']}",
                         source_type="salary_advance", source_id=adv["id"], idempotency_key=f"salary_advance_writeoff:{adv['id']}",
                         entity_id=adv["entity_id"], entry_type="adjustment")
     jb.debit("bad_debts", outstanding)

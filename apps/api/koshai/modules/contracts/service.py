@@ -23,6 +23,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from koshai.core import storage
+from koshai.core.clock import today_ist
 from koshai.core.container import Container
 from koshai.core.db import J, Tx
 from koshai.core.deps import Principal
@@ -351,7 +352,7 @@ async def change_clause(tx: Tx, p: Principal, key: str, clause_id: str, body: Cl
 async def record_review(tx: Tx, p: Principal, key: str, version: int, body: ReviewIn) -> dict[str, Any]:
     r = await resolve_template(tx, key, version, for_update=True)
     T.refuse_aadhaar(body.reviewer_name, body.reviewer_enrolment_no, body.note)
-    if body.reviewed_on > date.today():
+    if body.reviewed_on > today_ist():
         raise Invalid("The review date cannot be in the future.")
     await tx.execute(
         "INSERT INTO contract_template_reviews (org_id, template_key, template_version, content_sha256, status, "

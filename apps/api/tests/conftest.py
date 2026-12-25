@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 import shutil
 import tempfile
+import time
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
@@ -20,6 +21,10 @@ import psycopg
 import pytest
 import pytest_asyncio
 from hypothesis import settings as hypothesis_settings
+
+# The app keeps Indian dates whatever the server's clock says, so "today" in the tests is India's too (GitHub runs on UTC).
+os.environ["TZ"] = "Asia/Kolkata"
+time.tzset()
 
 # `--hypothesis-profile=nightly` runs the property tests much harder (see .github/workflows/nightly.yml).
 hypothesis_settings.register_profile("default", deadline=None)

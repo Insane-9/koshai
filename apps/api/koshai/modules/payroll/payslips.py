@@ -6,6 +6,7 @@ import uuid
 from datetime import date
 from typing import Any
 
+from koshai.core.clock import today_ist
 from koshai.core.db import Tx
 from koshai.core.deps import Principal
 from koshai.core.errors import Forbidden, NotFound
@@ -110,7 +111,7 @@ async def employee_register(tx: Tx, p: Principal, employee_id: uuid.UUID, on: da
     """Year-to-date register for the tax year containing ``on``: one row per finalised payslip, plus totals."""
     employee = await common.get_employee(tx, p, employee_id)
     loader = RuleLoader(tx)
-    day = on or date.today()
+    day = on or today_ist()
     default = await loader.default_tax_option(day)
     slab = await loader.view(TDS_SLABS, on=day, key=default)
     election = await tx.fetch_one(

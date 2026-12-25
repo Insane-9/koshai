@@ -6,6 +6,7 @@ import uuid
 from datetime import date
 from typing import Any
 
+from koshai.core.clock import today_ist
 from koshai.core.db import Tx
 from koshai.core.deps import Principal
 from koshai.core.errors import Conflict, Invalid, NotFound
@@ -101,7 +102,7 @@ async def salary_history(tx: Tx, p: Principal, employee_id: uuid.UUID) -> dict[s
         "SELECT id FROM salary_assignments WHERE org_id = app.current_org() AND employee_id = %(e)s "
         "ORDER BY effective_from DESC", {"e": employee_id})
     items = [await _assignment(tx, r["id"]) for r in ids]
-    today = date.today()
+    today = today_ist()
     current = next((a for a in items if a["effective_from"] <= today), None)
     return {"items": items, "total": len(items), "current_id": current["id"] if current else None}
 
@@ -215,7 +216,7 @@ async def model_ctc_request(tx: Tx, p: Principal, body: CtcModelIn) -> dict[str,
             declared_deductions_minor=body.declared_deductions_minor)
         return await model_ctc_on(tx, proposal, on=on, state=body.state)
 
-    on = body.on or date.today()
+    on = body.on or today_ist()
     out = await run(on)
     if body.compare_on is not None:
         other = await run(body.compare_on)

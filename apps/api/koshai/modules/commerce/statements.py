@@ -24,6 +24,7 @@ from typing import Annotated, Literal
 
 from pydantic import StringConstraints, model_validator
 
+from koshai.core.clock import today_ist
 from koshai.core.errors import Invalid
 from koshai.core.money import to_minor
 from koshai.modules.commerce.common import CardSafeModel, find_card_number, luhn_valid
@@ -148,7 +149,7 @@ def _parse_date(cell: str, fmt: str) -> date | None:
 
 
 def _plausible(day: date) -> bool:
-    return date(2000, 1, 1) <= day <= date.today() + timedelta(days=45)
+    return date(2000, 1, 1) <= day <= today_ist() + timedelta(days=45)
 
 
 def _detect_date_format(cells: list[str]) -> str | None:

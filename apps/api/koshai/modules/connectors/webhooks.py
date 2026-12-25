@@ -35,6 +35,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, ValidationError
 
 from koshai.core import oauth
+from koshai.core.clock import today_ist
 from koshai.core.container import Container
 from koshai.core.db import J, Tx
 from koshai.core.errors import AppError, Forbidden, Invalid, RateLimited
@@ -484,7 +485,7 @@ async def _receipt(tx: Tx, provider: str, event: Normalized) -> tuple[str, dict[
         async with tx.conn.transaction():  # savepoint: a refusal must not undo the de-dup record
             payment = await payments.record_receipt(
                 tx, idempotency_key=f"{provider}:payment:{event.object_id}", amount_minor=event.amount_minor,
-                received_on=received if isinstance(received, date) else date.today(), customer_id=customer_id,
+                received_on=received if isinstance(received, date) else today_ist(), customer_id=customer_id,
                 invoice_id=invoice_id, currency="INR", fee_minor=min(event.fee_minor, event.amount_minor - 1),
                 reference=(event.object_id or "")[:100], method="gateway", account="gateway_clearing", principal=None)
     except AppError as exc:

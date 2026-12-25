@@ -96,7 +96,7 @@ async def list_accounts(include_inactive: bool = False, with_balances: bool = Fa
         "system_key, schedule_iii_head, cash_flow_category, description FROM accounts "
         "WHERE org_id = app.current_org() AND (%(all)s OR is_active) ORDER BY code", {"all": include_inactive})
     if with_balances:
-        moves = await tx.fetch_all("SELECT * FROM app.account_movements(NULL, CURRENT_DATE + 366)")
+        moves = await tx.fetch_all("SELECT * FROM app.account_movements(NULL, (now() AT TIME ZONE 'Asia/Kolkata')::date + 366)")
         by_id = {m["account_id"]: m for m in moves}
         for row in rows:
             m = by_id.get(row["id"])

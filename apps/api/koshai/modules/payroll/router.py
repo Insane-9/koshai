@@ -8,6 +8,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Response
 
+from koshai.core.clock import today_ist
 from koshai.core.container import Container
 from koshai.core.db import Tx
 from koshai.core.deps import Principal, container, org_principal, page_params, require, tenant_tx
@@ -363,7 +364,7 @@ async def cancel_settlement(settlement_id: uuid.UUID, body: CancelIn, p: Princip
 async def list_statutory_rules(on: date | None = None, state: State | None = None, p: Principal = Depends(READ),
                                tx: Tx = Depends(tenant_tx, scope="function")) -> dict[str, Any]:
     """Payroll rules in force on a date (state rows win over central), with source and verification status."""
-    items = await rules.list_rules(tx, on=on or date.today(), state=state)
+    items = await rules.list_rules(tx, on=on or today_ist(), state=state)
     return {"items": items, "total": len(items), "unverified": sum(1 for r in items if not r["verified"]),
             "disclaimer": "Unverified rules have not been checked by a qualified professional — confirm with your CA."}
 

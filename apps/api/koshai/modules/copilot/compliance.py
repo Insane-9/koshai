@@ -27,6 +27,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from koshai.core import statutory
+from koshai.core.clock import today_ist
 from koshai.core.db import Tx
 from koshai.core.deps import Principal
 from koshai.core.errors import Conflict, Invalid
@@ -393,7 +394,7 @@ async def calendar(tx: Tx, *, as_of: date, entity_id: uuid.UUID | None, horizon_
 
 
 async def complete(tx: Tx, p: Principal, body: CompletionIn) -> dict[str, Any]:
-    if body.completed_on > date.today() + timedelta(days=1):
+    if body.completed_on > today_ist() + timedelta(days=1):
         raise Invalid("The completion date is in the future.")
     row = await tx.fetch_one(
         "INSERT INTO compliance_completions (org_id, occurrence_key, due_date, completed_on, evidence_note, reference, "

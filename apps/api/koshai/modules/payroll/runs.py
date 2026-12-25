@@ -18,6 +18,7 @@ from fractions import Fraction
 from typing import Any, Literal
 
 from koshai.core import jsonio, storage
+from koshai.core.clock import today_ist
 from koshai.core.container import Container
 from koshai.core.db import J, Tx
 from koshai.core.deps import Principal
@@ -689,7 +690,7 @@ async def pay_run(tx: Tx, p: Principal, run_id: uuid.UUID, body: PayIn) -> dict[
         return await run_detail(tx, p, run_id)
     if run["status"] != "posted":
         raise Conflict("Only a posted payroll run can be marked as paid.", code="run_not_posted")
-    paid_on = body.paid_on or date.today()
+    paid_on = body.paid_on or today_ist()
     if paid_on < run["period_start"]:
         raise Invalid("The payment date cannot be before the pay period.")
     entry_id = await post_payment(tx, p, entity_id=run["entity_id"], paid_on=paid_on, net_minor=run["net_minor"],

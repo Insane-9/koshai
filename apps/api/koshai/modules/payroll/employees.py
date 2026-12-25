@@ -8,6 +8,7 @@ from datetime import date
 from typing import Any
 
 from koshai.core import statutory
+from koshai.core.clock import today_ist
 from koshai.core.container import Container, get_container
 from koshai.core.db import J, Tx
 from koshai.core.deps import Principal
@@ -102,7 +103,7 @@ async def list_employees(tx: Tx, p: Principal, *, q: str | None, status: str | N
     rows = await tx.fetch_all(
         "SELECT e.*, n.name AS cost_center_name, count(*) OVER () AS total, "
         "       (SELECT a.monthly_gross_minor FROM salary_assignments a WHERE a.org_id = e.org_id AND a.employee_id = e.id "
-        "          AND a.effective_from <= current_date ORDER BY a.effective_from DESC LIMIT 1) AS monthly_gross_minor "
+        "          AND a.effective_from <= (now() AT TIME ZONE 'Asia/Kolkata')::date ORDER BY a.effective_from DESC LIMIT 1) AS monthly_gross_minor "
         "FROM employees e LEFT JOIN org_nodes n ON n.org_id = e.org_id AND n.id = e.cost_center_id "
         "WHERE e.org_id = app.current_org() "
         "AND (%(scope)s::uuid[] IS NULL OR e.entity_id = ANY (%(scope)s)) "
@@ -123,7 +124,7 @@ async def list_employees(tx: Tx, p: Principal, *, q: str | None, status: str | N
 async def get_employee_detail(tx: Tx, p: Principal, employee_id: uuid.UUID) -> dict[str, Any]:
     row = await common.get_employee(tx, p, employee_id)
     out = public(row)
-    out["current_state"] = await common.state_on(tx, row, date.today())
+    out["current_state"] = await common.state_on(tx, row, today_ist())
     out["payroll_locked"] = bool(await tx.fetch_val("SELECT app.employee_payroll_locked(%(e)s)", {"e": employee_id}))
     out["pending_bank_change"] = bool(await tx.fetch_val(
         "SELECT 1 FROM employee_bank_changes WHERE org_id = app.current_org() AND employee_id = %(e)s AND status = 'pending'",
@@ -167,7 +168,7 @@ async def update_employee(c: Container, tx: Tx, p: Principal, employee_id: uuid.
         if changes.get(field):
             merged[f"{field}_enc"] = cipher.encrypt(f"employees.{field}", changes[field])
             merged[f"{field}_last4"] = changes[field][-4:]
-    merged["status"] = "exited" if merged["exit_date"] and merged["exit_date"] < date.today() else "active"
+    merged["status"] = "exited" if merged["exit_date"] and merged["exit_date"] < today_ist() else "active"
     columns = ("full_name", "work_email", "user_id", "gender", "designation", "cost_center_id", "employment_type",
                "contract_end_date", "exit_date", "exit_reason", "pf_applicable", "pf_wage_basis", "eps_member",
                "vpf_rate_bps", "vpf_fixed_minor", "esi_applicable", "pt_applicable", "lwf_applicable", "pan_enc",
@@ -359,7 +360,7 @@ async def add_location(tx: Tx, p: Principal, employee_id: uuid.UUID, body: Locat
         {"e": employee_id, "s": body.state_code, "d": body.effective_from, "n": body.note, "u": p.user_id})
     assert row is not None
     await tx.execute("UPDATE employees SET work_state = %(s)s WHERE org_id = app.current_org() AND id = %(e)s",
-                     {"s": await common.state_on(tx, employee, date.today()), "e": employee_id})
+                     {"s": await common.state_on(tx, employee, today_ist()), "e": employee_id})
     await tx.audit("payroll.employee_relocated", "employee", employee_id,
                    {"state_code": body.state_code, "effective_from": body.effective_from.isoformat()})
     return row
@@ -427,7 +428,7 @@ async def set_tax_election(tx: Tx, p: Principal, employee_id: uuid.UUID, body: T
 
 async def gratuity_tracker(tx: Tx, p: Principal, employee_id: uuid.UUID, as_of: date | None) -> dict[str, Any]:
     employee = await common.get_employee(tx, p, employee_id)
-    on = as_of or employee["exit_date"] or date.today()
+    on = as_of or employee["exit_date"] or today_ist()
     rule = await RuleLoader(tx).view(GRATUITY, on=on)
     out = gratuity_engine.tracker(employment_type=employee["employment_type"], joining_date=employee["joining_date"],
                                   as_of=on, contract_end_date=employee["contract_end_date"], rule=rule)
