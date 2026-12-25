@@ -145,6 +145,7 @@ class Settings(BaseSettings):
 
     # --- Background work ---------------------------------------------------------------
     run_worker_in_process: bool = True
+    keep_awake_urls: list[str] = Field(default_factory=list)  # visited by day, on free hosts that sleep (koshai/keep_awake.py)
 
     @property
     def is_prod_like(self) -> bool:

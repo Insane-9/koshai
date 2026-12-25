@@ -96,18 +96,22 @@ def create_app(settings: Settings | None = None, container: Container | None = N
             await c.db.open()
         if c.ai.available:
             await c.spend.load()
-        worker_task: asyncio.Task[None] | None = None
+        background: list[asyncio.Task[None]] = []
         if settings.run_worker_in_process:
             from koshai.worker import run_worker
 
-            worker_task = asyncio.create_task(run_worker(c), name="koshai-worker")
+            background.append(asyncio.create_task(run_worker(c), name="koshai-worker"))
+        if settings.keep_awake_urls:
+            from koshai.keep_awake import keep_awake
+
+            background.append(asyncio.create_task(keep_awake(settings.keep_awake_urls), name="koshai-keep-awake"))
         try:
             yield
         finally:
-            if worker_task:
-                worker_task.cancel()
+            for task in background:
+                task.cancel()
                 with suppress(asyncio.CancelledError):
-                    await worker_task
+                    await task
             if owns_db:
                 await c.db.close()
 

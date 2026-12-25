@@ -1,30 +1,26 @@
-# Render's free services sleep after 15 minutes without a visit. This visits both through the Indian working day.
-#
-# Not round the clock, on purpose: the workspace shares 750 free hours a month and KoshAI is two services. Ten hours a
-# day is about 640 hours; all day would be 1,488, and Render suspends every free service once the hours run out.
-name: Keep awake
+# Wakes the free Render services in the morning. After that the API keeps both awake itself (apps/api/koshai/keep_awake.py):
+# GitHub starts timers late, once by four hours in this repository, so it cannot be relied on every few minutes.
+name: Wake the site
 
 on:
   schedule:
-    - cron: "2-57/5 4-13 * * *" # UTC: 9:32 am to 7:27 pm in India. GitHub often starts late, so every 5 minutes, not 14.
+    - cron: "13,43 1-9 * * *" # UTC. Starts early because GitHub runs late; a run outside working hours does nothing.
   workflow_dispatch:
 
 permissions: {}
-
-concurrency:
-  group: keep-awake
-  cancel-in-progress: true
 
 jobs:
   visit:
     if: github.repository == 'Insane-9/koshai'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    strategy:
-      fail-fast: false
-      matrix:
-        url: ["https://koshai.onrender.com/login", "https://koshai-api.onrender.com/readyz"]
     steps:
-      - run: curl --fail --silent --show-error --output /dev/null --max-time 100 --retry 1 --retry-all-errors --write-out '%{http_code} in %{time_total}s\n' "$URL"
-        env:
-          URL: ${{ matrix.url }}
+      - name: Visit the website and the API
+        run: |
+          now=$(date -u +%H%M)
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && { [ "$now" -lt 0400 ] || [ "$now" -ge 1400 ]; }; then
+            echo "Outside 9:30 am to 7:30 pm in India: left asleep"; exit 0
+          fi
+          for url in https://koshai.onrender.com/login https://koshai-api.onrender.com/readyz; do
+            curl --fail --silent --show-error --output /dev/null --max-time 100 --retry 1 --retry-all-errors --write-out "$url %{http_code} in %{time_total}s\n" "$url"
+          done
