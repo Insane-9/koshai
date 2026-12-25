@@ -17,7 +17,7 @@ import { sameSpec, type DashboardSpec } from "@/lib/dashboard/spec";
 import { activeVersion, addVersion, deleteVersion, switchVersion, type VersionStore } from "@/lib/dashboard/versions";
 import { fmtDateTime } from "@/lib/format";
 import { useSession } from "@/lib/session";
-import { DashboardGrid, type DashboardWidget } from "./dashboard";
+import { DashboardGrid, type DashboardWidget } from "./grid";
 
 interface Line { id: number; who: "you" | "agent"; text: string; refused?: boolean }
 

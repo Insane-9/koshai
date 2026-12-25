@@ -27,13 +27,11 @@ export function AuthShell({ children, footer }: { children: ReactNode; footer?: 
         </Link>
 
         <div className="relative max-w-xl">
-          <p className="mb-5 text-[12px] font-semibold uppercase tracking-[0.18em] text-[#ff8a3d]">कोष · the treasury</p>
           <h1 className="display text-[56px] leading-[1.02] xl:text-[68px]">
-            Say it once.<br />
-            <em className="text-[#ffb27d]">The books</em> keep themselves.
+            ₹10 lakh tax due in 10 days. Did you know?
           </h1>
           <p className="mt-6 max-w-md text-[15px] leading-relaxed text-[#c5bfb1]">
-            “Paid AWS dedh lakh from the HDFC card.” KoshAI hears it, drafts the entry, and waits for your nod — then seals it into a ledger your auditor can verify.
+            KoshAI shows every tax, bill and salary weeks before it is due, and helps you get late customers to pay in time. You just talk to it.
           </p>
         </div>
 
@@ -51,8 +49,9 @@ export function AuthShell({ children, footer }: { children: ReactNode; footer?: 
       <main id="main" className="flex min-h-dvh flex-col bg-bg">
         <div className="flex items-center justify-between gap-4 px-6 py-5 lg:justify-end">
           <Link href="/" aria-label="KoshAI, about page" className="lg:hidden"><Wordmark /></Link>
-          <nav aria-label="About KoshAI" className="flex items-center gap-5 whitespace-nowrap text-[13.5px] font-medium text-ink-2">
-            <Link href="/" className="hover:text-ink">About KoshAI</Link>
+          <nav aria-label="About KoshAI" className="flex items-center gap-4 sm:gap-5 whitespace-nowrap text-[13.5px] font-medium text-ink-2">
+            <Link href="/guide" className="hover:text-ink">Guide</Link>
+            <Link href="/" className="hover:text-ink max-[359px]:hidden">About<span className="max-sm:sr-only"> KoshAI</span></Link>
             <Link href="/#team" className="hover:text-ink max-sm:hidden">Meet the team</Link>
             <ThemeMenu className="-mx-1.5" />
           </nav>

@@ -363,3 +363,23 @@ select.select-arrow {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent) !important;
   transition: box-shadow 0.4s ease, border-color 0.4s ease;
 }
+
+/* The red cloth cover of a khata, the ledger every Indian shop knows, stitched along its edges; and its ruled page. */
+.khata {
+  background:
+    linear-gradient(#e9b8a8, #e9b8a8) 0 10px / 100% 1px no-repeat,
+    linear-gradient(#e9b8a8, #e9b8a8) 0 calc(100% - 10px) / 100% 1px no-repeat,
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.028) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.05) 0 1px, transparent 1px 4px),
+    #9c1720;
+}
+.dark .khata { background-color: #6f1119; }
+.khata-page::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 22px;
+  width: 4px;
+  border-inline: 1px solid color-mix(in srgb, var(--neg) 45%, transparent);
+}
+@media (min-width: 640px) { .khata-page::before { left: 32px; } }
