@@ -70,6 +70,7 @@ class Settings(BaseSettings):
     public_url: str = "http://localhost:3000"
     allowed_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
     trusted_proxy_hops: int = 0  # how many X-Forwarded-For hops to trust (0 = use socket peer)
+    visitor_key: SecretStr | None = None  # shared with the website, which then says who is visiting (KOSHAI_VISITOR_KEY)
 
     # --- Database: three roles, three blast radii -------------------------------------
     database_url: str = ""  # koshai_app   — tenant plane, NOBYPASSRLS

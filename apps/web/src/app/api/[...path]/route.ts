@@ -1,5 +1,6 @@
 import { type NextRequest } from "next/server";
 import { getBackendUrl } from "@/lib/backend-url";
+import { setVisitor } from "@/lib/visitor";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,6 +31,7 @@ async function proxyRequest(request: NextRequest): Promise<Response> {
   if (!headers.has("x-forwarded-proto")) {
     headers.set("x-forwarded-proto", request.nextUrl.protocol.replace(/:$/, ""));
   }
+  setVisitor(headers);
 
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   const init: RequestInit & { duplex?: "half" } = {

@@ -18,7 +18,7 @@ from fastapi import Request
 
 from koshai.core.container import Container
 from koshai.core.db import J, Tx
-from koshai.core.deps import Principal, optional_principal
+from koshai.core.deps import Principal, optional_principal, told_by_website
 from koshai.modules.audit import common
 from koshai.modules.identity import service as identity
 
@@ -39,7 +39,8 @@ _last_seen: dict[uuid.UUID, str] = {}  # session -> last country recorded (bound
 def edge_country(c: Container, request: Request) -> str | None:
     if c.settings.trusted_proxy_hops <= 0:
         return None
-    value = (request.headers.get(EDGE_COUNTRY_HEADER) or "").strip().upper()
+    header = "x-kosh-visitor-country" if told_by_website(request) else EDGE_COUNTRY_HEADER
+    value = (request.headers.get(header) or "").strip().upper()
     return value if _COUNTRY.match(value) and value != "XX" else None
 
 

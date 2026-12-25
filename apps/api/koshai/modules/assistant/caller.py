@@ -15,7 +15,8 @@ from fastapi import Request
 from koshai.core.errors import AppError, StepUpRequired
 
 PREFIX = "/api/v1"
-_PASS_ON = ("cookie", "x-csrf-token", "origin", "authorization", "user-agent", "x-forwarded-for")
+_PASS_ON = ("cookie", "x-csrf-token", "origin", "authorization", "user-agent", "x-forwarded-for",
+            "x-kosh-visitor-ip", "x-kosh-visitor-country", "x-kosh-visitor-key")
 
 
 class Caller:

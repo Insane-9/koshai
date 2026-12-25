@@ -17,6 +17,8 @@ Typical route:
 
 from __future__ import annotations
 
+import hmac
+import ipaddress
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
@@ -83,8 +85,21 @@ def container(request: Request) -> Container:
     return request.app.state.container  # type: ignore[no-any-return]
 
 
+def told_by_website(request: Request) -> bool:
+    """True when our own website sent this request and vouches for its X-Kosh-Visitor-* headers."""
+    c: Container = request.app.state.container
+    key = c.settings.visitor_key
+    given = request.headers.get("x-kosh-visitor-key", "")
+    return bool(key and given) and hmac.compare_digest(given.encode(), key.get_secret_value().encode())
+
+
 def client_ip(request: Request) -> str | None:
     c: Container = request.app.state.container
+    if told_by_website(request):
+        try:
+            return str(ipaddress.ip_address(request.headers.get("x-kosh-visitor-ip", "")))
+        except ValueError:
+            pass
     hops = c.settings.trusted_proxy_hops
     if hops > 0:
         forwarded = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
