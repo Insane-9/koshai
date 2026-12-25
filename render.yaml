@@ -38,6 +38,11 @@ services:
         value: https://koshai.onrender.com
       - key: KOSHAI_SARVAM_API_KEY
         sync: false
+      # Anyone can sign up on a public site, so it gets its own small share of the credits (rupees).
+      - key: KOSHAI_SARVAM_CREDIT_INR
+        value: "100"
+      - key: KOSHAI_SARVAM_STOP_AT_PERCENT
+        value: "80"
       - key: KOSHAI_GOOGLE_CLIENT_ID
         sync: false
       - key: KOSHAI_GOOGLE_CLIENT_SECRET
