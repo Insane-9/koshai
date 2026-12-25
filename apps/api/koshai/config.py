@@ -48,12 +48,17 @@ def derive_role_password(pepper: str, role: str) -> str:
 
 
 def with_role_credentials(base_url: str, role: str, password: str) -> str:
-    """Rewrite userinfo in a Postgres URL so the API connects as ``role`` instead of owner."""
+    """Rewrite userinfo in a Postgres URL so the API connects as ``role`` instead of owner.
+
+    Supabase's pooler tells projects apart by the user name, ``role.project``, so the project part is kept.
+    """
     parts = urlsplit(normalize_pg_url(base_url))
     host = parts.hostname or "localhost"
     if ":" in host and not host.startswith("["):
         host = f"[{host}]"
     port = f":{parts.port}" if parts.port else ""
+    if host.endswith(".pooler.supabase.com") and "." in (parts.username or ""):
+        role = f"{role}.{(parts.username or '').split('.', 1)[1]}"
     netloc = f"{quote(role, safe='')}:{quote(password, safe='')}@{host}{port}"
     return urlunsplit((parts.scheme or "postgresql", netloc, parts.path, parts.query, parts.fragment))
 

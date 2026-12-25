@@ -24,6 +24,14 @@ def test_paas_single_url_and_master_secret_derivation() -> None:
     assert len(s.kek) == 32
 
 
+def test_supabase_pooler_keeps_the_project_in_the_user_name() -> None:
+    s = Settings(env="prod", public_url="https://koshai-web.onrender.com", master_secret="a" * 40,
+                 owner_database_url="postgresql://postgres.abcdefgh:pw@aws-1-ap-south-1.pooler.supabase.com:5432/postgres?sslmode=require")
+    assert s.database_url.startswith("postgresql://koshai_app.abcdefgh:")
+    assert s.auth_database_url.startswith("postgresql://koshai_auth.abcdefgh:")
+    assert s.database_url.endswith("@aws-1-ap-south-1.pooler.supabase.com:5432/postgres?sslmode=require")
+
+
 def test_prod_still_refuses_owner_url_as_app_url() -> None:
     with pytest.raises(ValueError, match="owner/migration database role"):
         Settings(
