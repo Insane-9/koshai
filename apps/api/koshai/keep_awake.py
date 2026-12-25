@@ -2,8 +2,8 @@
 
 Render's free services sleep after 15 minutes without a visit, so while the API runs it visits the addresses in
 KOSHAI_KEEP_AWAKE_URLS (the website and itself). Only in the hours given: a free workspace shares 750 hours a month,
-and two services all day and night would use 1,488. It cannot wake itself; the first visitor or
-.github/workflows/keep-awake.yml does that in the morning.
+and two services all day and night would use 1,488. It cannot wake itself; the first visitor or an
+outside timer does that in the morning (docs/DEPLOYMENT.md).
 """
 
 from __future__ import annotations
