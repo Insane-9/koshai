@@ -16,6 +16,7 @@ import { fmtDate, todayIST } from "@/lib/format";
 import { STATES } from "@/lib/india";
 import { useSession } from "@/lib/session";
 import { PaymentDialog } from "./payments";
+import { AskPaymentDialog, InvoiceTalk } from "./promises";
 import { uniqueRules, AccountSelect, errorText, FormError, formErrors, GstRateInput, isIncomeAccount, RuleBadge, UnverifiedNote, useCommerceSync, useParties, useTaxRules } from "./shared";
 import { commerceKeys, ratePct, type DocType, type Invoice } from "./types";
 
@@ -159,7 +160,7 @@ function InvoiceSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const sync = useCommerceSync();
   const manage = can("commerce.invoices.manage");
   const inv = useQuery({ queryKey: commerceKeys.invoice(id), queryFn: () => api.get<Invoice>(`/commerce/invoices/${id}`) });
-  const [action, setAction] = useState<"void" | "credit" | "receipt" | "apply" | null>(null);
+  const [action, setAction] = useState<"void" | "credit" | "receipt" | "apply" | "ask" | null>(null);
   const [reason, setReason] = useState("");
   const [target, setTarget] = useState("");
   const [applyAmount, setApplyAmount] = useState<number | null>(null);
@@ -189,6 +190,7 @@ function InvoiceSheet({ id, onClose }: { id: string; onClose: () => void }) {
           {manage && i.status === "posted" && i.doc_type === "invoice" && <Button onClick={() => setAction("credit")}>Issue credit note</Button>}
           {manage && i.status === "posted" && i.doc_type === "credit_note" && i.outstanding_minor > 0 && <Button onClick={() => { apply.reset(); setAction("apply"); }}>Apply to an invoice</Button>}
           {manage && (i.status === "draft" || i.status === "rejected") && <Button variant="primary" icon={<Send className="h-4 w-4" />} loading={submit.isPending} onClick={() => submit.mutate()}>Submit</Button>}
+          {manage && i.status === "posted" && i.doc_type !== "credit_note" && i.outstanding_minor > 0 && <Button onClick={() => setAction("ask")}>Ask when they will pay</Button>}
           {can("commerce.payments.manage") && i.status === "posted" && i.doc_type !== "credit_note" && i.outstanding_minor > 0 && <Button variant="primary" icon={<Wallet className="h-4 w-4" />} onClick={() => setAction("receipt")}>Record receipt</Button>}
           <Button onClick={onClose}>Close</Button>
         </div>
@@ -202,6 +204,7 @@ function InvoiceSheet({ id, onClose }: { id: string; onClose: () => void }) {
               <Fact label="Place of supply">{i.place_of_supply ?? "—"}</Fact><Fact label="Outstanding"><Money value={i.outstanding_minor} /></Fact>
               {i.reason && <Fact label="Reason" className="col-span-2 sm:col-span-4">{i.reason}</Fact>}
             </dl>
+            {i.status === "posted" && i.doc_type !== "credit_note" && <InvoiceTalk invoiceId={i.id} />}
             <Table>
               <THead><tr><Th>Line</Th><Th>Account</Th><Th num>Taxable</Th><Th num>GST</Th></tr></THead>
               <tbody>{(i.lines ?? []).map((l) => <Tr key={l.id}><Td><div className="text-ink">{l.description}</div><div className="text-xs text-ink-3">{l.quantity_milli / 1000} × <Money value={l.rate_minor} />{l.hsn_sac ? ` · ${l.hsn_sac}` : ""}</div></Td><Td className="text-[13px] text-ink-2">{l.account_code} · {l.account_name}</Td><Td num><Money value={l.taxable_minor} /></Td><Td num>{ratePct(l.gst_rate_bps)}</Td></Tr>)}</tbody>
@@ -216,6 +219,7 @@ function InvoiceSheet({ id, onClose }: { id: string; onClose: () => void }) {
         )}
       </DataState>
       {action === "credit" && i && <InvoiceForm docType="credit_note" original={i} onClose={() => setAction(null)} />}
+      {action === "ask" && i && <AskPaymentDialog invoice={i} onClose={() => setAction(null)} />}
       {action === "receipt" && i && <PaymentDialog direction="inbound" partyId={i.customer_id} preselect={{ invoice_id: i.id }} onClose={() => setAction(null)} />}
       <ConfirmDialog open={action === "void"} onOpenChange={(o) => { if (!o) setAction(null); }} title="Void this draft?" description="Drafts have no number yet; voiding keeps it for the record." confirmLabel="Void" busy={voidIt.isPending} error={errorText(voidIt.error)} onConfirm={() => { if (reason.trim().length >= 10) voidIt.mutate(); }}>
         <Field label="Reason" hint="At least 10 characters.">{(p) => <Textarea {...p} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>

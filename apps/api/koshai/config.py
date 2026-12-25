@@ -104,7 +104,8 @@ class Settings(BaseSettings):
 
     # --- Rate limiting -----------------------------------------------------------------
     redis_url: str | None = None  # optional; in-memory sliding window when unset
-    rate_limit_per_minute: int = 300
+    # Per internet address. Indian mobile networks and offices put many people behind one; one person opening pages quickly makes about 300.
+    rate_limit_per_minute: int = 1500
     auth_rate_limit_per_minute: int = 10
     mcp_rate_limit_per_minute: int = 120  # per API key, on POST /api/v1/mcp
 
@@ -113,6 +114,11 @@ class Settings(BaseSettings):
     sarvam_base_url: str = "https://api.sarvam.ai"
     ai_provider: Literal["auto", "sarvam", "offline"] = "auto"
     sarvam_credit_inr: float | None = Field(default=None, ge=0)  # all credits ever bought on the key; unset = no viewer and no stop
+    # The Voice Agent that asks customers when they will pay (Sarvam dashboard > Voice Agents). Empty = pick a date instead of talking.
+    sarvam_agents_url: str = "https://apps.sarvam.ai/api/app-runtime"
+    sarvam_talk_org: str = ""
+    sarvam_talk_workspace: str = ""
+    sarvam_talk_agent: str = ""
     sarvam_stop_at_percent: int = Field(default=80, ge=1, le=100)  # stop calling Sarvam at this share of the credits
     operator_emails: list[str] = Field(default_factory=list)  # who may change the credits on a hosted server: ["you@example.in"]
     sarvam_spent_before_inr: float = Field(default=0, ge=0)  # used elsewhere on the same key

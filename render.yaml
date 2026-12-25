@@ -57,6 +57,13 @@ services:
       # Whose sign-in may change the credits, as a list: ["you@example.in"]. Sign up with it before you set it.
       - key: KOSHAI_OPERATOR_EMAILS
         sync: false
+      # A Sarvam Voice Agent for payment links (docs/PAYMENT-TALKS.md). Empty: customers choose a day on the page.
+      - key: KOSHAI_SARVAM_TALK_ORG
+        sync: false
+      - key: KOSHAI_SARVAM_TALK_WORKSPACE
+        sync: false
+      - key: KOSHAI_SARVAM_TALK_AGENT
+        sync: false
       - key: KOSHAI_GOOGLE_CLIENT_ID
         sync: false
       - key: KOSHAI_GOOGLE_CLIENT_SECRET

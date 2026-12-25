@@ -207,9 +207,10 @@ These are stated plainly so nobody assumes more than exists.
 11. **DPDP data-principal workflows** (access, correction, erasure requests; consent
     records) are limited to workspace export and crypto-shred offboarding.
 12. **Single region.** No documented failover; PITR is the recovery mechanism.
-13. **"Hey Mira" sends nearby talk to Sarvam.** It is opt-in and only runs while the tab is in front. The page
+13. **"Hey Mira" sends nearby talk to Sarvam.** It is on once the person allows the
+    microphone, which the browser asks when the app opens, and only runs while the tab is in front. A notice says so the first time, with a button to turn it off. The page
     notices speech itself and sends only that clip (20 seconds at most) to be written down; without the phrase the
-    words are dropped, unstored. It uses credit while people talk near the microphone. The setting says so. The
+    words are dropped, unstored. It uses credit while people talk near the microphone, and rests after 20 clips in a row without her name until someone touches the page. The setting says so. The
     browser's own speech engine is not used anywhere.
 14. **Dashboard layouts live in `localStorage`.** They hold layout choices and any titles the person typed,
     never figures. Requests the built-in rules cannot read go to Sarvam with the card names. Layouts survive sign-out on purpose and do not follow the person to another device.
