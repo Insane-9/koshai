@@ -1,5 +1,6 @@
 import { WifiOff } from "lucide-react";
 import { Wordmark } from "@/components/brand";
+import { ThemeMenu } from "@/components/theme-menu";
 
 export const metadata = { title: "Offline" };
 
@@ -7,6 +8,7 @@ export const metadata = { title: "Offline" };
 export default function OfflinePage() {
   return (
     <main id="main" className="ledger-rule flex min-h-dvh flex-col items-center justify-center bg-bg px-6 text-center">
+      <ThemeMenu className="fixed right-4 top-4" />
       <Wordmark className="mb-10" />
       <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-full border border-line bg-surface text-ink-3 shadow-sm">
         <WifiOff className="h-6 w-6" aria-hidden="true" />

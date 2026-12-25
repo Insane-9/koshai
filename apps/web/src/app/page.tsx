@@ -7,6 +7,7 @@ import homeDark from "@/assets/home-dark.webp";
 import homeLight from "@/assets/home-light.webp";
 import { MiraMark, Wordmark } from "@/components/brand";
 import { AboutNames, AboutTeam } from "@/components/settings/about";
+import { ThemeMenu } from "@/components/theme-menu";
 import { getBackendUrl } from "@/lib/backend-url";
 
 export const metadata: Metadata = {
@@ -96,8 +97,9 @@ export default async function Landing() {
         <nav aria-label="Main" className="flex items-center gap-1">
           <a href="#features" className={`${PLAIN} h-10 px-4 text-sm max-md:hidden`}>Features</a>
           <a href="#team" className={`${PLAIN} h-10 px-4 text-sm max-md:hidden`}>Meet the team</a>
+          <ThemeMenu />
           <Link href="/login" className={`${PLAIN} h-10 whitespace-nowrap px-2.5 text-sm sm:px-4`}>Sign in</Link>
-          <Link href="/signup" className={`${PRIMARY} h-10 whitespace-nowrap px-3.5 text-sm sm:px-4`}>Create account</Link>
+          <Link href="/signup" className={`${PRIMARY} h-10 max-[379px]:hidden whitespace-nowrap px-3.5 text-sm sm:px-4`}>Create account</Link>
         </nav>
       </header>
 

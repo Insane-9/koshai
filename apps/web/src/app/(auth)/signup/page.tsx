@@ -132,7 +132,7 @@ function Progress({ current }: { current: 1 | 2 | 3 }) {
               {state === "done" ? <Check className="h-3 w-3" strokeWidth={3} /> : n}
             </span>
             <span className={state === "todo" ? "text-ink-3" : "font-medium text-ink"}>{label}</span>
-            {n < steps.length && <span className="mx-1 h-px w-6 bg-line-strong" />}
+            {n < steps.length && <span className="mx-1 max-[359px]:mx-0 h-px w-6 max-[359px]:w-2 bg-line-strong" />}
           </li>
         );
       })}

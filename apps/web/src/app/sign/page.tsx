@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Download, FileText, Lock, Mail, ShieldCheck, XCircle } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Wordmark } from "@/components/brand";
+import { ThemeMenu } from "@/components/theme-menu";
 import { Button } from "@/components/ui/button";
 import { Callout, Skeleton } from "@/components/ui/card";
 import { Checkbox, Field, Input, Textarea } from "@/components/ui/input";
@@ -130,7 +131,10 @@ export default function SignPage() {
       <header className="border-b border-line bg-surface/80 px-5 py-4 backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4">
           <Wordmark size={24} />
-          <span className="flex items-center gap-1.5 text-xs text-ink-3"><Lock className="h-3.5 w-3.5" /> Secure signing</span>
+          <div className="flex items-center gap-2">
+            <span className="flex items-center gap-1.5 text-xs text-ink-3"><Lock className="h-3.5 w-3.5" /> Secure signing</span>
+            <ThemeMenu className="-my-1.5" />
+          </div>
         </div>
       </header>
 

@@ -5,6 +5,7 @@ import { CheckCircle2, CircleAlert } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "@/components/brand";
+import { ThemeMenu } from "@/components/theme-menu";
 import { CopyLine } from "@/components/integrations/add-account";
 import { Spinner } from "@/components/ui/button";
 import { api, ApiError, errorMessage } from "@/lib/api";
@@ -51,6 +52,7 @@ export default function ConnectCallback() {
 
   return (
     <main id="main" className="ledger-rule flex min-h-dvh flex-col items-center justify-center bg-bg px-6 py-10 text-center">
+      <ThemeMenu className="fixed right-4 top-4" />
       <Wordmark className="mb-9" />
       <div className="w-full max-w-md rounded-[16px] border border-line bg-surface p-7 shadow-sm" role="status">
         {view.step === "working" && <><Spinner className="mx-auto h-7 w-7 text-ink-3" /><h1 className="mt-4 text-lg font-semibold text-ink">Finishing the connection</h1></>}

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Wordmark } from "@/components/brand";
+import { ThemeMenu } from "@/components/theme-menu";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { api, errorMessage } from "@/lib/api";
@@ -60,7 +61,10 @@ function Onboarding() {
     <div className="ledger-rule min-h-dvh bg-bg">
       <header className="flex items-center justify-between px-6 py-5">
         <Wordmark />
-        <button type="button" onClick={() => void signOut()} className="text-[13px] text-ink-3 hover:text-ink">Sign out</button>
+        <div className="flex items-center gap-3">
+          <ThemeMenu />
+          <button type="button" onClick={() => void signOut()} className="text-[13px] text-ink-3 hover:text-ink">Sign out</button>
+        </div>
       </header>
       <main id="main" className="mx-auto max-w-2xl px-6 pb-20 pt-6">
         <div className="animate-rise">

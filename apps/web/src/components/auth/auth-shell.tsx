@@ -2,6 +2,7 @@ import { Fingerprint, Landmark, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Mark, Wordmark } from "@/components/brand";
+import { ThemeMenu } from "@/components/theme-menu";
 
 const POINTS = [
   { icon: Fingerprint, title: "Two factors, every sign-in", body: "Your password plus a code from your authenticator app. No remembered devices, no exceptions." },
@@ -50,9 +51,10 @@ export function AuthShell({ children, footer }: { children: ReactNode; footer?: 
       <main id="main" className="flex min-h-dvh flex-col bg-bg">
         <div className="flex items-center justify-between gap-4 px-6 py-5 lg:justify-end">
           <Link href="/" aria-label="KoshAI, about page" className="lg:hidden"><Wordmark /></Link>
-          <nav aria-label="About KoshAI" className="flex gap-5 whitespace-nowrap text-[13.5px] font-medium text-ink-2">
+          <nav aria-label="About KoshAI" className="flex items-center gap-5 whitespace-nowrap text-[13.5px] font-medium text-ink-2">
             <Link href="/" className="hover:text-ink">About KoshAI</Link>
             <Link href="/#team" className="hover:text-ink max-sm:hidden">Meet the team</Link>
+            <ThemeMenu className="-mx-1.5" />
           </nav>
         </div>
         <div className="flex flex-1 items-center justify-center px-6 py-10">

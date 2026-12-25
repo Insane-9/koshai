@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useOnline, useStored } from "@/lib/use-stored";
 import { Mark } from "@/components/brand";
+import { ThemeMenu } from "@/components/theme-menu";
 import { useTheme } from "@/components/theme";
 import { Avatar, Badge, Kbd } from "@/components/ui/card";
 import { Leaving } from "@/components/ui/leaving";
@@ -355,6 +356,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </button>
               </Tooltip>
             )}
+            <ThemeMenu />
             <Tooltip content={<span>Keyboard shortcuts <Kbd className="ml-1 border-white/20 bg-white/10 text-ink-inverse">?</Kbd></span>}>
               <button
                 type="button"
