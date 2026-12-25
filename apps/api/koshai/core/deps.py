@@ -90,7 +90,8 @@ def told_by_website(request: Request) -> bool:
     c: Container = request.app.state.container
     key = c.settings.visitor_key
     given = request.headers.get("x-kosh-visitor-key", "")
-    return bool(key and given) and hmac.compare_digest(given.encode(), key.get_secret_value().encode())
+    return bool(key and given) and hmac.compare_digest(  # nosemgrep: nan-injection - a truth test, not a number
+        given.encode(), key.get_secret_value().encode())
 
 
 def client_ip(request: Request) -> str | None:

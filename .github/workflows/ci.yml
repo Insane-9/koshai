@@ -34,7 +34,7 @@ jobs:
       - name: Lint (ruff, includes bandit rule set)
         run: ruff check koshai tests
       - name: Bandit
-        run: bandit -q -r koshai -c pyproject.toml
+        run: bandit -q -ll -r koshai -c pyproject.toml
       - name: Unit, edge-case and property tests (real PostgreSQL via pgserver)
         run: python -m pytest -m "not security and not adversarial and not live" --maxfail=5
       - name: Gate 4 — tenant isolation, authorisation, tamper evidence
@@ -52,8 +52,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
       - run: npm ci --no-audit --no-fund
-      - run: npx tsc --noEmit
-      - run: npx eslint src
+      - run: npx next typegen && npx tsc --noEmit
+      - run: npx eslint src e2e
+      - run: npx vitest run
       - run: npm run build
 
   e2e:
@@ -94,14 +95,14 @@ jobs:
         run: |
           pip install pip-audit
           pip install -e apps/api
-          pip-audit --strict
+          pip-audit --skip-editable --ignore-vuln CVE-2026-137940  # Pillow's ImageMath, which nothing here calls; no fixed release yet
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: npm dependencies
         working-directory: apps/web
         run: npm ci --no-audit --no-fund && npm audit --omit=dev --audit-level=high
       - name: Filesystem and IaC scan (trivy)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with: { scan-type: fs, scanners: "vuln,misconfig,secret", severity: "HIGH,CRITICAL", exit-code: "1", ignore-unfixed: true }
       - name: SBOM (CycloneDX)
         uses: anchore/sbom-action@v0

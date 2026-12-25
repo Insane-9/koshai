@@ -223,11 +223,11 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         log.exception("unhandled", request_id=getattr(request.state, "request_id", None))
         return _error(500, "internal", "Something went wrong on our side.", request)
 
-    @app.get("/healthz", include_in_schema=False)
+    @app.api_route("/healthz", methods=["GET", "HEAD"], include_in_schema=False)
     async def healthz() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.get("/readyz", include_in_schema=False)
+    @app.api_route("/readyz", methods=["GET", "HEAD"], include_in_schema=False)
     async def readyz() -> dict[str, Any]:
         async with c.db.system() as tx:
             await tx.fetch_val("SELECT 1")

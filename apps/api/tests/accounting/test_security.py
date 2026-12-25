@@ -72,7 +72,7 @@ async def test_auditor_can_read_every_report_but_cannot_write_anything(world):
         f"/reports/cost-centers/{centre}?{RANGE}", f"/reports/profitability?dimension=sku&{RANGE}",
         f"/reports/cost-variance?kind=job&{RANGE}", f"/cost/volume-plans?{RANGE}", "/cost/allocation-rules",
         f"/cost/allocation-rules/{rule['id']}", f"/cost/allocation-rules/{rule['id']}/preview?{RANGE}",
-        "/reports/trend", "/reports/burn", "/reports/forecast", "/reports/scenario?extra_monthly_cost_minor=100",
+        "/reports/trend", "/reports/burn", "/reports/forecast", "/reports/cash-plan", "/reports/scenario?extra_monthly_cost_minor=100",
         "/reports/ratios", "/reports/dashboard", "/forecast-items", f"/close/periods/{period}/checklist", "/close/packs",
         f"/close/fiscal-years/{years['previous']['id']}/checklist", "/accounting/opening-balances", "/accounting/runs",
         "/fx/rates", f"/fx/revaluation/preview?as_of={TO}", "/consolidation/settings", "/consolidation/intercompany-links",

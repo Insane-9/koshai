@@ -180,5 +180,5 @@ def test_sarvam_models_come_first():
 
     no_sarvam_model = {"clef", "embeddinggemma-2"}  # judging pictures; search by meaning
     ids = {v for k, v in vars(sarvam).items() if k.startswith("MODEL_")} | set(models.CHAT_MODELS) | set(spend._TOKENS)
-    others = {i for i in ids if not i.startswith(("sarvam-", "saaras:", "bulbul:"))}
+    others = {i for i in ids if not i.startswith(("sarvam-", "saaras:", "bulbul:", "dictate-", "mayura:"))}
     assert others == no_sarvam_model

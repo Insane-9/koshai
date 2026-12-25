@@ -28,7 +28,7 @@ PROTOCOL_METHODS = [name for name, member in vars(AIGateway).items()
 
 
 def test_protocol_lists_every_capability():
-    assert set(PROTOCOL_METHODS) == {"transcribe", "speak", "decide", "embed", "chat", "parse_document",
+    assert set(PROTOCOL_METHODS) == {"transcribe", "dictate", "translate", "speak", "decide", "embed", "chat", "parse_document",
                                      "extract_document", "transcribe_stream", "health", "aclose"}
 
 
