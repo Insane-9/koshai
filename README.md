@@ -1,16 +1,50 @@
+<p align="center">
+  <a href="https://koshai.onrender.com"><img src="docs/images/banner.webp" alt="KoshAI. ₹10 lakh tax due in 10 days. Did you know? Every tax, bill and salary, weeks before it is due." width="100%"></a>
+</p>
+
+<p align="center">
+  <a href="https://koshai.onrender.com"><img src="https://img.shields.io/badge/Open_KoshAI-c2410c?style=for-the-badge" alt="Open KoshAI"></a>
+  <a href="https://drive.google.com/file/d/1Wi2aoIBTMOWqF9Z-dRfAZhEx3vneaVOm/view?usp=sharing"><img src="https://img.shields.io/badge/▶_Watch_the_ad-9a1720?style=for-the-badge" alt="Watch the ad"></a>
+  <a href="https://drive.google.com/file/d/1putigzHM3pw0ABEEkpNVwKiBZ6b5S-aR/view?usp=drive_link"><img src="https://img.shields.io/badge/▶_Take_the_tour-5b34ad?style=for-the-badge" alt="Take the tour"></a>
+  <a href="https://koshai.onrender.com/guide"><img src="https://img.shields.io/badge/Read_the_guide-12866a?style=for-the-badge" alt="Read the guide"></a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Built_on-Sarvam_AI-ff8a3d" alt="Built on Sarvam AI">
+  <img src="https://img.shields.io/badge/Languages-11-2563c9" alt="11 languages">
+  <img src="https://img.shields.io/badge/Every_login-two_locks-12866a" alt="Two-factor at every login">
+  <a href="https://github.com/Insane-9/koshai/actions/workflows/ci.yml"><img src="https://github.com/Insane-9/koshai/actions/workflows/ci.yml/badge.svg?branch=main" alt="Checks"></a>
+</p>
+
 # KoshAI
 
-## ₹10 lakh tax due in 10 days. Did you know?
+**No founder should be surprised by a tax bill.** KoshAI shows every tax, bill and salary weeks before it is due, and helps you get late customers to pay in time. You just talk to it, in your own language.
 
-KoshAI shows every tax, bill and salary weeks before it is due, and helps you get late customers to pay in time. You just talk to it, in your own language.
+**Try it now, no account needed:** open **[koshai.onrender.com](https://koshai.onrender.com)** and press “Ask them when they will pay”, or tell the dashboard to “put tax first”.
 
-**[Open KoshAI](https://koshai.onrender.com)**, and press “Ask them when they will pay”, or tell the dashboard on the first page to “put tax first”. No account is needed for those.
+## 🎬 See it move
+
+| The ad, 36 seconds | The full tour, 6½ minutes |
+|:---:|:---:|
+| [![Moving preview of the KoshAI ad](docs/images/ad.gif)](https://drive.google.com/file/d/1Wi2aoIBTMOWqF9Z-dRfAZhEx3vneaVOm/view?usp=sharing) | [![Moving preview of the KoshAI tour](docs/images/tour.gif)](https://drive.google.com/file/d/1putigzHM3pw0ABEEkpNVwKiBZ6b5S-aR/view?usp=drive_link) |
+| **[▶ Watch with sound](https://drive.google.com/file/d/1Wi2aoIBTMOWqF9Z-dRfAZhEx3vneaVOm/view?usp=sharing)** | **[▶ Watch with sound](https://drive.google.com/file/d/1putigzHM3pw0ABEEkpNVwKiBZ6b5S-aR/view?usp=drive_link)** |
+
+## 💡 What it does for you
 
 1. **Say it. It is written.** Say what you paid or received. It goes into proper books after you say yes.
 2. **See trouble early.** Bills, salaries, taxes and customers, day by day, with the day your money runs short.
 3. **Get paid without the awkward call.** Send one link. Your customer picks the day they will pay, in their language.
 
-### Meet Mira. She looks after your Kosh.
+## 📸 Inside the app
+
+| ![Home: cash, runway and who to chase today](docs/images/home.webp) | ![Mira writes a ₹5,000 expense after you say yes](docs/images/mira.webp) |
+|:---:|:---:|
+| ![Cash plan: 90 days ahead and what to do first](docs/images/cash.webp) | ![A payment link in Hindi, where the customer picks a day](docs/images/link.webp) |
+| ![Profit and loss report](docs/images/profit.webp) | ![Audit page: sealed entries and findings](docs/images/audit.webp) |
+
+The company in these pictures is made up.
+
+## 🧡 Meet Mira. She looks after your Kosh.
 
 **Kosh** is your treasury. **Mira** is the voice that opens it.
 
@@ -36,7 +70,7 @@ Voice settings, and everything else works the same.
 **Every login is locked twice**, with your password and a code from your authenticator app. Mira supports your
 Chartered Accountant and does not replace them.
 
-### How is it different from other AI accounting tools?
+## ⚖️ How is it different from other AI accounting tools?
 
 Many of them sit on top of Tally and help an accountant type less. KoshAI is for the founder who has no accountant yet.
 
@@ -49,9 +83,23 @@ Many of them sit on top of Tally and help an accountant type less. KoshAI is for
 
 If you already have Tally and an accountant you are happy with, one of those tools may suit you better.
 
+## 🇮🇳 Built on Sarvam AI
+
+| Sarvam model | What it does in KoshAI |
+|---|---|
+| 🎙️ **Saaras v4** | Hears you, in any of the 11 languages |
+| 📝 **Dictate** | Turns “tell your whole day” into clean text, which KoshAI splits into entries |
+| 🔊 **Bulbul v4** | Mira's voice |
+| 🧠 **Sarvam 105B** and **105B Conversations** | Understands requests and writes answers; you pick which in the app |
+| ⚡ **Sarvam Prism** | Quick yes-or-no style decisions |
+| 📄 **Sarvam Vision** (Document AI) | Reads bills and receipts |
+| 🌐 **Mayura** | Carries notes between a founder and a customer who speak different languages |
+
+The models listen, read and suggest. Plain code does every sum, and nothing is recorded until you say yes.
+
 ---
 
-## For developers
+## 🛠️ For developers
 
 **A voice-first financial operating system for Indian founders and finance teams.** Say or type
 what happened ("Paid AWS dedh lakh from HDFC card") and KoshAI drafts the entry, checks it, routes
@@ -66,7 +114,7 @@ and legal templates ship marked **unverified** until a Chartered Accountant or c
 
 ---
 
-## Quick start (no Docker)
+## 🚀 Quick start (no Docker)
 
 Prerequisites: Python 3.12 with `apps/api/.venv`, Node.js 22 with `apps/web/node_modules`.
 
@@ -93,7 +141,7 @@ Sarvam has no balance endpoint. After a top-up, open the credit chip and type th
 
 Emails such as invitations and signing links are printed to the API's console in development.
 
-## Checks
+## ✅ Checks
 
 ```bash
 # Backend
@@ -140,7 +188,7 @@ Every browser suite passes except `live.mjs`, which spends credits and was not r
 
 ---
 
-## Mira and dashboards
+## 🗣️ Mira and dashboards
 
 **Mira** is one window for logging and asking, typed or spoken. It tracks what an entry still needs, asks one
 question at a time, offers options, and records only the exact version you said yes to. Off-topic requests are
@@ -160,7 +208,7 @@ chat, with a live preview and saved versions. Rules in the browser (`apps/web/sr
 Only when they cannot read a request does `POST /assistant/layout` ask Sarvam to reword it; the reworded commands
 pass through the same rules. That endpoint sees the request and card names, and cannot change workspace data. Versions are kept per person, per workspace, in that browser.
 
-## Modules
+## 🧩 Modules
 
 | Area | What works | Web |
 |---|---|---|
@@ -189,7 +237,7 @@ Deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) · Payment links: [docs/PAY
 
 ---
 
-## Not built yet
+## 🚧 Not built yet
 
 **Needs credentials, a vendor or a human.** These fail closed until configured:
 - A real call between a customer and a Sarvam Voice Agent (tested against a stand-in).
