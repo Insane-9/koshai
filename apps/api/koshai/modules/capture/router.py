@@ -41,7 +41,7 @@ from koshai.core.container import Container
 from koshai.core.db import Tx
 from koshai.core.deps import Principal, container, require, session_cookie_name, tenant_tx
 from koshai.core.errors import AppError, Forbidden, Invalid
-from koshai.modules.capture import config, ingest, service
+from koshai.modules.capture import config, day, ingest, service
 
 log = structlog.get_logger("capture")
 router = APIRouter(prefix="/capture", tags=["capture"])
@@ -160,6 +160,13 @@ async def capture_voice(response: Response, audio: UploadFile = File(...), langu
     if not created:
         response.status_code = 200
     return service.present(row)
+
+
+@router.post("/day")
+async def capture_day(audio: UploadFile = File(...), p: Principal = Depends(require("capture.create")),
+                      c: Container = Depends(container)) -> dict[str, Any]:
+    """Up to five minutes about many payments. Returns the entries heard; saves nothing. Keep one with ``POST /text``."""
+    return await day.listen(c, p, await _read_upload(audio, config.MAX_AUDIO_BYTES, "Recordings"))
 
 
 @router.post("/document", status_code=201)

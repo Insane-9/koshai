@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Sheet, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/overlay";
 import { Page, PageHeader } from "@/components/ui/page";
 import { useCapture } from "@/components/voice/capture-context";
+import { DaySheet } from "@/components/voice/day-sheet";
 import { DraftCard } from "@/components/voice/draft-card";
 import { api, errorMessage } from "@/lib/api";
 import { captureApi, type Draft } from "@/lib/capture";
@@ -115,6 +116,7 @@ function CaptureInbox() {
   const params = useSearchParams();
   const tab = params.get("tab") ?? "review";
   const openId = params.get("draft");
+  const [day, setDay] = useState(false);
   const [composeHandled, setComposeHandled] = useState(false);
 
   const drafts = useQuery({
@@ -150,7 +152,10 @@ function CaptureInbox() {
         eyebrow="Inbox"
         title="Capture"
         description="Everything you have said, typed, photographed or forwarded — waiting as drafts until you confirm. Nothing reaches the ledger on its own."
-        actions={can("capture.create") ? <Button variant="accent" icon={<Plus className="h-4 w-4" />} onClick={() => capture.open()}>New capture</Button> : undefined}
+        actions={can("capture.create") ? <>
+          {session?.ai_provider === "sarvam" && <Button icon={<Mic className="h-4 w-4" />} onClick={() => setDay(true)}>Tell your whole day</Button>}
+          <Button variant="accent" icon={<Plus className="h-4 w-4" />} onClick={() => capture.open()}>New capture</Button>
+        </> : undefined}
       />
 
       {session?.ai_provider === "offline" && (
@@ -192,6 +197,8 @@ function CaptureInbox() {
         ))}
         <TabsContent value="vocabulary" className="pt-5 outline-none"><Vocabulary /></TabsContent>
       </Tabs>
+
+      {day && <DaySheet onClose={() => setDay(false)} />}
 
       <Sheet open={Boolean(openId)} onOpenChange={(open) => !open && setParam("draft", null)} width="lg" title="Review capture"
         description={opened.data ? `${titleCase(opened.data.source)} · ${relativeTime(opened.data.created_at)}${opened.data.created_by_name ? ` · ${opened.data.created_by_name}` : ""}` : undefined}>

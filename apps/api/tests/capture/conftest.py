@@ -13,6 +13,7 @@ from koshai.ai.gateway import (
     AIError,
     ChatResult,
     Decision,
+    Dictation,
     ExtractionResult,
     SpeechAudio,
     Transcript,
@@ -64,6 +65,7 @@ class FakeGateway:
     def __init__(self) -> None:
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.transcript: Transcript | AIError = Transcript("Paid AWS 12,500 from HDFC card", "en-IN", 0.97, "req_1")
+        self.dictation: Dictation | AIError = Dictation("", "")
         self.decision: Decision | AIError | None = None
         self.chat_output: dict[str, Any] | AIError | None = None
         self.extraction: dict[str, Any] | AIError | None = None
@@ -86,6 +88,19 @@ class FakeGateway:
         if isinstance(self.transcript, AIError):
             raise self.transcript
         return self.transcript
+
+    async def dictate(self, audio: bytes, *, mime: str, seconds: float, output_rules: str | None = None,
+                      vocabulary: list[str] | None = None) -> Dictation:
+        self.calls.append(("dictate", {"seconds": seconds, "mime": mime, "rules": output_rules, "vocabulary": vocabulary}))
+        self._use("dictate", "dictate-v1", audio_ms=int(seconds * 1000))
+        if isinstance(self.dictation, AIError):
+            raise self.dictation
+        return self.dictation
+
+    async def translate(self, text: str, *, target: str, source: str = "en-IN") -> str:
+        self.calls.append(("translate_out", {"text": text, "to": target}))
+        self._use("translate", "mayura:v1", characters=len(text))
+        return self.translations.get("out", f"«{target}» {text}")
 
     async def speak(self, text: str, *, language: str = "en-IN", voice: str | None = None) -> SpeechAudio:
         self.calls.append(("speak", {"text": text, "language": language}))
@@ -119,7 +134,7 @@ class FakeGateway:
     def _translation(self, messages: list[Any]) -> ChatResult:
         """A scripted sentence, or for Mira's replies the same words with a marker in front."""
         text = messages[1].content.split(">>>", 1)[1].rsplit("<<<", 1)[0].strip()
-        reply = next((n for n in ("Bengali", "Tamil", "Telugu", "Marathi") if f"spoken {n}" in messages[0].content), None)
+        reply = next((n for n in ("Bengali", "Tamil", "Telugu", "Marathi", "Gujarati", "Kannada", "Malayalam", "Punjabi", "Odia") if f"spoken {n}" in messages[0].content), None)
         self.calls.append(("translate", {"text": text, "to": reply or "English"}))
         self._use("chat", "sarvam-105b", input_tokens=100, output_tokens=20)
         out = self.translations.get(text) or (f"«{reply[:2].lower()}» {text}" if reply else None)

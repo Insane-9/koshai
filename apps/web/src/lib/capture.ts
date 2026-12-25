@@ -62,7 +62,7 @@ export interface DraftPatch {
 
 export interface Readback { text: string; language: string; audio_base64: string | null; mime: string | null }
 
-function clientId(): string {
+export function clientId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
@@ -76,6 +76,12 @@ export const captureApi = {
     form.append("client_id", clientId());
     if (language) form.append("language", language);
     return api.upload<Draft>("/capture/voice", form);
+  },
+  /** Up to five minutes about many payments. Saves nothing: it answers with the entries it heard. */
+  day: (audio: Blob) => {
+    const form = new FormData();
+    form.append("audio", audio, "day");
+    return api.upload<{ transcript: string; entries: { text: string; sure: boolean }[] }>("/capture/day", form);
   },
   document: (file: File) => {
     const form = new FormData();
