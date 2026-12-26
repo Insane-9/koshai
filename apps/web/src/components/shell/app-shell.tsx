@@ -57,7 +57,7 @@ function NavLink({ item, active, collapsed, peek = false, count, onNavigate }: {
         collapsed && "px-[13.5px]", // the icon sits in the same spot with and without its label
       )}
     >
-      {active && !collapsed && <span className="absolute -left-3 h-4 w-[3px] rounded-r-full bg-accent" aria-hidden="true" />}
+      {active && !collapsed && <span className="absolute -left-3 [.border-l_&]:-left-[10px] h-4 w-[3px] rounded-r-full bg-accent" aria-hidden="true" />}
       <item.icon className={cn("h-[17px] w-[17px] shrink-0", active ? "text-accent" : "text-ink-3 group-hover:text-ink-2")} strokeWidth={1.9} />
       {!narrow && <span className="truncate">{item.label}</span>}
       {count > 0 && (
@@ -102,15 +102,15 @@ function Sidebar({ collapsed, peek = false, onToggle, onNavigate, mobile = false
       )}
       <div className={cn("min-h-0 flex-1 space-y-2 overflow-y-auto pb-4 pt-2", collapsed ? "px-2" : "px-3")}>
         {groups.map((group) => (
-          <div key={group.label ?? "main"}>
+          <div key={group.label ?? "main"} className={cn(!collapsed && group.label && "border-t border-line pt-2")}>
             {group.label && !collapsed && (
               <button type="button" aria-expanded={isOpen(group)} onClick={() => setOpened((o) => ({ ...o, [group.label!]: !isOpen(group) }))}
-                className="flex h-9 w-full items-center justify-between rounded-[9px] px-2.5 text-[13.5px] font-medium text-ink-2 hover:bg-surface/70 hover:text-ink">
-                {group.label}<ChevronDown className={cn("h-4 w-4 text-ink-3 transition-transform", isOpen(group) && "rotate-180")} aria-hidden="true" />
+                className="flex h-8 w-full items-center justify-between rounded-[9px] px-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3 hover:bg-surface/70 hover:text-ink">
+                {group.label}<ChevronDown className={cn("h-3.5 w-3.5 transition-transform", isOpen(group) && "rotate-180")} aria-hidden="true" />
               </button>
             )}
             {group.label && collapsed && <div className="mx-2 mb-2 h-px bg-line" />}
-            <div className={cn("space-y-0.5", !collapsed && !isOpen(group) && "hidden")}>
+            <div className={cn("space-y-0.5", !collapsed && !isOpen(group) && "hidden", !collapsed && group.label && "ml-[18px] border-l border-line-strong pl-2")}>
               {group.items.map((item) => (
                 <NavLink key={item.href} item={item} active={current === item.href} collapsed={collapsed} peek={peek} onNavigate={onNavigate}
                   count={item.badge === "drafts" ? badges.drafts : item.badge === "approvals" ? badges.approvals : item.badge === "reminders" ? reminders.data?.due ?? 0 : 0} />
