@@ -160,7 +160,7 @@ async def test_calls_are_limited_counted_and_keep_the_key_on_the_server(world, c
             return httpx.Response(200, json={"url": "wss://apps.sarvam.ai/x", "reference_id": "r1"})
 
     s = container.settings
-    for name, value in {"sarvam_api_key": SecretStr("test-key"), "sarvam_talk_org": "o", "sarvam_talk_workspace": "w", "sarvam_talk_agent": "a"}.items():
+    for name, value in {"sarvam_api_key": SecretStr("general-key"), "sarvam_talk_key": SecretStr("test-key"), "sarvam_talk_org": "o", "sarvam_talk_workspace": "w", "sarvam_talk_agent": "a"}.items():
         monkeypatch.setattr(s, name, value)
     monkeypatch.setattr(type(container.ai), "provider", "sarvam", raising=False)
     monkeypatch.setattr(talks.httpx, "AsyncClient", Sarvam)
@@ -171,7 +171,7 @@ async def test_calls_are_limited_counted_and_keep_the_key_on_the_server(world, c
         assert got["url"] == "wss://apps.sarvam.ai/x" and got["language_name"] == "Tamil"
         assert got["variables"]["amount_due"].startswith("₹5,000") and "test-key" not in str(got)
     assert code(await them.call("POST", "/call", ask, status=409)) == "too_many_calls"
-    assert len(asked) == 3 and all("/orgs/o/workspaces/w/apps/a/url" in u for u, _ in asked)
+    assert len(asked) == 3 and all("/orgs/o/workspaces/w/apps/a/url" in u and k == "test-key" for u, k in asked)
     assert container.spend.spent - before == 3 * 3 * 3_500_000
     assert (await them.call("GET", "/session"))["voice"] is False
 

@@ -294,7 +294,7 @@ async def _remind_owner(tx: Tx, talk: dict[str, Any], on: date) -> None:
 
 def voice_ready(c: Container) -> bool:
     s = c.settings
-    return bool(c.ai.provider == "sarvam" and s.sarvam_api_key and s.sarvam_talk_org and s.sarvam_talk_workspace and s.sarvam_talk_agent
+    return bool(c.ai.provider == "sarvam" and s.sarvam_talk_key and s.sarvam_talk_org and s.sarvam_talk_workspace and s.sarvam_talk_agent
                 and not c.spend.paused)
 
 
@@ -311,12 +311,12 @@ async def start_call(c: Container, secret: str | None, language: str, *, ip: str
         await tx.execute("UPDATE payment_talks SET calls = calls + 1 WHERE org_id = app.current_org() AND id = %(i)s", {"i": talk_id})
         known = _public(c, talk)
     s = c.settings
-    assert s.sarvam_api_key is not None
+    assert s.sarvam_talk_key is not None
     url = (f"{s.sarvam_agents_url.rstrip('/')}/orgs/{s.sarvam_talk_org}/workspaces/{s.sarvam_talk_workspace}"
            f"/apps/{s.sarvam_talk_agent}/url")
     try:
         async with httpx.AsyncClient(timeout=15) as client:
-            r = await client.get(url, params={"interaction_type": "call"}, headers={"X-API-Key": s.sarvam_api_key.get_secret_value()})
+            r = await client.get(url, params={"interaction_type": "call"}, headers={"X-API-Key": s.sarvam_talk_key.get_secret_value()})
         data = r.json() if r.is_success else {}
     except (httpx.HTTPError, ValueError):
         data = {}

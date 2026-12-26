@@ -64,6 +64,8 @@ services:
         sync: false
       - key: KOSHAI_SARVAM_TALK_AGENT
         sync: false
+      - key: KOSHAI_SARVAM_TALK_KEY
+        sync: false
       - key: KOSHAI_GOOGLE_CLIENT_ID
         sync: false
       - key: KOSHAI_GOOGLE_CLIENT_SECRET

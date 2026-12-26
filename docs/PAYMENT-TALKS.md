@@ -8,17 +8,20 @@ with no setup and costs nothing. An optional note from the founder is translated
 
 With a Sarvam Voice Agent, the page also offers **Talk to Mira**. The call runs in the browser, so no phone number is needed.
 
-1. Sign in at <https://indus.sarvam.ai/samvaad> and create an agent. Give it the instructions below.
-2. Copy the organisation, workspace and agent IDs. They are in the address of the agent's page.
-3. Set these on the API and restart it:
+1. Sign in at <https://indus.sarvam.ai/samvaad>, create an agent, add the variables and instructions below, and **commit** it.
+2. Copy the agent ID from the agent's menu. The organisation and workspace IDs are on **Settings > API Key**.
+3. On that same page create an API key. Voice Agents refuses the key used for Sarvam's other services.
+4. Useful settings: maximum call length 3 minutes, a nudge after 12 quiet seconds, background sound and voicemail off.
+5. Set these on the API and restart it:
 
    ```
    KOSHAI_SARVAM_TALK_ORG=
    KOSHAI_SARVAM_TALK_WORKSPACE=
    KOSHAI_SARVAM_TALK_AGENT=
+   KOSHAI_SARVAM_TALK_KEY=
    ```
 
-The API key must belong to the same organisation. If any of the three is empty, the button does not appear.
+If any of the four is empty, the button does not appear.
 
 ### Variables the agent receives
 
@@ -45,4 +48,5 @@ customer's own invoice. Nothing else from the books is sent.
 What Mira hears only fills in the form. The customer checks it and presses the button, so a misheard date is never saved.
 The API key stays on the server: the browser gets a one-use address.
 
-**Not tested yet:** a real call against a live agent. The tests use a stand-in for Sarvam's side of the call.
+A real call was tested on 26 December 2026, in English: the customer said a date and it was filled in. `e2e/talk_live.mjs` repeats it and
+spends credits. Other languages have not been tried in a real call; `e2e/talk.mjs` uses a stand-in and costs nothing.

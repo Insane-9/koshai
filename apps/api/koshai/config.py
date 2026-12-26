@@ -119,6 +119,7 @@ class Settings(BaseSettings):
     sarvam_talk_org: str = ""
     sarvam_talk_workspace: str = ""
     sarvam_talk_agent: str = ""
+    sarvam_talk_key: SecretStr | None = None  # Voice Agents has its own key and refuses the one above
     sarvam_stop_at_percent: int = Field(default=80, ge=1, le=100)  # stop calling Sarvam at this share of the credits
     operator_emails: list[str] = Field(default_factory=list)  # who may change the credits on a hosted server: ["you@example.in"]
     sarvam_spent_before_inr: float = Field(default=0, ge=0)  # used elsewhere on the same key

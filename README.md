@@ -93,6 +93,7 @@ If you already have Tally and an accountant you are happy with, one of those too
 | 🧠 **Sarvam 105B** and **105B Conversations** | Understands requests and writes answers; you pick which in the app |
 | ⚡ **Sarvam Prism** | Quick yes-or-no style decisions |
 | 📄 **Sarvam Vision** (Document AI) | Reads bills and receipts |
+| 📞 **Voice Agents** | Lets a late customer talk to Mira from a payment link, and fills in the day they say |
 | 🌐 **Mayura** | Carries notes between a founder and a customer who speak different languages |
 
 The models listen, read and suggest. Plain code does every sum, and nothing is recorded until you say yes.
@@ -176,6 +177,7 @@ node e2e/guide.mjs                          # the public guide: search, and ever
 node e2e/header.mjs                         # phones: every top-bar button stays on screen
 node e2e/cash.mjs                           # the cash plan
 node e2e/talk.mjs                           # payment links, as founder and as customer
+node e2e/talk_live.mjs --mic customer.wav   # one real call to the voice agent: spends about ₹4
 node e2e/credits.mjs                        # credit panel and model selector: needs a key, spends nothing
 node e2e/live.mjs --clip speech.wav         # real Sarvam voice and layout: spends about 40 paise
 node e2e/transitions.mjs                    # every clickable, page, tab and overlay animates
@@ -184,7 +186,7 @@ KOSHAI_WEB_URL=http://localhost:3000 node e2e/responsive_matrix.mjs
 ```
 
 Status on 26 Dec 2026: 1,604 backend tests and 132 web tests pass; ruff, type-check, lint and the production build are clean.
-Every browser suite passes except `live.mjs`, which spends credits and was not re-run.
+Every browser suite passes except `live.mjs`, which spends credits and was not re-run. `talk_live.mjs`, a real voice agent call, passes.
 
 ---
 
@@ -240,7 +242,6 @@ Deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) · Payment links: [docs/PAY
 ## 🚧 Not built yet
 
 **Needs credentials, a vendor or a human.** These fail closed until configured:
-- A real call between a customer and a Sarvam Voice Agent (tested against a stand-in).
 - Sign in with Google, Microsoft or Razorpay needs a one-time registration ([docs/CONNECT.md](docs/CONNECT.md)). Tested only against practice providers so far.
 - Automatic bank feeds, automatic card feeds and Zoho Books live sync are not available; the app says what to use instead.
 - Aadhaar eSign provider, NBFC lending partner, card-issuer feeds.
