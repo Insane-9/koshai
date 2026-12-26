@@ -57,6 +57,7 @@ function NavLink({ item, active, collapsed, peek = false, count, onNavigate }: {
         collapsed && "px-[13.5px]", // the icon sits in the same spot with and without its label
       )}
     >
+      {/* The marker sits on the panel's edge, or on the group's line when the page is inside a group. */}
       {active && !collapsed && <span className="absolute -left-3 [.border-l_&]:-left-[10px] h-4 w-[3px] rounded-r-full bg-accent" aria-hidden="true" />}
       <item.icon className={cn("h-[17px] w-[17px] shrink-0", active ? "text-accent" : "text-ink-3 group-hover:text-ink-2")} strokeWidth={1.9} />
       {!narrow && <span className="truncate">{item.label}</span>}

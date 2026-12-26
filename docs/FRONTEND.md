@@ -54,6 +54,11 @@ fields ease between states and give when pressed from global CSS, so do not add 
 Overlays use `animate-pop` / `animate-pop-out`. A custom overlay that may be unmounted at once needs
 `<Leaving />` (`ui/leaving.tsx`) inside it, or it will vanish without a closing animation.
 
+**Side panel.** Collapsed, it opens over the page while a mouse is on it and closes when the mouse leaves; "Keep open" pins
+it. Rows must stay in the same place in both states, so a click never lands on something that moved. It has no tooltips:
+the names appear when it opens, and each icon has an `aria-label` for screen readers. Groups are small headings with their
+pages indented under a line. `e2e/sidebar.mjs` checks this.
+
 **Customisable dashboards.** Pass `<Dashboard id name widgets>` a list of widgets (id, title, aliases,
 size, `render`). Layout, chat, preview and versions come with it. Never put a critical warning or an
 "Unverified" badge in a widget of its own: people can hide widgets. The layout agent must stay free of
@@ -175,7 +180,12 @@ node e2e/compliance.mjs   # compliance profile, mark a filing done, hire/turnove
 node e2e/features.mjs --api-log <file with the API's stdout>    # tour of every area: payroll run → payslip → bank file → paid,
                           # claim + advance, copilot (incl. injection refused) + brief PDF, all reports, audit, settings,
                           # integrations, workflow draft → enable, a 2nd member approving the founder's entry, sign-in hardening
+node e2e/sidebar.mjs      # collapsed side panel: opens under the mouse, shifts nothing, stays open when pinned
+node e2e/cowork.mjs --api-log <file with the API's stdout>      # assistant keys for one person and a team, reminders
+node e2e/talk.mjs         # payment links, calls and voice notes, with stand-ins (free)
 ```
+
+These spend Sarvam credits, so run them by hand: `live.mjs`, `talk_live.mjs`, `voice_note_live.mjs`.
 
 Run the full set against a fresh database (`scripts/dev.py --data-dir <empty dir>`) before calling a change done.
 
