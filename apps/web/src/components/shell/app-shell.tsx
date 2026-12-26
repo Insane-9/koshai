@@ -45,11 +45,12 @@ function useBadges(enabled: { drafts: boolean; approvals: boolean }) {
 
 function NavLink({ item, active, collapsed, peek = false, count, onNavigate }: { item: NavItem; active: boolean; collapsed: boolean; peek?: boolean; count: number; onNavigate?: () => void }) {
   const narrow = collapsed && !peek;
-  const link = (
+  return (
     <Link
       href={item.href}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
+      aria-label={narrow ? item.label : undefined}
       className={cn(
         "group relative flex h-9 items-center gap-3 rounded-[9px] px-2.5 text-[13.5px] font-medium transition-colors",
         active ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-ink-2 hover:bg-surface/70 hover:text-ink",
@@ -66,7 +67,6 @@ function NavLink({ item, active, collapsed, peek = false, count, onNavigate }: {
       )}
     </Link>
   );
-  return collapsed ? <Tooltip content={item.label} side="right" off={peek}>{link}</Tooltip> : link;
 }
 
 /** "peek" is a collapsed sidebar opened by the pointer: the same rows in the same places, with their names. */

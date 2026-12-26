@@ -22,6 +22,7 @@ try {
   await page.waitForTimeout(500);
   check((await width()) === 60, "collapsing works although the pointer is still on it");
   await away();
+  check((await nav.getByRole("link", { name: "Cash plan", exact: true }).count()) === 1, "closed, each icon still has a name for screen readers");
   const icon = await home.locator("svg").boundingBox();
   const left = await main();
   await shot(page, "sidebar-closed");
@@ -31,6 +32,7 @@ try {
   check((await width()) === 244, "it opens under the pointer");
   check((await main()) === left, "the page behind does not move");
   check(Math.abs(now.x - icon.x) < 1.5 && Math.abs(now.y - icon.y) < 1.5, `the icons stay where they were (${now.x - icon.x}, ${now.y - icon.y})`);
+  check((await page.getByRole("tooltip").count()) === 0, "no pop-up names over it");
   await shot(page, "sidebar-hover");
   await away();
   check((await width()) === 60, "it closes when the pointer leaves");
