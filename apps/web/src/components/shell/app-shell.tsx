@@ -95,11 +95,9 @@ function Sidebar({ collapsed, peek = false, onToggle, onNavigate, mobile = false
       </div>
       {collapsed && onToggle && (
         <div className="shrink-0 px-2 pb-1">
-          <Tooltip content="Keep the sidebar open" side="right" off={peek}>
-            <button type="button" onClick={onToggle} className="flex h-9 w-full items-center gap-3 rounded-[9px] border border-line bg-surface px-[13px] text-[13px] font-medium text-ink-2 shadow-sm hover:text-ink" aria-label="Expand sidebar">
-              <PanelLeftOpen className="h-4 w-4 shrink-0" />{peek && <span className="truncate">Keep open</span>}
-            </button>
-          </Tooltip>
+          <button type="button" onClick={onToggle} className="flex h-9 w-full items-center gap-3 rounded-[9px] border border-line bg-surface px-[13px] text-[13px] font-medium text-ink-2 shadow-sm hover:text-ink" aria-label="Expand sidebar">
+            <PanelLeftOpen className="h-4 w-4 shrink-0" />{peek && <span className="truncate">Keep open</span>}
+          </button>
         </div>
       )}
       <div className={cn("min-h-0 flex-1 space-y-2 overflow-y-auto pb-4 pt-2", collapsed ? "px-2" : "px-3")}>
