@@ -4,6 +4,20 @@ A founder opens an unpaid invoice, presses **Ask when they will pay**, and sends
 account, in one of eleven languages, and picks a day. The answer shows beside the invoice and in the cash plan. This works
 with no setup and costs nothing. An optional note from the founder is translated by Sarvam's Mayura (₹2 per 1,000 characters).
 
+## Optional: your own voice, in the customer's language
+
+After making the link, press record and speak for 3 to 30 seconds. If the customer's page is in another language, Sarvam's
+**Content Studio** dubs the note: the same words, in your voice, in theirs.
+
+- **You hear it first.** KoshAI shows what the dub says in English, and the customer hears nothing until you approve it.
+- The page tells the customer that AI translated the voice, and lets them play your original.
+- If you both use the same language, nothing is dubbed and it is free.
+- A dub costs about ₹40 a minute, so ₹2 to ₹20 a note. Each workspace gets 5 a day. No extra key is needed.
+- It takes one to two minutes. In four real tests on 26 December 2026 (English to Hindi) the amounts and dates came out right. Other
+  languages have not been tried, which is why the approval step cannot be skipped.
+- The recording is sent to Sarvam, which offers no way to delete a dubbing job from outside. Removing a note here takes it off the
+  customer's page, but not from Sarvam.
+
 ## Optional: the customer can talk instead
 
 With a Sarvam Voice Agent, the page also offers **Talk to Mira**. The call runs in the browser, so no phone number is needed.

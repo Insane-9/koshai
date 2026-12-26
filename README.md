@@ -94,6 +94,8 @@ If you already have Tally and an accountant you are happy with, one of those too
 | ⚡ **Sarvam Prism** | Quick yes-or-no style decisions |
 | 📄 **Sarvam Vision** (Document AI) | Reads bills and receipts |
 | 📞 **Voice Agents** | Lets a late customer talk to Mira from a payment link, and fills in the day they say |
+| 🎬 **Content Studio** | Puts your own recorded voice into your customer's language on a payment link, after you have heard and approved it |
+| 🤝 **Cowork** | A connector for your work agent: ask who is holding an approval, what is overdue, what is left before month end. It can remind, never approve or pay. Tested on our side; a full run inside Cowork is still to come. [Set it up](docs/COWORK.md) |
 | 🌐 **Mayura** | Carries notes between a founder and a customer who speak different languages |
 
 The models listen, read and suggest. Plain code does every sum, and nothing is recorded until you say yes.
@@ -235,7 +237,8 @@ pass through the same rules. That endpoint sees the request and card names, and 
 
 Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Engineering rules: [docs/ENGINEERING.md](docs/ENGINEERING.md) ·
 Frontend: [docs/FRONTEND.md](docs/FRONTEND.md) · Security: [docs/SECURITY.md](docs/SECURITY.md) · Plugins: [docs/PLUGINS.md](docs/PLUGINS.md) ·
-Deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) · Payment links: [docs/PAYMENT-TALKS.md](docs/PAYMENT-TALKS.md)
+Deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) · Payment links: [docs/PAYMENT-TALKS.md](docs/PAYMENT-TALKS.md) ·
+Cowork: [docs/COWORK.md](docs/COWORK.md)
 
 ---
 

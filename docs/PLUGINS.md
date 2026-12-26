@@ -194,6 +194,7 @@ The reference implementation is `koshai.modules.platform.plugins.sign` / `verify
 
 | Tool | Scope | Input (all bounded; unknown fields rejected) |
 |---|---|---|
+| `who_am_i` | any key | — whose key it is, their role, and whether one person or a team runs the workspace |
 | `get_trial_balance` | `ledger.read` | `as_of?` date, `entity_id?` |
 | `get_profit_and_loss` | `ledger.read` | `date_from`, `date_to`, `entity_id?` |
 | `get_balance_sheet` | `ledger.read` | `as_of?`, `entity_id?` |
@@ -202,10 +203,19 @@ The reference implementation is `koshai.modules.platform.plugins.sign` / `verify
 | `get_journal_entry` | `ledger.read` | `entry_id` |
 | `verify_ledger` | `ledger.read` | — |
 | `search_accounts` | `ledger.read` | `query` (1–60), `limit` 1–50 |
-| `list_pending_approvals` | `approvals.read` | `limit` 1–100 |
+| `get_month_end_checklist` | `ledger.read` | `month?` (`YYYY-MM`; otherwise the oldest open month) |
+| `list_money_to_collect` | `commerce.read` | `entity_id?`, `limit` |
+| `list_bills_to_pay` | `commerce.read` | `entity_id?`, `limit` |
+| `list_pending_approvals` | `approvals.read` | `limit` 1–100 — each with who it waits on and for how many days |
+| `get_approval` | `approvals.read` | `request_id` |
+| `remind_approver` | `approvals.read` | `request_id`, `note?` — a notice inside KoshAI, at most one per request every 20 hours |
 | `create_capture_draft` | `capture.create` | `text` (1–2000), `idempotency_key?` — creates a **draft** for review; nothing is posted |
 
 No tool approves, posts, pays, or changes bank details, members, roles or settings.
+
+**A person's own key.** Besides plugin keys, each person can make one *assistant* key in **Settings > Assistant**
+(`/api/v1/platform/assistant`). It acts as that person, holds only read, reminder and draft permissions their role already has, and lasts
+90 days. Using it with Sarvam Cowork: [COWORK.md](COWORK.md).
 
 ## 5. Workflows and plugins
 

@@ -114,7 +114,7 @@ server-side sessions give *immediate* revocation — which incident containment 
 | Inbound webhooks | Verify before parsing: HMAC over the raw bytes with the connector's encrypted secret; a bad signature is a security event and the body is never parsed. Transactional de-duplication (event id recorded in the same commit as its effect, under an advisory lock); object state only moves forward, so late events are recorded as `stale`. Formats below. | `modules/connectors/webhooks.py` |
 | Inbound mail relay | `POST /inbound/email` with `X-Kosh-Mailbox: <mailbox uuid>`, `X-Kosh-Timestamp: <unix>`, `X-Kosh-Signature: sha256=<hex HMAC-SHA256(secret, "<ts>." + raw MIME)>`; 300 s window, per-mailbox rate limit, exact replays answered without re-processing | `modules/mail` |
 | Outbound webhooks | Signed; SSRF defence (https only, no private/loopback/link-local/metadata addresses, connect to the vetted IP, no redirects) | `modules/platform` |
-| Plugins / MCP | Out-of-process; a scoped API key in, one registered endpoint out; tenant RLS applies to every call; no tool can post or approve | `modules/platform` |
+| Plugins / MCP | Out-of-process; a scoped API key in, one registered endpoint out; tenant RLS applies to every call; no tool can post or approve. A person's own assistant key (Sarvam Cowork) needs step-up to make, is cut down to read, remind and draft within their role, lasts 90 days, and teammates get one only if the owner allows it | `modules/platform` |
 | XSS | React escapes all API data; `dangerouslySetInnerHTML` is banned by lint (one nonce'd constant script excepted); CSP: nonce-only scripts with `strict-dynamic`, `connect-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`, `form-action 'self'` | `apps/web/src/proxy.ts`, `eslint.config.mjs` |
 | Clickjacking / MIME sniffing / referrer leaks | `X-Frame-Options: DENY`, `nosniff`, strict referrer policy, COOP, a locked-down Permissions-Policy (microphone for push-to-talk only) | `next.config.ts`, `main.py` |
 | Offline cache | The service worker never intercepts `/api/`; nothing financial is written to Cache Storage; logout clears site data | `apps/web/public/sw.js` |
@@ -216,3 +216,7 @@ These are stated plainly so nobody assumes more than exists.
     never figures. Requests the built-in rules cannot read go to Sarvam with the card names. Layouts survive sign-out on purpose and do not follow the person to another device.
 15. **Reminder titles are plain text in the database**, visible only to their owner (private row-level security)
     and never sent to a model. They also appear in that person's in-app notifications.
+16. **Voice notes on payment links are dubbed by Sarvam Content Studio**, which has no call to delete a job, so the
+    recording stays there. The Sarvam key goes only to Sarvam's API; sound moves through storage addresses checked against a short
+    host list. The owner must approve a dub before the customer can hear it.
+17. **What an assistant reads leaves KoshAI.** Answers given to Sarvam Cowork are kept in that chat, outside KoshAI's control.
