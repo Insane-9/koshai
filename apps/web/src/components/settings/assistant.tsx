@@ -83,10 +83,10 @@ export function AssistantTab() {
           <CardHeader title="Finish in Cowork" />
           <CardBody>
             <ol className="space-y-5 text-sm text-ink-2">
-              <li><p className="font-medium text-ink">1. Open Cowork and add your own connector</p>
+              <li><p className="font-medium text-ink">1. In Cowork, open Connectors and press “Add Custom MCP”</p>
                 <a href="https://indus.sarvam.ai" target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 font-medium text-accent hover:underline">Open Sarvam <ExternalLink className="h-3.5 w-3.5" /></a></li>
               <li><p className="font-medium text-ink">2. Name it KoshAI and paste this address</p><Copyable text={d.address} label="server address" onCopy={copy} /></li>
-              <li><p className="font-medium text-ink">3. For sign-in, pick “your own key” and paste this</p><Copyable text={fresh} label="key" onCopy={copy} />
+              <li><p className="font-medium text-ink">3. For Authentication, pick “API key: each person adds their own key”. When asked, paste this</p><Copyable text={fresh} label="key" onCopy={copy} />
                 <p className="mt-1 text-xs text-ink-3">Shown only now. Do not share it: it acts as you. Share the connector with your workspace, and each teammate adds their own key.</p></li>
               <li><p className="font-medium text-ink">4. Give your agent these instructions</p>
                 <Textarea aria-label="Instructions for the agent" readOnly rows={7} value={INSTRUCTIONS} className="mt-2 text-[13px]" onFocus={(e) => e.target.select()} />

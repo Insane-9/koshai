@@ -25,7 +25,8 @@ async function person(who, viewport) {
   const ctx = await browser.newContext({ viewport, locale: "en-IN", timezoneId: "Asia/Kolkata", permissions: ["clipboard-read", "clipboard-write"] });
   const p = await ctx.newPage();
   p.setDefaultTimeout(15_000);
-  p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource.*(401|403|404|409|410|422)/.test(m.text())) problems.push(`${who} console: ${m.text()}`); });
+  // Chrome sometimes moves a request to https, which localhost does not have.
+  p.on("console", (m) => { if (m.type() === "error" && !(BASE.startsWith("http://localhost") && m.text().includes("ERR_SSL_PROTOCOL_ERROR")) && !/Failed to load resource.*(401|403|404|409|410|422)/.test(m.text())) problems.push(`${who} console: ${m.text()}`); });
   p.on("pageerror", (e) => problems.push(`${who} pageerror: ${e.message}`));
   return p;
 }

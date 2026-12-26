@@ -76,7 +76,7 @@ export const GUIDE: Chapter[] = [
       tip: "Invitations go by email, which the free public site does not send yet.",
       open: { href: "/org", label: "Open Team" } },
     { id: "assistant", title: "Ask from Sarvam Cowork", gain: "Your own agent tells you what needs you today, alone or in a team.",
-      steps: ["Open “Settings”, then “Assistant”, and press “Connect my assistant”.", "In Cowork, add your own connector with the address, key and instructions shown.", "In a team, the owner first ticks “Let teammates connect their own assistant”. Each person then uses their own key and sees only what their role sees."],
+      steps: ["Open “Settings”, then “Assistant”, and press “Connect my assistant”.", "In Cowork, open “Connectors”, press “Add Custom MCP”, and use the address, key and instructions shown.", "In a team, the owner first ticks “Let teammates connect their own assistant”. Each person then uses their own key and sees only what their role sees."],
       say: ["What needs me today?", "Who is holding the rent approval?", "What is left before we can close November?"],
       tip: "It can read, remind someone once a day and write drafts. It cannot approve, post or pay. Ask these in Cowork, not to Mira.",
       open: { href: "/settings?tab=assistant", label: "Open Assistant" } },

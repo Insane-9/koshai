@@ -34,6 +34,8 @@
 1. **Say it. It is written.** Say what you paid or received. It goes into proper books after you say yes.
 2. **See trouble early.** Bills, salaries, taxes and customers, day by day, with the day your money runs short.
 3. **Get paid without the awkward call.** Send one link. Your customer picks the day they will pay, in their language.
+4. **Ask in your own voice, in their language.** Record 12 seconds in English and your customer hears *you*, in Hindi. You check the meaning before they hear it. *(Sarvam Content Studio)*
+5. **Ask what needs you today, without opening the app.** Alone: late customers, bills due, what is left before month end. In a team: who is holding an approval, and a reminder to them once you say yes. It can never approve or pay. *(Sarvam Cowork)*
 
 ## 📸 Inside the app
 

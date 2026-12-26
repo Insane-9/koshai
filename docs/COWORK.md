@@ -21,8 +21,8 @@ The agent **cannot approve, post or pay**. It gives a link to the right page in 
 ## Set it up
 
 1. In KoshAI open **Settings > Assistant** and press **Connect my assistant**. Your authenticator code is asked for.
-2. In [Cowork](https://indus.sarvam.ai), add your own connector. Name it KoshAI and paste the address shown.
-3. For sign-in choose **your own key** and paste the key. KoshAI shows it once.
+2. In [Cowork](https://indus.sarvam.ai), open **Connectors** and press **Add Custom MCP**. Name it KoshAI and paste the address shown.
+3. For Authentication choose **API key: each person adds their own key**, press **Add and Test**, and paste the key when asked. KoshAI shows it once.
 4. Create an agent, attach the connector, and paste the instructions KoshAI shows on the same page.
 5. Ask "What needs me today?"
 
