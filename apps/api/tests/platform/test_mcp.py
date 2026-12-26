@@ -10,7 +10,7 @@ from koshai.modules.platform import capabilities, mcp
 from tests.helpers import cr, dr
 
 LEDGER_TOOLS = {"get_trial_balance", "get_profit_and_loss", "get_balance_sheet", "get_cash_position",
-                "list_journal_entries", "get_journal_entry", "verify_ledger", "search_accounts"}
+                "list_journal_entries", "get_journal_entry", "verify_ledger", "search_accounts", "get_month_end_checklist", "who_am_i"}
 
 
 class Mcp:
@@ -66,7 +66,7 @@ async def test_mcp_handshake_and_scoped_tool_list(world, install_plugin):
     _, wide = await _plugin_mcp(world, install_plugin, founder, ["ledger.read", "approvals.read", "capture.create"],
                                 name="wide-plugin")
     assert {t["name"] for t in (await wide.rpc("tools/list"))[1]["result"]["tools"]} == \
-        LEDGER_TOOLS | {"list_pending_approvals", "create_capture_draft"}
+        LEDGER_TOOLS | {"list_pending_approvals", "get_approval", "remind_approver", "create_capture_draft"}
 
 
 async def test_tool_outputs_give_paise_formatted_amounts_and_fence_free_text(world, install_plugin):

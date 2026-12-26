@@ -70,7 +70,7 @@ export const NAV: NavGroup[] = [
 
 export const SECONDARY: NavItem[] = [
   { href: "/guide", label: "How to use KoshAI", icon: CircleHelp, permissions: [], keywords: "guide help docs manual tutorial" },
-  { href: "/settings", label: "Settings", icon: Settings, permissions: [], keywords: "profile password security theme" },
+  { href: "/settings", label: "Settings", icon: Settings, permissions: [], keywords: "profile password security theme assistant cowork agent mcp" },
 ];
 
 export const ENTITY_ICON = Building2;

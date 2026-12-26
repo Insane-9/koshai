@@ -11,8 +11,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from koshai.core.container import Container
 from koshai.core.db import Tx
-from koshai.core.deps import Principal, container, require, tenant_tx
-from koshai.modules.platform import catalogue, drafter, mcp, plugins, workflows
+from koshai.core.deps import Principal, container, org_principal, require, require_any, tenant_tx
+from koshai.core.errors import Unauthenticated
+from koshai.modules.platform import catalogue, cowork, drafter, mcp, plugins, workflows
 
 router = APIRouter(tags=["platform"])
 
@@ -322,6 +323,46 @@ async def get_delivery(delivery_id: uuid.UUID, p: Principal = Depends(require(PL
 async def replay_delivery(delivery_id: uuid.UUID, p: Principal = Depends(require(PLUGINS)),
                           tx: Tx = Depends(tenant_tx, scope="function")) -> dict[str, Any]:
     return await plugins.replay(tx, delivery_id)
+
+
+# ---------------------------------------------------------------------------------------
+# A person's own assistant in Sarvam Cowork. It comes in through /mcp below, with that person's key.
+# ---------------------------------------------------------------------------------------
+
+_MINE = cowork.SCOPES
+
+
+class TeammatesIn(_In):
+    allowed: bool
+
+
+def _person(p: Principal) -> Principal:
+    if p.session_id is None:
+        raise Unauthenticated("A key cannot make or change keys.")
+    return p
+
+
+@router.get("/platform/assistant")
+async def assistant_status(p: Principal = Depends(org_principal), c: Container = Depends(container)) -> dict[str, Any]:
+    return await cowork.status(c, _person(p))
+
+
+@router.post("/platform/assistant", status_code=201)
+async def assistant_connect(p: Principal = Depends(require_any(*_MINE, step_up=True)), c: Container = Depends(container)) -> dict[str, Any]:
+    """The key is in this reply and nowhere else."""
+    return await cowork.connect(c, _person(p))
+
+
+@router.delete("/platform/assistant", status_code=204)
+async def assistant_disconnect(p: Principal = Depends(org_principal), c: Container = Depends(container)) -> None:
+    await cowork.disconnect(c, _person(p))
+
+
+@router.put("/platform/assistant/teammates")
+async def assistant_teammates(body: TeammatesIn, p: Principal = Depends(require("trust.manage", step_up=True)),
+                              c: Container = Depends(container)) -> dict[str, Any]:
+    await cowork.allow_teammates(c, _person(p), body.allowed)
+    return await cowork.status(c, p)
 
 
 # ---------------------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, Check, Copy, Hourglass, LockKeyhole, ShieldCheck, Undo2, UserRoundCheck, X } from "lucide-react";
+import { BellRing, Ban, Check, Copy, Hourglass, LockKeyhole, ShieldCheck, Undo2, UserRoundCheck, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -228,6 +228,7 @@ export function RequestSheet({ requestId, onClose }: { requestId: string | null;
   const me = session?.user.id ?? "";
   const [dialog, setDialog] = useState<{ id: string; kind: DecisionKind | "withdraw" } | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [reminding, setReminding] = useState(false);
   const [withdrawBusy, setWithdrawBusy] = useState(false);
   const [withdrawError, setWithdrawError] = useState<string | null>(null);
 
@@ -338,6 +339,20 @@ export function RequestSheet({ requestId, onClose }: { requestId: string | null;
     }
   };
 
+  const remindThem = async () => {
+    if (!request) return;
+    setReminding(true);
+    try {
+      const { reminded } = await api.post<{ reminded: string[] }>(`/approvals/${request.id}/remind`, {});
+      toast.success(`Reminded ${names(reminded.map((name) => ({ name })))}`);
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "already_reminded") toast.info(error.message);
+      else toast.error(errorMessage(error));
+    } finally {
+      setReminding(false);
+    }
+  };
+
   const missing = detail.error instanceof ApiError && detail.error.status === 404;
   const openDialog = dialog && request && dialog.id === request.id ? dialog.kind : null;
   const shownNotice = notice && notice.id === requestId ? notice : null;
@@ -363,6 +378,7 @@ export function RequestSheet({ requestId, onClose }: { requestId: string | null;
             {alreadySigned ? "Your decision is recorded. " : ""}
             {waitingOn.length > 0 ? `Waiting on ${names(waitingOn)}.` : "Waiting for a decision."}
           </span>
+          {waitingOn.some((x) => x.id !== me) && <Button size="sm" className="shrink-0" icon={<BellRing className="h-3.5 w-3.5" />} loading={reminding} onClick={() => void remindThem()}>Remind</Button>}
         </p>
       )}
     </>

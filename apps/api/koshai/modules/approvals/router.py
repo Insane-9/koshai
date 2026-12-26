@@ -160,6 +160,16 @@ async def decide(request_id: uuid.UUID, body: DecisionIn, c: Container = Depends
     return await _detail(tx, request_id)
 
 
+class RemindIn(BaseModel):
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None
+
+
+@router.post("/approvals/{request_id}/remind")
+async def remind(request_id: uuid.UUID, body: RemindIn, p: Principal = Depends(require("approvals.read")),
+                 tx: Tx = Depends(tenant_tx, scope="function")) -> dict[str, Any]:
+    return await engine.remind(tx, p, request_id, body.note)
+
+
 @router.post("/approvals/{request_id}/cancel")
 async def cancel(request_id: uuid.UUID, p: Principal = Depends(require("approvals.read")),
                  tx: Tx = Depends(tenant_tx, scope="function")) -> dict[str, Any]:

@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { AboutTab } from "@/components/settings/about";
+import { AssistantTab } from "@/components/settings/assistant";
 import { ProfileTab } from "@/components/settings/profile";
 import { SecurityTab } from "@/components/settings/security";
 import { SessionsTab } from "@/components/settings/sessions";
@@ -13,6 +14,7 @@ const TABS = [
   { value: "profile", label: "Profile" },
   { value: "security", label: "Security" },
   { value: "sessions", label: "Sessions" },
+  { value: "assistant", label: "Assistant" },
   { value: "about", label: "About" },
 ] as const;
 type TabValue = (typeof TABS)[number]["value"];
@@ -40,6 +42,7 @@ function Settings() {
         <TabsContent value="profile" className="animate-rise outline-none"><ProfileTab /></TabsContent>
         <TabsContent value="security" className="animate-rise outline-none"><SecurityTab /></TabsContent>
         <TabsContent value="sessions" className="animate-rise outline-none"><SessionsTab /></TabsContent>
+        <TabsContent value="assistant" className="animate-rise outline-none"><AssistantTab /></TabsContent>
         <TabsContent value="about" className="animate-rise outline-none"><AboutTab /></TabsContent>
       </Tabs>
     </Page>

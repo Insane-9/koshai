@@ -52,6 +52,7 @@ DEFAULT_STEP: dict[str, Any] = {"mode": "any", "approvers": [{"type": "any_appro
 SENSITIVE_SUBJECTS = frozenset({"vendor_bank_change", "period_reopen", "payroll_run", "salary_advance"})
 DEFAULT_STEP_UP_THRESHOLD_MINOR = 10_000_000  # ₹1,00,000 — overridable per workspace (settings.step_up_threshold_minor)
 DEFAULT_ESCALATION_HOURS = 48
+REMIND_AGAIN_HOURS = 20
 
 
 def on_approved(subject_type: str) -> Callable[[Handler], Handler]:
@@ -538,6 +539,45 @@ async def reroute_for_departed(tx: Tx, user_id: uuid.UUID) -> int:
         await tx.audit("approval.rerouted", "approval_request", step["rid"],
                        {"departed": str(user_id), "now": [str(u) for u in remaining]})
     return len(steps)
+
+
+async def waiting_on(tx: Tx, request_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[dict[str, Any]]]:
+    """Who still has to sign the live step of each request."""
+    rows = await tx.fetch_all(
+        "SELECT s.request_id, u.id, u.full_name AS name, s.escalate_at FROM approval_steps s JOIN users u ON u.id = ANY (s.approver_ids) "
+        "WHERE s.org_id = app.current_org() AND s.status = 'active' AND s.request_id = ANY (%(r)s) AND NOT EXISTS ("
+        "  SELECT 1 FROM approval_decisions d WHERE d.step_id = s.id AND coalesce(d.on_behalf_of, d.decided_by) = u.id) "
+        "ORDER BY u.full_name", {"r": request_ids})
+    out: dict[uuid.UUID, list[dict[str, Any]]] = {}
+    for row in rows:
+        out.setdefault(row["request_id"], []).append(row)
+    return out
+
+
+async def remind(tx: Tx, p: Principal, request_id: uuid.UUID, note: str | None = None) -> dict[str, Any]:
+    """Tell whoever is holding a request that someone is waiting. Once a day per request, whoever asks."""
+    request = await tx.fetch_one(
+        "SELECT * FROM approval_requests WHERE org_id = app.current_org() AND id = %(i)s FOR UPDATE", {"i": request_id})
+    if request is None or not p.can_see_entity(request["entity_id"]):
+        raise NotFound("Approval request not found.")
+    if request["status"] != "pending":
+        raise Conflict(f"This request is already {request['status']}.", code="already_resolved")
+    if await tx.fetch_val("SELECT 1 FROM audit_log WHERE org_id = app.current_org() AND action = 'approval.reminded' "
+                          "AND subject_type = 'approval_request' AND subject_id = %(i)s AND at > now() - make_interval(hours => %(h)s) LIMIT 1",
+                          {"i": str(request_id), "h": REMIND_AGAIN_HOURS}):
+        raise Conflict("They were already reminded in the last day.", code="already_reminded")
+    people = [x for x in (await waiting_on(tx, [request_id])).get(request_id, []) if x["id"] != p.user_id]
+    if not people:
+        raise Conflict("This is waiting on you, not on someone else.", code="waiting_on_you")
+    title = f"{p.full_name} is waiting for your approval"
+    body = f"{request['title']}: {' '.join(note.split())}" if note and note.strip() else request["title"]
+    for person in people:
+        await tx.execute(
+            "INSERT INTO notifications (org_id, user_id, kind, severity, title, body, link) "
+            "VALUES (app.current_org(), %(u)s, 'approval.reminder', 'warning', %(t)s, %(b)s, %(l)s)",
+            {"u": person["id"], "t": title, "b": body[:500], "l": f"/approvals/{request_id}"})
+    await tx.audit("approval.reminded", "approval_request", request_id, {"people": [str(x["id"]) for x in people]})
+    return {"reminded": [x["name"] for x in people]}
 
 
 async def inbox(tx: Tx, p: Principal) -> list[dict[str, Any]]:
