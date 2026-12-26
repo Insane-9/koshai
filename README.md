@@ -97,7 +97,7 @@ If you already have Tally and an accountant you are happy with, one of those too
 | 📄 **Sarvam Vision** (Document AI) | Reads bills and receipts |
 | 📞 **Voice Agents** | Lets a late customer talk to Mira from a payment link, and fills in the day they say |
 | 🎬 **Content Studio** | Puts your own recorded voice into your customer's language on a payment link, after you have heard and approved it |
-| 🤝 **Cowork** | A connector for your work agent: ask who is holding an approval, what is overdue, what is left before month end. It can remind, never approve or pay. Tested on our side; a full run inside Cowork is still to come. [Set it up](docs/COWORK.md) |
+| 🤝 **Cowork** | A connector for your work agent: ask who is holding an approval, what is overdue, what is left before month end. It can remind, never approve or pay. Tried in Cowork on 26 December 2026. [Set it up](docs/COWORK.md) |
 | 🌐 **Mayura** | Carries notes between a founder and a customer who speak different languages |
 
 The models listen, read and suggest. Plain code does every sum, and nothing is recorded until you say yes.

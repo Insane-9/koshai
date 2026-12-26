@@ -86,12 +86,14 @@ export function AssistantTab() {
               <li><p className="font-medium text-ink">1. In Cowork, open Connectors and press “Add Custom MCP”</p>
                 <a href="https://indus.sarvam.ai" target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 font-medium text-accent hover:underline">Open Sarvam <ExternalLink className="h-3.5 w-3.5" /></a></li>
               <li><p className="font-medium text-ink">2. Name it KoshAI and paste this address</p><Copyable text={d.address} label="server address" onCopy={copy} /></li>
-              <li><p className="font-medium text-ink">3. For Authentication, pick “API key: each person adds their own key”. When asked, paste this</p><Copyable text={fresh} label="key" onCopy={copy} />
-                <p className="mt-1 text-xs text-ink-3">Shown only now. Do not share it: it acts as you. Share the connector with your workspace, and each teammate adds their own key.</p></li>
-              <li><p className="font-medium text-ink">4. Give your agent these instructions</p>
+              <li><p className="font-medium text-ink">3. For Authentication, pick “API key: one shared key for everyone” and paste this</p><Copyable text={fresh} label="key" onCopy={copy} />
+                <p className="mt-1 text-xs text-ink-3">Shown only now. It acts as you, so do not share this connector. Each teammate makes their own, with their own key.</p></li>
+              <li><p className="font-medium text-ink">4. Press “Add and Test” once</p>
+                <p className="mt-1 text-xs text-ink-3">Cowork can be slow. If it says it could not save, wait a minute and refresh before you try again: it is often there.</p></li>
+              <li><p className="font-medium text-ink">5. Give your agent these instructions, or paste them in a chat</p>
                 <Textarea aria-label="Instructions for the agent" readOnly rows={7} value={INSTRUCTIONS} className="mt-2 text-[13px]" onFocus={(e) => e.target.select()} />
                 <Button size="sm" className="mt-2" icon={<Copy className="h-4 w-4" />} onClick={() => void copy(INSTRUCTIONS, "Instructions copied")}>Copy instructions</Button></li>
-              <li><p className="font-medium text-ink">5. Ask: “What needs me today?”</p></li>
+              <li><p className="font-medium text-ink">6. Ask: “What needs me today?” If it offers KoshAI, press “Use”</p></li>
             </ol>
             <Button variant="primary" className="mt-5" onClick={() => setFresh(null)}>I have saved the key</Button>
           </CardBody>

@@ -3,8 +3,9 @@
 Cowork is Sarvam's place for work agents. With the KoshAI connector, an agent there can answer questions about your books
 and move approvals along, without anyone opening KoshAI first.
 
-**Status, 26 December 2026:** the connector, its keys and its limits are built and tested against KoshAI itself. A full run inside
-Cowork has not been done yet. Sarvam may review a new connector before it can be used.
+**Tested in Cowork on 26 December 2026.** The connector passed Sarvam's automatic security check. Asked "what needs me today" and "what is
+left before month end", the agent used seven KoshAI tools and its answer matched the books. That was a one-person workspace with nothing
+due. Reminders have been tested on KoshAI's side, not yet from a Cowork chat.
 
 ## What to ask
 
@@ -22,14 +23,18 @@ The agent **cannot approve, post or pay**. It gives a link to the right page in 
 
 1. In KoshAI open **Settings > Assistant** and press **Connect my assistant**. Your authenticator code is asked for.
 2. In [Cowork](https://indus.sarvam.ai), open **Connectors** and press **Add Custom MCP**. Name it KoshAI and paste the address shown.
-3. For Authentication choose **API key: each person adds their own key**, press **Add and Test**, and paste the key when asked. KoshAI shows it once.
+3. For Authentication choose **API key: one shared key for everyone**, paste the key, and press **Add and Test** once. KoshAI shows the key once.
+   Cowork can be slow: if it says it could not save, wait a minute and refresh before trying again.
 4. Create an agent, attach the connector, and paste the instructions KoshAI shows on the same page.
-5. Ask "What needs me today?"
+5. Ask "What needs me today?" If Cowork offers KoshAI, press **Use**.
 
 ## For a team
 
-An owner turns on **Let teammates connect their own assistant** in the same place. Share the connector with your Cowork
-workspace; **each person then adds their own key**. Do not use one shared key: everyone would act as the same person.
+An owner turns on **Let teammates connect their own assistant** in the same place. **Each person then makes their
+own connector with their own key, and does not share it**: whoever uses a shared connector acts as the person whose key is in it.
+
+Cowork also has a setting where each person adds their own key to one common connector. It would be neater, but on 26 December 2026 it
+reported our keys as rejected, and we have not found out why.
 
 - A key never sees more than its owner's role. A clerk's assistant cannot read what the clerk cannot.
 - Turning the setting off disconnects every teammate at once.
