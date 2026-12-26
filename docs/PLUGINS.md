@@ -173,7 +173,7 @@ The reference implementation is `koshai.modules.platform.plugins.sign` / `verify
 `POST /api/v1/mcp` speaks JSON-RPC 2.0 (MCP protocol versions `2025-06-18`, `2025-03-26`,
 `2024-11-05`; one request per POST, no batches).
 
-* **Auth:** `Authorization: Bearer ksk_…` only. Requests without a bearer key — including
+* **Auth:** `Authorization: Bearer ksk_…`, or the same key in `X-API-Key`. Requests without a key — including
   browser cookie sessions — get `401` with error `-32001`. Revoked or expired keys stop working
   on the next request.
 * **Methods:** `initialize`, `notifications/initialized` (→ `202`), `ping`, `tools/list`,

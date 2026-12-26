@@ -167,6 +167,16 @@ async def test_a_revoked_key_stops_working_at_once(world, install_plugin):
 
 
 @pytest.mark.security
+async def test_a_key_works_in_each_header_that_clients_use(world, install_plugin):
+    client = Mcp(world, (await install_plugin(await world.founder(), ["ledger.read"]))["api_key"])
+    body = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+    for headers in ({"Authorization": client.key}, {"X-API-Key": client.key}, {"Authorization": f"Bearer {client.key}"}):
+        assert (await client.client.post("/api/v1/mcp", json=body, headers=headers)).status_code == 200, list(headers)
+    for headers in ({"X-API-Key": "nonsense"}, {"X-API-Key": client.key[:-1] + "!"}, {"Authorization": "Basic " + client.key}, {}):
+        assert (await client.client.post("/api/v1/mcp", json=body, headers=headers)).status_code == 401, list(headers)
+
+
+@pytest.mark.security
 async def test_mcp_refuses_cookie_sessions_and_answers_with_json_rpc_errors(world, install_plugin):
     founder = await world.founder()
     r = await founder.post("/mcp", {"jsonrpc": "2.0", "id": 7, "method": "tools/list"})

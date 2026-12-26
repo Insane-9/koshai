@@ -1,6 +1,6 @@
 """Model Context Protocol server: JSON-RPC 2.0 over HTTP at ``POST /api/v1/mcp``.
 
-* **API keys only.** ``Authorization: Bearer ksk_…``. Cookie sessions are refused, so a page
+* **API keys only.** ``Authorization: Bearer ksk_…`` (or the key alone there, or in ``X-API-Key``). Cookie sessions are refused, so a page
   in a browser can never drive this endpoint with someone's session (it is also why main.py
   exempts the path from the Origin check: there is no ambient credential to abuse).
 * **Scoped.** ``tools/list`` shows only the tools the key's scopes allow; ``tools/call`` checks
@@ -429,14 +429,28 @@ def _error(rpc_id: Any, err: RpcError) -> Response:
     return _json({"jsonrpc": "2.0", "id": rpc_id, "error": error}, err.http, err.headers)
 
 
+def _key(request: Request) -> str | None:
+    """Clients differ in where they put a person's own key. All of these are explicit headers, so no browser session gets in."""
+    authorization = request.headers.get("authorization", "").strip()
+    scheme, _, rest = authorization.partition(" ")
+    if scheme.lower() == "bearer" and rest.strip():
+        return rest.strip()
+    for value in (authorization, request.headers.get("x-api-key", "").strip()):
+        if value.startswith("ksk_"):
+            return value
+    return None
+
+
 async def _authenticate(c: Container, request: Request) -> Principal:
     from koshai.modules.identity import service as identity
 
-    authorization = request.headers.get("authorization", "")
-    if not authorization.lower().startswith("bearer "):
+    key = _key(request)
+    if key is None:
+        # Names only, never values: enough to see how a client tried to sign in.
+        log.info("mcp.no_key", headers=sorted(request.headers.keys())[:40])
         raise RpcError(UNAUTHENTICATED, "The MCP endpoint accepts only a KoshAI API key (Authorization: Bearer ksk_…). "
                        "Browser sessions are not accepted.", http=401, headers={"WWW-Authenticate": "Bearer"})
-    principal = await identity.authenticate_api_key(c, authorization[7:].strip(), ip=client_ip(request),
+    principal = await identity.authenticate_api_key(c, key, ip=client_ip(request),
                                                     request_id=getattr(request.state, "request_id", None))
     if principal is None or principal.api_key_id is None or principal.org_id is None:
         raise RpcError(UNAUTHENTICATED, "Invalid, expired or revoked API key.", http=401,
