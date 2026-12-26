@@ -81,6 +81,7 @@ async def create(c: Container, p: Principal, talk_id: uuid.UUID, data: bytes, sp
             if int(today or 0) >= DUBS_A_DAY:
                 raise RateLimited(f"{DUBS_A_DAY} notes a day can be put into another language. Please try tomorrow, or record it in "
                                   "your customer's language.", code="dubs_used_up")
+        # A link has one note at a time. The old one goes first, so the customer can never hear it next to its replacement.
         await tx.execute("UPDATE talk_voice_notes SET status = 'removed' WHERE org_id = app.current_org() AND talk_id = %(t)s AND status <> 'removed'",
                          {"t": talk_id})
         source = await storage.put(c, tx, wav, filename="voice-note.wav", purpose="audio", uploaded_by=p.user_id, max_bytes=MAX_BYTES)
