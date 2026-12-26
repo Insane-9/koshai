@@ -215,6 +215,21 @@ def _still_open(talk: dict[str, Any]) -> None:
         raise Conflict("This link has expired.", code="link_expired")
 
 
+async def _voice_note(tx: Tx, talk_id: uuid.UUID) -> dict[str, Any] | None:
+    from koshai.modules.commerce import voice_notes
+
+    return await voice_notes.for_customer(tx, talk_id)
+
+
+async def voice_note_sound(c: Container, secret: str | None, *, original: bool, ip: str | None) -> bytes:
+    from koshai.modules.commerce import voice_notes
+
+    org_id, talk_id = await _resolve(c, secret, ip)
+    async with c.db.tenant(org_id, None, actor_kind="customer", request_ip=ip) as tx:
+        _still_open(await get(tx, talk_id))
+        return await voice_notes.sound(c, tx, talk_id, original=original, approved_only=True)
+
+
 def _public(c: Container, talk: dict[str, Any]) -> dict[str, Any]:
     paid = talk["open_minor"] <= 0 or talk["invoice_status"] != "posted"
     return {"seller": talk["entity_name"], "customer": talk["customer_name"], "invoice_number": talk["invoice_number"],
@@ -229,7 +244,7 @@ async def open_link(c: Container, secret: str | None, *, ip: str | None) -> dict
         talk = await get(tx, talk_id)
         _still_open(talk)
         await tx.execute("UPDATE payment_talks SET opened_at = coalesce(opened_at, now()) WHERE org_id = app.current_org() AND id = %(i)s", {"i": talk_id})
-        return _public(c, talk)
+        return {**_public(c, talk), "voice_note": await _voice_note(tx, talk_id)}
 
 
 async def read_date(c: Container, secret: str | None, text: str, *, ip: str | None) -> dict[str, Any]:

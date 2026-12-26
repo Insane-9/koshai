@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Ban, FileText, Plus, Send, Trash2, Wallet } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -27,7 +28,8 @@ export function InvoicesTab() {
   const { can } = useSession();
   const [filter, setFilter] = useState<"all" | "draft" | "unpaid" | "posted">("all");
   const [offset, setOffset] = useState(0);
-  const [open, setOpen] = useState<string | null>(null);
+  const linked = useSearchParams().get("invoice"); // a notice can point at one invoice
+  const [open, setOpen] = useState<string | null>(linked && /^[0-9a-f-]{36}$/.test(linked) ? linked : null);
   const [creating, setCreating] = useState<DocType | null>(null);
   const params = { status: filter === "draft" || filter === "posted" ? filter : undefined, unpaid: filter === "unpaid" ? true : undefined, limit: PAGE, offset };
   const invoices = useQuery({ queryKey: commerceKeys.invoices(params), queryFn: () => api.get<Paged<Invoice>>("/commerce/invoices", params), placeholderData: (p) => p });

@@ -127,3 +127,18 @@ export const SAFETY: Record<TalkLanguage, string> = {
   "pa-IN": "KoshAI ਇਸ ਪੇਜ 'ਤੇ ਕਦੇ ਵੀ ਤੁਹਾਡੀ ਬੈਂਕ ਜਾਣਕਾਰੀ, OTP ਜਾਂ ਪਾਸਵਰਡ ਨਹੀਂ ਮੰਗਦਾ।",
   "od-IN": "KoshAI ଏହି ପେଜରେ କେବେ ଆପଣଙ୍କ ବ୍ୟାଙ୍କ ତଥ୍ୟ, OTP କିମ୍ବା ପାସୱାର୍ଡ ମାଗେ ନାହିଁ।",
 };
+
+/** Above the seller's own voice note: whose it is, that AI changed the language, and the way to the original. */
+export const VOICE_NOTE: Record<TalkLanguage, { title: string; ai: string; original: string }> = {
+  "en-IN": { title: "A message from {seller}", ai: "This is their own voice, put into your language by AI.", original: "Hear the original" },
+  "hi-IN": { title: "{seller} का संदेश", ai: "यह उनकी अपनी आवाज़ है, जिसे AI ने आपकी भाषा में बदला है।", original: "मूल आवाज़ सुनें" },
+  "bn-IN": { title: "{seller}-এর বার্তা", ai: "এটি তাঁদের নিজের গলা, AI আপনার ভাষায় রূপান্তর করেছে।", original: "আসল রেকর্ডিং শুনুন" },
+  "ta-IN": { title: "{seller} அனுப்பிய செய்தி", ai: "இது அவர்களின் சொந்தக் குரல், AI மூலம் உங்கள் மொழிக்கு மாற்றப்பட்டது.", original: "அசல் பதிவைக் கேளுங்கள்" },
+  "te-IN": { title: "{seller} నుండి సందేశం", ai: "ఇది వారి సొంత గొంతు, AI దీన్ని మీ భాషలోకి మార్చింది.", original: "అసలు రికార్డింగ్ వినండి" },
+  "mr-IN": { title: "{seller} यांचा संदेश", ai: "हा त्यांचा स्वतःचा आवाज आहे, AI ने तो तुमच्या भाषेत बदलला आहे.", original: "मूळ आवाज ऐका" },
+  "gu-IN": { title: "{seller} તરફથી સંદેશ", ai: "આ તેમનો પોતાનો અવાજ છે, AI એ તેને તમારી ભાષામાં ફેરવ્યો છે.", original: "મૂળ અવાજ સાંભળો" },
+  "kn-IN": { title: "{seller} ಅವರಿಂದ ಸಂದೇಶ", ai: "ಇದು ಅವರ ಸ್ವಂತ ಧ್ವನಿ, AI ಅದನ್ನು ನಿಮ್ಮ ಭಾಷೆಗೆ ಬದಲಾಯಿಸಿದೆ.", original: "ಮೂಲ ಧ್ವನಿ ಕೇಳಿ" },
+  "ml-IN": { title: "{seller} അയച്ച സന്ദേശം", ai: "ഇത് അവരുടെ സ്വന്തം ശബ്ദമാണ്, AI അത് നിങ്ങളുടെ ഭാഷയിലേക്ക് മാറ്റിയതാണ്.", original: "യഥാർത്ഥ ശബ്ദം കേൾക്കുക" },
+  "pa-IN": { title: "{seller} ਦਾ ਸੁਨੇਹਾ", ai: "ਇਹ ਉਨ੍ਹਾਂ ਦੀ ਆਪਣੀ ਆਵਾਜ਼ ਹੈ, ਜਿਸ ਨੂੰ AI ਨੇ ਤੁਹਾਡੀ ਭਾਸ਼ਾ ਵਿੱਚ ਬਦਲਿਆ ਹੈ।", original: "ਅਸਲ ਆਵਾਜ਼ ਸੁਣੋ" },
+  "od-IN": { title: "{seller}ଙ୍କ ବାର୍ତ୍ତା", ai: "ଏହା ସେମାନଙ୍କ ନିଜ ସ୍ୱର, AI ଏହାକୁ ଆପଣଙ୍କ ଭାଷାରେ ବଦଳାଇଛି।", original: "ମୂଳ ସ୍ୱର ଶୁଣନ୍ତୁ" },
+};

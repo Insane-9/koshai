@@ -20,6 +20,7 @@ interface Credits {
 const NAMES: Record<string, string> = {
   speak: "Speaking replies", transcribe: "Understanding speech", transcribe_stream: "Live speech", chat: "Answers and layouts", decide: "Quick decisions",
   embed: "Searching the law library", parse_document: "Reading documents", extract_document: "Extracting bills",
+  talk: "Calls with customers", dub: "Voice notes in other languages", translate: "Translating", dictate: "Whole-day recordings",
 };
 /** Micro-rupees as rupees. Small amounts keep more digits, so a call that costs a paisa still shows. */
 const rupees = (micro: number) => {

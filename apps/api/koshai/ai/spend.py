@@ -38,6 +38,7 @@ _TRANSLATE_PER_CHARACTER = 2_000
 _PAGE = {"parse_document": 500_000, "extract_document": 2_500_000}
 _LONGEST_CLIP_MS = 30_000
 _CALL_PER_MINUTE = 3_500_000  # Voice Agents, each started minute
+_DUB_PER_MINUTE = 40_000_000  # Content Studio dubbing, by the second, for one language
 _NEVER_SENT = frozenset({"credit_limit", "not_configured", "circuit_open", "insufficient_quota_error", "network_error"})
 
 
@@ -123,6 +124,9 @@ class SpendMeter:
     async def record_call(self, seconds: int) -> None:
         """One Voice Agent call, counted at its longest when it starts, since the browser holds the line."""
         await self._save("talk", "voice-agent", -(-seconds // 60) * _CALL_PER_MINUTE)
+
+    async def record_dub(self, seconds: int) -> None:
+        await self._save("dub", "content-studio", -(-seconds * _DUB_PER_MINUTE // 60))
 
     async def record(self, usage: Usage) -> None:
         """Never raises: a counting problem must not break the reply. The amount still counts in this process."""

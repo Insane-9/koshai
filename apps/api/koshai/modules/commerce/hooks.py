@@ -21,6 +21,7 @@ from koshai.modules.commerce import (  # noqa: F401
     parties,
     payments,
     purchasing,
+    voice_notes,
 )
 
 capture_consumer("bill")(bills.bill_from_capture)

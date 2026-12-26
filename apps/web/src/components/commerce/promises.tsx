@@ -15,6 +15,7 @@ import { fmtDate } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { errorText, useCommerceSync } from "./shared";
 import type { Invoice } from "./types";
+import { VoiceNote } from "./voice-note";
 
 interface Talk {
   id: string; invoice_id: string; invoice_number: string; customer_name: string; open_minor: number; language: TalkLanguage;
@@ -78,6 +79,7 @@ export function PromisesTab() {
 
 /** What the customer last said, on the invoice itself. */
 export function InvoiceTalk({ invoiceId }: { invoiceId: string }) {
+  const { can } = useSession();
   const q = useQuery({ queryKey: ["commerce", "talks", invoiceId], queryFn: () => api.get<{ items: Talk[] }>(`/commerce/invoices/${invoiceId}/talks`) });
   const talk = q.data?.items.find((x) => x.answer) ?? q.data?.items[0];
   if (!talk) return null;
@@ -86,6 +88,7 @@ export function InvoiceTalk({ invoiceId }: { invoiceId: string }) {
       <Standing talk={talk} />
       {talk.promised_on && talk.promised_minor && <span><Money value={talk.promised_minor} /> on {fmtDate(talk.promised_on)}</span>}
       <CustomerNote talk={talk} className="w-full" />
+      {talk.status === "open" && !talk.expired && can("commerce.invoices.manage") && <div className="mt-2 w-full"><VoiceNote talkId={talk.id} customer={talk.customer_name} language={talk.language} /></div>}
     </div>
   );
 }
@@ -108,7 +111,8 @@ export function AskPaymentDialog({ invoice, onClose }: { invoice: Pick<Invoice, 
       </> : <><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" loading={make.isPending} onClick={() => make.mutate()}>Make the link</Button></>}>
       {m ? (<>
         {note.trim() && language !== "en-IN" && !m.note_translated && <Callout tone="warn" className="mb-4">Your note could not be translated safely, so it is in the message as you wrote it.</Callout>}
-        <Field label="Message to send" hint="This link is shown only now and works for 14 days. Making another one replaces it.">{(p) => <Textarea {...p} rows={9} readOnly value={m.message} onFocus={(e) => e.target.select()} />}</Field></>
+        <Field label="Message to send" hint="This link is shown only now and works for 14 days. Making another one replaces it.">{(p) => <Textarea {...p} rows={9} readOnly value={m.message} onFocus={(e) => e.target.select()} />}</Field>
+        <div className="mt-4"><VoiceNote talkId={m.id} customer={m.customer_name} language={m.language} /></div></>
       ) : (
         <div className="space-y-4">
           <p className="text-sm leading-relaxed text-ink-2">Your customer opens a link, without an account, and tells Mira or picks the day they will pay. KoshAI sends nothing by itself: you send the message.</p>

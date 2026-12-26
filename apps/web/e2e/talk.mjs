@@ -23,7 +23,7 @@ const watch = (page, who) => {
 const shot = (page, name) => (SHOTS ? page.waitForTimeout(400).then(() => page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true })) : null);
 
 const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"] });
-const founder = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "en-IN", timezoneId: "Asia/Kolkata" });
+const founder = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "en-IN", timezoneId: "Asia/Kolkata", permissions: ["microphone"] });
 const page = await founder.newPage();
 page.setDefaultTimeout(12_000);
 watch(page, "founder");
@@ -54,7 +54,7 @@ async function askLink(language, note) {
   await dialog().getByRole("button", { name: "Make the link" }).click();
   const text = await dialog().getByLabel("Message to send").inputValue();
   if (note) check(text.includes(note) && (await dialog().getByText(/could not be translated safely/).isVisible()), "without a translator the note goes as written, and it says so");
-  if (language === "hi-IN") check(text.includes("भुगतान की तारीख") && text.includes("₹50,000"), "the message itself is in Hindi");
+  if (language === "hi-IN") check(text.includes("भुगतान की तारीख") && /₹(50|3),000/.test(text), "the message itself is in Hindi");
   return `${BASE}/talk${/#t=\S+/.exec(text)[0]}`;
 }
 
@@ -104,6 +104,45 @@ try {
   const again = await customer(first);
   await again.getByText("You have already answered").waitFor();
   check(true, "an answered link says so");
+
+  console.log("the founder adds their own voice");
+  await newInvoice(3000);
+  const spoken = await askLink("hi-IN");
+  const note = () => page.getByRole("region", { name: "Your voice note" }).last();
+  check(/Changing the language is not available/.test(await note().innerText()), "without Sarvam it offers only the customer's own language");
+  await note().getByLabel("I will speak in").selectOption("hi-IN");
+  await note().getByRole("button", { name: "Record" }).click();
+  await note().getByRole("button", { name: /Stop · 4s/ }).click();
+  await note().getByText("On the link", { exact: true }).waitFor();
+  check(await note().locator("audio").evaluate((x) => new Promise((ok) => { if (x.duration > 3) ok(true); x.onloadedmetadata = () => ok(x.duration > 3); setTimeout(() => ok(false), 5000); })), "the recording plays back");
+  const e = await customer(spoken);
+  await e.getByRole("heading", { name: "Rao Robotics Private Limited का संदेश" }).waitFor();
+  check(await e.locator("audio").evaluate((x) => new Promise((ok) => { if (x.duration > 3) ok(true); x.onloadedmetadata = () => ok(x.duration > 3); setTimeout(() => ok(false), 5000); })), "the customer hears it on the link");
+  check((await e.getByText("AI ने").count()) === 0, "a voice AI did not touch is not called AI");
+  await shot(e, "03b-voice");
+  await e.close();
+
+  console.log("in another language, nothing goes out before the founder agrees (Sarvam's side is simulated)");
+  const id = await page.evaluate(() => performance.getEntriesByType("resource").map((r) => /talks\/([0-9a-f-]{36})\/voice/.exec(r.name)?.[1]).filter(Boolean).at(-1));
+  let status = "working";
+  const made = () => ({ note: { id: "n1", spoken: "en-IN", language: "hi-IN", seconds: 9, status, words: "नमस्ते, पाँच हज़ार रुपये", words_english: "Hello, five thousand rupees", heard_at: null }, can_dub: true, longest_seconds: 30 });
+  await page.route(`**/talks/${id}/voice`, (route) => route.fulfill({ json: made() }));
+  await page.route(`**/talks/${id}/voice/approve`, (route) => { status = "approved"; return route.fulfill({ json: made() }); });
+  await page.goto(`${BASE}/receivables?invoice=${await page.evaluate(async (t) => (await (await fetch("/api/v1/commerce/invoices?limit=50")).json()).items.find((i) => i.total_minor === t).id, 300000)}`);
+  await note().getByText(/in your voice. This takes a minute/).waitFor();
+  status = "ready";
+  await note().getByText("Hello, five thousand rupees").waitFor();
+  check(await note().getByText("Not on the link yet").isVisible(), "it waits for the founder");
+  await shot(page, "03c-check");
+  await note().getByRole("button", { name: "Put it on the link" }).click();
+  await note().getByText("On the link", { exact: true }).waitFor();
+  const f = await customer(spoken, { prepare: (p) => p.route("**/talk/session", async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, json: { ...(await r.json()), voice_note: { seconds: 9, spoken: "en-IN", language: "hi-IN", words: "नमस्ते" } } }); }) });
+  await f.getByText(/AI ने आपकी भाषा में/).waitFor();
+  check(await f.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "the note fits a phone");
+  await shot(f, "03d-dubbed");
+  await f.getByRole("button", { name: "मूल आवाज़ सुनें" }).click();
+  await f.getByText(/AI ने आपकी भाषा में/).waitFor({ state: "detached" });
+  await f.close();
 
   console.log("a customer talks to Mira");
   await newInvoice(8000);

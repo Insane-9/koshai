@@ -8,11 +8,12 @@ import { ThemeMenu } from "@/components/theme-menu";
 import { Button } from "@/components/ui/button";
 import { Callout, Skeleton } from "@/components/ui/card";
 import { Field, Input, MoneyInput, Select, Textarea } from "@/components/ui/input";
+import { Sound } from "@/components/ui/sound";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { inr } from "@/lib/format";
 import { VoiceCall, type CallStart, type CallState } from "@/lib/voice-call";
-import { addDays, fill, longDay, SAFETY, TALK_LANGUAGES, WORDS, type TalkLanguage } from "./words";
+import { addDays, fill, longDay, SAFETY, TALK_LANGUAGES, VOICE_NOTE, WORDS, type TalkLanguage } from "./words";
 
 /*
  * A customer says when they will pay. No account: the link carries a token in the URL fragment (#t=…), which browsers
@@ -22,6 +23,7 @@ import { addDays, fill, longDay, SAFETY, TALK_LANGUAGES, WORDS, type TalkLanguag
 interface TalkSession {
   seller: string; customer: string; invoice_number: string; due_date: string; open_minor: number; language: TalkLanguage;
   paid: boolean; today: string; latest_date: string; voice: boolean; call_seconds: number;
+  voice_note: { seconds: number; spoken: TalkLanguage; language: TalkLanguage; words: string | null } | null;
 }
 interface Answer { answer: "promise" | "paid" | "question" | "stop"; promised_on?: string; promised_minor?: number; note?: string }
 
@@ -48,6 +50,7 @@ export default function TalkPage() {
   const [asking, setAsking] = useState(false);
   const [sure, setSure] = useState<"paid" | "stop" | null>(null); // these close the link, so one stray tap must not send them
   const [question, setQuestion] = useState("");
+  const [original, setOriginal] = useState(false);
   const [heard, setHeard] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [linkProblem, setLinkProblem] = useState<string | null>(null);
@@ -138,6 +141,18 @@ export default function TalkPage() {
               <h1 className="display mt-1 text-[30px] leading-tight text-ink">{t.when}</h1>
               <p className="mt-2 text-[15px] text-ink-2"><strong className="num text-ink">{inr(s.open_minor)}</strong> · {t.due} {longDay(s.due_date, language)}</p>
             </div>
+
+            {s.voice_note && (
+              <section aria-label={fill(VOICE_NOTE[language].title, { seller: s.seller })} className="space-y-3 rounded-[16px] border border-line bg-surface p-5">
+                <h2 className="text-[15px] font-medium text-ink">{fill(VOICE_NOTE[language].title, { seller: s.seller })}</h2>
+                <Sound key={String(original)} path={original ? "/talk/voice?original=true" : "/talk/voice"} label={fill(VOICE_NOTE[language].title, { seller: s.seller })} headers={headers} />
+                {s.voice_note.spoken !== s.voice_note.language && !original && <>
+                  {s.voice_note.words && <p lang={s.voice_note.language} className="text-[15px] leading-relaxed text-ink-2">{s.voice_note.words}</p>}
+                  <p className="text-[13px] text-ink-3">{VOICE_NOTE[language].ai}{" "}
+                    <button type="button" className="min-h-6 font-medium text-accent hover:underline" onClick={() => { line.current?.end(); setOriginal(true); }}>{VOICE_NOTE[language].original}</button></p>
+                </>}
+              </section>
+            )}
 
             {(s.voice || call) && (
               <section className="space-y-3">

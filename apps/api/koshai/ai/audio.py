@@ -252,3 +252,20 @@ def join_wavs(parts: list[bytes]) -> bytes:
                     raise ValueError("WAV parts do not share a format")
                 out.writeframes(src.readframes(src.getnframes()))
     return buffer.getvalue()
+
+
+def plain_wav(data: bytes) -> tuple[bytes, float]:
+    """A mono 16-bit WAV and its length. Raises ``ValueError`` for anything else, except that 24-bit sound is made 16-bit."""
+    try:
+        with wave.open(io.BytesIO(data), "rb") as src:
+            channels, width, rate, frames = src.getnchannels(), src.getsampwidth(), src.getframerate(), src.readframes(src.getnframes())
+    except (wave.Error, EOFError, struct.error) as exc:
+        raise ValueError("not a WAV") from exc
+    if channels != 1 or width not in (2, 3) or not 8000 <= rate <= 48000:
+        raise ValueError("not mono 16-bit sound")
+    if width == 3:
+        frames = frames[: len(frames) - len(frames) % 3]
+        smaller = bytearray(len(frames) // 3 * 2)
+        smaller[0::2], smaller[1::2] = frames[1::3], frames[2::3]
+        frames = bytes(smaller)
+    return pcm16_to_wav(frames, rate), len(frames) / (2 * rate)
