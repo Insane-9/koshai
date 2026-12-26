@@ -193,6 +193,12 @@ Development switches (tests and local work only):
 | 0190–0199 | copilot |
 | 0200–0209 | audit & trust |
 | 0210–0219 | platform (workflows, plugins, MCP) |
+| 0220, 0250 | assistant (Mira) and its history |
+| 0230, 0270 | Sarvam spending and balance |
+| 0240 | reminders |
+| 0260 | connected accounts |
+| 0280, 0300 | payment links, and voice notes on them |
+| 0290 | a person's own assistant key (Sarvam Cowork) |
 
 A migration may only reference tables from lower-numbered files. Never edit an applied
 migration in a shared environment; add a new one.

@@ -186,8 +186,9 @@ These are stated plainly so nobody assumes more than exists.
 2. **Statutory rules ship unverified.** Every seeded rate, slab, threshold and legal
    reference must be checked by a Chartered Accountant / counsel; the product labels them
    until someone attests them. Contract templates likewise require counsel review.
-3. **Sarvam integration is verified against documentation and mocks, not a live key.**
-   Run the `live`-marked tests with a real key before relying on speech, OCR or generation.
+3. **Sarvam's accuracy has not been measured.** Speech in and out, a customer call in English, a voice note from
+   English to Hindi, and Cowork were each tried with the real service in December 2026. The automated tests use
+   stand-ins. Run the `live`-marked tests with a real key, in your own languages, before relying on it.
 4. **KMS is a seam, not an integration.** The shipped `LocalKeyWrapper` holds the KEK in
    process memory.
 5. **No email verification at sign-up and no SMTP provider configured.** The console mailer
