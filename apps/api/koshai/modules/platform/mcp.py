@@ -453,6 +453,9 @@ async def _authenticate(c: Container, request: Request) -> Principal:
     principal = await identity.authenticate_api_key(c, key, ip=client_ip(request),
                                                     request_id=getattr(request.state, "request_id", None))
     if principal is None or principal.api_key_id is None or principal.org_id is None:
+        # Tells a wrong key from a key that was sent in an unusual shape. The key itself is never written down.
+        log.info("mcp.key_refused", in_header="authorization" if "authorization" in request.headers else "x-api-key",
+                 looks_like_ours=key.startswith("ksk_") and key.count("_") >= 2)
         raise RpcError(UNAUTHENTICATED, "Invalid, expired or revoked API key.", http=401,
                        headers={"WWW-Authenticate": "Bearer"})
     return principal
