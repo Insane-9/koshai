@@ -43,7 +43,8 @@ function useBadges(enabled: { drafts: boolean; approvals: boolean }) {
   return { drafts: drafts.data?.total ?? drafts.data?.items.length ?? 0, approvals: approvals.data?.total ?? approvals.data?.items.length ?? 0 };
 }
 
-function NavLink({ item, active, collapsed, count, onNavigate }: { item: NavItem; active: boolean; collapsed: boolean; count: number; onNavigate?: () => void }) {
+function NavLink({ item, active, collapsed, peek = false, count, onNavigate }: { item: NavItem; active: boolean; collapsed: boolean; peek?: boolean; count: number; onNavigate?: () => void }) {
+  const narrow = collapsed && !peek;
   const link = (
     <Link
       href={item.href}
@@ -52,23 +53,24 @@ function NavLink({ item, active, collapsed, count, onNavigate }: { item: NavItem
       className={cn(
         "group relative flex h-9 items-center gap-3 rounded-[9px] px-2.5 text-[13.5px] font-medium transition-colors",
         active ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-ink-2 hover:bg-surface/70 hover:text-ink",
-        collapsed && "justify-center px-0",
+        collapsed && "px-[13.5px]", // the icon sits in the same spot with and without its label
       )}
     >
       {active && !collapsed && <span className="absolute -left-3 h-4 w-[3px] rounded-r-full bg-accent" aria-hidden="true" />}
       <item.icon className={cn("h-[17px] w-[17px] shrink-0", active ? "text-accent" : "text-ink-3 group-hover:text-ink-2")} strokeWidth={1.9} />
-      {!collapsed && <span className="truncate">{item.label}</span>}
+      {!narrow && <span className="truncate">{item.label}</span>}
       {count > 0 && (
-        <span className={cn("num flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[10.5px] font-semibold text-accent-ink", collapsed ? "absolute -right-0.5 -top-0.5" : "ml-auto")}>
+        <span className={cn("num flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[10.5px] font-semibold text-accent-ink", narrow ? "absolute -right-0.5 -top-0.5" : "ml-auto")}>
           {count > 99 ? "99+" : count}
         </span>
       )}
     </Link>
   );
-  return collapsed ? <Tooltip content={item.label} side="right">{link}</Tooltip> : link;
+  return collapsed ? <Tooltip content={item.label} side="right" off={peek}>{link}</Tooltip> : link;
 }
 
-function Sidebar({ collapsed, onToggle, onNavigate, mobile = false }: { collapsed: boolean; onToggle?: () => void; onNavigate?: () => void; mobile?: boolean }) {
+/** "peek" is a collapsed sidebar opened by the pointer: the same rows in the same places, with their names. */
+function Sidebar({ collapsed, peek = false, onToggle, onNavigate, mobile = false }: { collapsed: boolean; peek?: boolean; onToggle?: () => void; onNavigate?: () => void; mobile?: boolean }) {
   const pathname = usePathname();
   const { can } = useSession();
   const groups = visibleNav(can);
@@ -80,10 +82,10 @@ function Sidebar({ collapsed, onToggle, onNavigate, mobile = false }: { collapse
 
   return (
     <nav aria-label="Primary" className={cn("flex h-full flex-col bg-surface-2/60", !mobile && "border-r border-line")}>
-      <div className={cn("flex h-14 shrink-0 items-center gap-2.5 px-4", collapsed && "justify-center px-0")}>
+      <div className={cn("flex h-14 shrink-0 items-center gap-2.5 px-4")}>
         <Link href="/home" onClick={onNavigate} className="flex items-center gap-2.5" aria-label="KoshAI home">
           <Mark size={26} />
-          {!collapsed && <span className="text-[16px] font-semibold tracking-tight">Kosh<span className="text-accent">AI</span></span>}
+          {(!collapsed || peek) && <span className="text-[16px] font-semibold tracking-tight">Kosh<span className="text-accent">AI</span></span>}
         </Link>
         {!collapsed && onToggle && (
           <button type="button" onClick={onToggle} className="ml-auto rounded-md p-1.5 text-ink-3 hover:bg-surface hover:text-ink" aria-label="Collapse sidebar">
@@ -93,9 +95,9 @@ function Sidebar({ collapsed, onToggle, onNavigate, mobile = false }: { collapse
       </div>
       {collapsed && onToggle && (
         <div className="shrink-0 px-2 pb-1">
-          <Tooltip content="Expand sidebar" side="right">
-            <button type="button" onClick={onToggle} className="flex h-9 w-full items-center justify-center rounded-[9px] border border-line bg-surface text-ink-2 shadow-sm hover:text-ink" aria-label="Expand sidebar">
-              <PanelLeftOpen className="h-4 w-4" />
+          <Tooltip content="Keep the sidebar open" side="right" off={peek}>
+            <button type="button" onClick={onToggle} className="flex h-9 w-full items-center gap-3 rounded-[9px] border border-line bg-surface px-[13px] text-[13px] font-medium text-ink-2 shadow-sm hover:text-ink" aria-label="Expand sidebar">
+              <PanelLeftOpen className="h-4 w-4 shrink-0" />{peek && <span className="truncate">Keep open</span>}
             </button>
           </Tooltip>
         </div>
@@ -112,7 +114,7 @@ function Sidebar({ collapsed, onToggle, onNavigate, mobile = false }: { collapse
             {group.label && collapsed && <div className="mx-2 mb-2 h-px bg-line" />}
             <div className={cn("space-y-0.5", !collapsed && !isOpen(group) && "hidden")}>
               {group.items.map((item) => (
-                <NavLink key={item.href} item={item} active={current === item.href} collapsed={collapsed} onNavigate={onNavigate}
+                <NavLink key={item.href} item={item} active={current === item.href} collapsed={collapsed} peek={peek} onNavigate={onNavigate}
                   count={item.badge === "drafts" ? badges.drafts : item.badge === "approvals" ? badges.approvals : item.badge === "reminders" ? reminders.data?.due ?? 0 : 0} />
               ))}
             </div>
@@ -120,7 +122,7 @@ function Sidebar({ collapsed, onToggle, onNavigate, mobile = false }: { collapse
         ))}
       </div>
       <div className={cn("shrink-0 space-y-0.5 border-t border-line py-2", collapsed ? "px-2" : "px-3")}>
-        {SECONDARY.map((item) => <NavLink key={item.href} item={item} active={current === item.href} collapsed={collapsed} count={0} onNavigate={onNavigate} />)}
+        {SECONDARY.map((item) => <NavLink key={item.href} item={item} active={current === item.href} collapsed={collapsed} peek={peek} count={0} onNavigate={onNavigate} />)}
       </div>
     </nav>
   );
@@ -319,13 +321,29 @@ export function AppShell({ children }: { children: ReactNode }) {
     main.current?.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 280, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
   }, [pathname]);
 
-  const toggle = () => setCollapsedPref(collapsed ? "0" : "1");
+  // A collapsed sidebar opens over the page while the pointer is on it. The short waits keep a passing pointer from opening it.
+  const [peek, setPeek] = useState(false);
+  const peekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const peekSoon = (open: boolean, wait: number) => {
+    if (peekTimer.current) clearTimeout(peekTimer.current);
+    peekTimer.current = setTimeout(() => setPeek(open), wait);
+  };
+  useEffect(() => () => { if (peekTimer.current) clearTimeout(peekTimer.current); }, []);
+  const toggle = () => {
+    if (peekTimer.current) clearTimeout(peekTimer.current);
+    setPeek(false);
+    setCollapsedPref(collapsed ? "0" : "1");
+  };
   const frozen = session?.workspace?.status === "frozen";
 
   return (
     <div className="flex h-dvh overflow-hidden bg-bg">
-      <aside className={cn("hidden shrink-0 transition-[width] duration-200 ease-out lg:block", collapsed ? "w-[60px]" : "w-[244px]")}>
-        <Sidebar collapsed={collapsed} onToggle={toggle} />
+      <aside className={cn("relative z-30 hidden shrink-0 transition-[width] duration-200 ease-out lg:block", collapsed ? "w-[60px]" : "w-[244px]")}
+        onPointerEnter={(e) => { if (collapsed && e.pointerType === "mouse") peekSoon(true, 120); }}
+        onPointerLeave={(e) => { if (e.pointerType === "mouse") peekSoon(false, 220); }}>
+        <div className={cn("absolute inset-y-0 left-0 overflow-hidden bg-bg transition-[width,box-shadow] duration-200 ease-out", collapsed && !peek ? "w-[60px]" : "w-[244px]", collapsed && peek && "shadow-lg")}>
+          <Sidebar collapsed={collapsed} peek={collapsed && peek} onToggle={toggle} />
+        </div>
       </aside>
 
       {mobileOpen && (
