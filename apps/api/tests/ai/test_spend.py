@@ -83,12 +83,13 @@ async def test_a_typed_balance_wins_and_counting_goes_on_from_it(world):
 
 async def test_the_stopping_point_can_be_changed_and_is_kept(world):
     _forget_choices(world)
+    # Large sums: the meter also counts the few rupees other tests spent in this shared database.
     db = world.container.db
-    meter = SpendMeter(_settings(sarvam_credit_inr=100, sarvam_spent_before_inr=85), db)
+    meter = SpendMeter(_settings(sarvam_credit_inr=1_000_000, sarvam_spent_before_inr=850_000), db)
     await meter.load()
     assert (meter.stop_percent, meter.paused) == (80, True)
     await meter.set_stop_percent(95)
-    assert (meter.stop_at, meter.paused) == (95_000_000, False)
+    assert (meter.stop_at, meter.paused) == (950_000_000_000, False)
     after_restart = SpendMeter(_settings(sarvam_credit_inr=100), db)
     await after_restart.load()
     assert after_restart.stop_percent == 95
