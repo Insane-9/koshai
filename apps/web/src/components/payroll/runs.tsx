@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Banknote, Calculator, CheckCircle2, Download, FileSpreadsheet, ListChecks, Plus, Send, XCircle } from "lucide-react";
+import { Banknote, Calculator, CheckCircle2, Download, FileSpreadsheet, ListChecks, Plus, Send, Trash2, XCircle } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AccountSelect } from "@/components/account-select";
@@ -12,7 +12,7 @@ import { formErrors } from "@/components/org/types";
 import { Button } from "@/components/ui/button";
 import { Badge, Callout, Card, EmptyState, StatusBadge } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm";
-import { Field, Input, Select, Textarea } from "@/components/ui/input";
+import { Field, Input, MoneyInput, Select, Textarea } from "@/components/ui/input";
 import { Dialog, Sheet } from "@/components/ui/overlay";
 import { DataState, Money, Pagination, Table, Td, Th, THead, Tr } from "@/components/ui/table";
 import { api, errorMessage, type Page as Paged } from "@/lib/api";
@@ -21,7 +21,7 @@ import { factText } from "@/lib/plain-facts";
 import { useSession } from "@/lib/session";
 import { Citations, PayslipSheet } from "./payslip";
 import {
-  LEVY_LABEL, payrollKeys, RUN_STATUS_LABEL, type Employee, type PayslipSummary, type Run, type RunInput, type RunStatus, type StatutorySummary,
+  LEVY_LABEL, payrollKeys, RUN_STATUS_LABEL, type Employee, type PayComponent, type PayslipSummary, type Run, type RunInput, type RunStatus, type StatutorySummary,
 } from "./types";
 
 const LIMIT = 50;
@@ -143,7 +143,7 @@ function RunSheet({ runId, onClose }: { runId: string | null; onClose: () => voi
             )}
             {(r.status === "draft" || r.status === "computed") && (
               <>
-                <Button icon={<ListChecks className="h-4 w-4" />} onClick={() => setDialog("inputs")}>Attendance & overtime</Button>
+                <Button icon={<ListChecks className="h-4 w-4" />} onClick={() => setDialog("inputs")}>Attendance & one-time pay</Button>
                 <Button variant={r.status === "draft" ? "primary" : "secondary"} icon={<Calculator className="h-4 w-4" />} loading={act.isPending && act.variables === "compute"} onClick={() => act.mutate("compute")}>
                   {r.status === "draft" ? "Compute" : "Recompute"}
                 </Button>
@@ -262,7 +262,11 @@ function RunSheet({ runId, onClose }: { runId: string | null; onClose: () => voi
 
 /* ------------------------------------ dialogs --------------------------------- */
 
-interface InputDraft { lop: string; ot: string }
+/** Worked out by the run or by a final settlement, so adding them by hand would pay them twice. */
+const WORKED_OUT_CODES = new Set(["ARREARS", "GRATUITY", "NOTICE_PAY", "NOTICE_RECOVERY", "OVERTIME"]);
+
+interface OneTimeDraft { component_code: string; amount_minor: number | null; note: string }
+interface InputDraft { lop: string; ot: string; oneTime: OneTimeDraft[] }
 
 function InputsDialog({ run, onClose }: { run: Run; onClose: () => void }) {
   const queryClient = useQueryClient();
@@ -271,43 +275,126 @@ function InputsDialog({ run, onClose }: { run: Run; onClose: () => void }) {
     queryFn: () => api.get<Paged<Employee>>("/payroll/employees", { status: "active", entity_id: run.entity_id, limit: 200 }),
   });
   const inputs = useQuery({ queryKey: payrollKeys.runInputs(run.id), queryFn: () => api.get<Paged<RunInput>>(`/payroll/runs/${run.id}/inputs`) });
+  const components = useQuery({ queryKey: payrollKeys.components, queryFn: () => api.get<Paged<PayComponent>>("/payroll/components") });
   const [edits, setEdits] = useState<Record<string, InputDraft>>({});
   const saved = new Map((inputs.data?.items ?? []).map((i) => [i.employee_id, i]));
-  const value = (id: string): InputDraft => edits[id] ?? { lop: String(saved.get(id)?.lop_days ?? "0"), ot: String(saved.get(id)?.overtime_hours ?? "0") };
+  const allComponents = components.data?.items ?? [];
+  const byCode = new Map(allComponents.map((c) => [c.code, c]));
+  const oneTimeComponents = allComponents.filter((c) => c.recurring === false && c.active !== false && !WORKED_OUT_CODES.has(c.code));
+
+  const value = (id: string): InputDraft => {
+    const cur = edits[id];
+    if (cur) return cur;
+    const prev = saved.get(id);
+    return {
+      lop: String(prev?.lop_days ?? "0"),
+      ot: String(prev?.overtime_hours ?? "0"),
+      oneTime: (prev?.one_time ?? []).map((x) => ({ component_code: x.component_code, amount_minor: x.amount_minor, note: x.note ?? "" })),
+    };
+  };
   const valid = (v: string, max: number) => /^\d+(\.\d{1,2})?$/.test(v.trim()) && Number(v) <= max;
+  const validOneTime = (x: OneTimeDraft) => Boolean(x.component_code) && x.amount_minor !== null && x.amount_minor > 0 && x.note.trim().length <= 500;
   const changed = Object.keys(edits);
-  const allValid = changed.every((id) => valid(edits[id]!.lop, 31) && valid(edits[id]!.ot, 744));
+  const allValid = changed.every((id) => valid(edits[id]!.lop, 31) && valid(edits[id]!.ot, 744) && edits[id]!.oneTime.every(validOneTime));
   const save = useMutation({
     mutationFn: () => api.put(`/payroll/runs/${run.id}/inputs`, {
-      items: changed.map((id) => ({ employee_id: id, lop_days: edits[id]!.lop.trim(), overtime_hours: edits[id]!.ot.trim(), one_time: saved.get(id)?.one_time ?? [] })),
+      items: changed.map((id) => ({
+        employee_id: id,
+        lop_days: edits[id]!.lop.trim(),
+        overtime_hours: edits[id]!.ot.trim(),
+        one_time: edits[id]!.oneTime.map((x) => ({
+          component_code: x.component_code,
+          amount_minor: x.amount_minor!,
+          note: x.note.trim() || null,
+        })),
+      })),
     }),
     onSuccess: () => { void queryClient.invalidateQueries({ queryKey: payrollKeys.all }); toast.success("Saved — recompute the run to apply"); onClose(); },
   });
   const errors = formErrors(save.error, []);
   const list = employees.data?.items ?? [];
+
+  const updateRow = (id: string, patch: Partial<InputDraft>) => {
+    const cur = value(id);
+    setEdits((m) => ({ ...m, [id]: { ...cur, ...patch } }));
+  };
+
   return (
-    <Dialog open size="lg" onOpenChange={(o) => { if (!o && !save.isPending) onClose(); }} title="Attendance & overtime"
-      description={`Loss-of-pay days and overtime hours for ${fmtMonth(run.period_start)}. Only changed rows are saved.`}
+    <Dialog open size="lg" onOpenChange={(o) => { if (!o && !save.isPending) onClose(); }} title="Attendance & one-time pay"
+      description={`Days without pay, overtime hours and one-time items for ${fmtMonth(run.period_start)}. Only changed rows are saved.`}
       footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={changed.length === 0 || !allValid} loading={save.isPending} onClick={() => save.mutate()}>Save</Button></>}>
       <DataState loading={employees.isPending || inputs.isPending} error={employees.error ?? inputs.error} empty={list.length === 0}
         emptyState={<EmptyState title="No active employees" description="Add employees before entering attendance." />}>
-        <Table>
-          <THead><tr><Th>Employee</Th><Th num>Loss-of-pay days</Th><Th num>Overtime hours</Th></tr></THead>
-          <tbody>
-            {list.map((e) => {
-              const v = value(e.id);
-              return (
-                <Tr key={e.id}>
-                  <Td><span className="text-ink">{e.full_name}</span> <span className="code text-xs text-ink-3">{e.employee_code}</span></Td>
-                  <Td num><Input aria-label={`Loss-of-pay days for ${e.full_name}`} aria-invalid={!valid(v.lop, 31)} className="num ml-auto w-24 text-right" inputMode="decimal" value={v.lop}
-                    onChange={(ev) => setEdits((m) => ({ ...m, [e.id]: { ...v, lop: ev.target.value } }))} /></Td>
-                  <Td num><Input aria-label={`Overtime hours for ${e.full_name}`} aria-invalid={!valid(v.ot, 744)} className="num ml-auto w-24 text-right" inputMode="decimal" value={v.ot}
-                    onChange={(ev) => setEdits((m) => ({ ...m, [e.id]: { ...v, ot: ev.target.value } }))} /></Td>
-                </Tr>
-              );
-            })}
-          </tbody>
-        </Table>
+        <div className="divide-y divide-line rounded-[10px] border border-line">
+          {list.map((e) => {
+            const v = value(e.id);
+            return (
+              <div key={e.id} className="space-y-3 p-3">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                  <div className="min-w-0">
+                    <span className="text-sm font-medium text-ink">{e.full_name}</span>{" "}
+                    <span className="code text-xs text-ink-3">{e.employee_code}</span>
+                  </div>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <label className="space-y-1 text-xs text-ink-2">
+                      <span className="block">Days without pay</span>
+                      <Input aria-label={`Loss-of-pay days for ${e.full_name}`} aria-invalid={!valid(v.lop, 31)}
+                        className="num w-28 text-right" inputMode="decimal" value={v.lop}
+                        onChange={(ev) => updateRow(e.id, { lop: ev.target.value })} />
+                    </label>
+                    <label className="space-y-1 text-xs text-ink-2">
+                      <span className="block">Overtime hours</span>
+                      <Input aria-label={`Overtime hours for ${e.full_name}`} aria-invalid={!valid(v.ot, 744)}
+                        className="num w-28 text-right" inputMode="decimal" value={v.ot}
+                        onChange={(ev) => updateRow(e.id, { ot: ev.target.value })} />
+                    </label>
+                    <Button variant="ghost" size="sm" icon={<Plus className="h-4 w-4" />}
+                      disabled={components.isPending || oneTimeComponents.length === 0}
+                      onClick={() => updateRow(e.id, {
+                        oneTime: [...v.oneTime, { component_code: (oneTimeComponents.find((c) => c.code === "VARIABLE") ?? oneTimeComponents[0])?.code ?? "", amount_minor: null, note: "" }],
+                      })}>
+                      One-time item
+                    </Button>
+                  </div>
+                </div>
+                {v.oneTime.length > 0 && (
+                  <div className="space-y-2 border-t border-line pt-2.5">
+                    {v.oneTime.map((item, idx) => {
+                      const setItem = (patch: Partial<OneTimeDraft>) => {
+                        const next = v.oneTime.map((row, j) => (j === idx ? { ...row, ...patch } : row));
+                        updateRow(e.id, { oneTime: next });
+                      };
+                      const extraOption = item.component_code && !oneTimeComponents.some((c) => c.code === item.component_code);
+                      return (
+                        <div key={idx} className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1.2fr)_130px_minmax(0,1fr)_auto]">
+                          <Select aria-label={`One-time component for ${e.full_name} item ${idx + 1}`} value={item.component_code}
+                            onChange={(ev) => setItem({ component_code: ev.target.value })}>
+                            {extraOption && (
+                              <option value={item.component_code}>{byCode.get(item.component_code)?.name ?? item.component_code}</option>
+                            )}
+                            {oneTimeComponents.map((c) => (
+                              <option key={c.code} value={c.code}>{c.name} ({c.kind === "earning" ? "earning" : "deduction"})</option>
+                            ))}
+                          </Select>
+                          <MoneyInput aria-label={`Amount for ${e.full_name} item ${idx + 1}`}
+                            aria-invalid={item.amount_minor === null || item.amount_minor <= 0}
+                            value={item.amount_minor}
+                            onValueChange={(minor) => setItem({ amount_minor: minor })} />
+                          <Input aria-label={`Note for ${e.full_name} item ${idx + 1}`} placeholder="Note (optional)" maxLength={500}
+                            value={item.note} onChange={(ev) => setItem({ note: ev.target.value })} />
+                          <Button variant="ghost" size="icon" aria-label={`Remove one-time item ${idx + 1} for ${e.full_name}`}
+                            onClick={() => updateRow(e.id, { oneTime: v.oneTime.filter((_, j) => j !== idx) })}>
+                            <Trash2 className="h-4 w-4 text-ink-3" />
+                          </Button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </DataState>
       <FormError message={errors.general} className="mt-3" />
     </Dialog>

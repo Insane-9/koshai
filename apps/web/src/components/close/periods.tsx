@@ -5,7 +5,7 @@ import { CalendarCheck, CheckCircle2, CircleAlert, Lock, LockOpen, XCircle } fro
 import { useState } from "react";
 import { toast } from "sonner";
 import { outcomeText, useLedgerSync } from "@/components/control/shared";
-import { FormError, LockHint } from "@/components/org/shared";
+import { Fact, FormError, LockHint } from "@/components/org/shared";
 import { Button } from "@/components/ui/button";
 import { Badge, Callout, Card, CardHeader, EmptyState, StatusBadge } from "@/components/ui/card";
 import { Checkbox, Field, Input, Textarea } from "@/components/ui/input";
@@ -116,25 +116,63 @@ export function ChecklistView({ checklist }: { checklist: ChecklistSummary }) {
   );
 }
 
+function packSubject(pack: ClosePack): string {
+  if (pack.scope === "period") return pack.checklist.period?.name ?? "Period";
+  return pack.checklist.fiscal_year?.label ?? "Fiscal year";
+}
+
 export function PackList({ periodId, yearId }: { periodId: string | null; yearId: string | null }) {
+  const [selected, setSelected] = useState<ClosePack | null>(null);
   const packs = useQuery({
     queryKey: closeKeys.packs(periodId, yearId),
     queryFn: () => api.get<{ items: ClosePack[] }>("/close/packs", { period_id: periodId ?? undefined, fiscal_year_id: yearId ?? undefined, limit: 20 }),
   });
   const rows = packs.data?.items ?? [];
   return (
-    <DataState loading={packs.isPending} error={packs.error} onRetry={() => packs.refetch()} empty={rows.length === 0}
-      emptyState={<p className="text-sm text-ink-3">No close recorded yet.</p>}>
-      <ul className="space-y-1.5 text-[13px]">
-        {rows.map((p) => (
-          <li key={p.id} className="rounded-[10px] border border-line px-3 py-2">
-            <span className="text-ink">{p.outcome.replace(/_/g, "-")}</span>
-            <span className="text-ink-3"> · {fmtDateTime(p.recorded_at)}{p.recorded_by_name ? ` · ${p.recorded_by_name}` : ""}</span>
-            {p.checklist.warnings_failed.length > 0 && <span className="block text-xs text-warn">Closed with {p.checklist.warnings_failed.length} warning(s) acknowledged</span>}
-          </li>
-        ))}
-      </ul>
-    </DataState>
+    <>
+      <DataState loading={packs.isPending} error={packs.error} onRetry={() => packs.refetch()} empty={rows.length === 0}
+        emptyState={<p className="text-sm text-ink-3">No close recorded yet.</p>}>
+        <ul className="space-y-1.5 text-[13px]">
+          {rows.map((p) => (
+            <li key={p.id}>
+              <button type="button" onClick={() => setSelected(p)}
+                className="w-full rounded-[10px] border border-line px-3 py-2 text-left transition-colors hover:bg-surface-2/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30">
+                <span className="text-ink">{p.outcome.replace(/_/g, "-")}</span>
+                <span className="text-ink-3"> · {fmtDateTime(p.recorded_at)}{p.recorded_by_name ? ` · ${p.recorded_by_name}` : ""}</span>
+                {p.checklist.warnings_failed.length > 0 && <span className="block text-xs text-warn">Closed with {p.checklist.warnings_failed.length} warning(s) acknowledged</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </DataState>
+      <Sheet open={Boolean(selected)} onOpenChange={(o) => { if (!o) setSelected(null); }}
+        title={selected ? `Close pack — ${packSubject(selected)}` : "Close pack"}
+        description={selected ? `${selected.outcome.replace(/_/g, "-")} · ${fmtDateTime(selected.recorded_at)}` : undefined}>
+        {selected && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge status={selected.outcome} />
+              {selected.checklist.warnings_failed.length > 0 && (
+                <Badge tone="warn">{selected.checklist.warnings_failed.length} warning(s) acknowledged</Badge>
+              )}
+            </div>
+            <dl className="grid grid-cols-2 gap-4 rounded-[12px] border border-line p-4">
+              <Fact label={selected.scope === "period" ? "Period" : "Fiscal year"}>
+                {packSubject(selected)}
+                {selected.scope === "period" && selected.checklist.period?.fiscal_year ? ` (${selected.checklist.period.fiscal_year})` : ""}
+              </Fact>
+              <Fact label="Outcome">{selected.outcome.replace(/_/g, "-")}</Fact>
+              <Fact label="Recorded by">{selected.recorded_by_name ?? "System"}</Fact>
+              <Fact label="Recorded">{fmtDateTime(selected.recorded_at)}</Fact>
+            </dl>
+            <section>
+              <h3 className="eyebrow mb-1.5">Checklist as recorded</h3>
+              <ChecklistView checklist={selected.checklist} />
+            </section>
+          </div>
+        )}
+      </Sheet>
+    </>
   );
 }
 

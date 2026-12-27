@@ -607,7 +607,7 @@ function SettlementFormDialog({ settlement, onClose, onSaved }: { settlement?: S
 
   const busy = preview.isPending || save.isPending;
   const employeeList = employees.data?.items ?? [];
-  const defaultCode = additions[0]?.code ?? deductions[0]?.code ?? "VARIABLE";
+  const defaultCode = additions.find((c) => c.code === "VARIABLE")?.code ?? additions[0]?.code ?? deductions[0]?.code ?? "VARIABLE";
 
   return (
     <Dialog open size="lg" onOpenChange={(o) => { if (!o && !busy) onClose(); }}

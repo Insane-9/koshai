@@ -63,7 +63,7 @@ export interface ClosePack {
   fiscal_year_id: string | null;
   outcome: string;
   ready: boolean;
-  checklist: ChecklistSummary & { period?: { name: string }; fiscal_year?: { label: string } };
+  checklist: ChecklistSummary & { period?: { name: string; fiscal_year?: string }; fiscal_year?: { label: string } };
   run_id: string | null;
   recorded_by_name: string | null;
   recorded_at: string;
