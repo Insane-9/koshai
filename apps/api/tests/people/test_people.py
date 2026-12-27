@@ -239,3 +239,113 @@ async def test_employees_see_and_file_only_their_own_records(world) -> None:
     rival = await world.founder("Rival Co")
     assert (await rival.get(f"/people/claims/{own['id']}")).status_code == 404
     assert (await rival.ok("get", "/people/advances"))["total"] == 0
+
+
+async def test_claim_update_delete_and_receipt_download(world) -> None:
+    founder = await world.founder()
+    cfo = await world.member(founder, "finance_manager", "Meera CFO")
+    asha = await world.member(founder, "employee", "Asha Rao")
+    ravi = await world.member(founder, "employee", "Ravi Kumar")
+    await employee(founder, "E1", full_name="Asha Rao", user_id=str(asha.user_id))
+    await employee(founder, "E2", full_name="Ravi Kumar", user_id=str(ravi.user_id))
+
+    draft = await asha.ok("post", "/people/claims", claim_body(title="Client flight"), status=201)
+    assert (await asha.get(f"/people/claims/{draft['id']}/receipt")).status_code == 404
+
+    uploaded = (await asha.client.post(
+        f"{API}/people/claims/{draft['id']}/receipt",
+        files={"file": ("ticket invoice.png", PNG, "image/png")},
+        headers={"X-CSRF-Token": asha.csrf},
+    )).json()
+    receipt_id = uploaded["receipt_object_id"]
+    assert receipt_id is not None
+
+    # Owner and claim managers may download the receipt with safe attachment headers.
+    for actor in (asha, cfo):
+        dl = await actor.get(f"/people/claims/{draft['id']}/receipt")
+        assert dl.status_code == 200
+        assert dl.content == PNG
+        assert dl.headers["content-type"].startswith("image/png")
+        assert dl.headers["content-disposition"].startswith("attachment; filename")
+        assert dl.headers["x-content-type-options"] == "nosniff"
+
+    # Another employee and another workspace cannot read, download, change, or delete the claim.
+    assert (await ravi.get(f"/people/claims/{draft['id']}/receipt")).status_code in (403, 404)
+    assert (await ravi.put(f"/people/claims/{draft['id']}", claim_body(title="Hijack"))).status_code in (403, 404)
+    assert (await ravi.delete(f"/people/claims/{draft['id']}")).status_code in (403, 404)
+
+    rival = await world.founder("Rival Co")
+    assert (await rival.get(f"/people/claims/{draft['id']}/receipt")).status_code == 404
+    assert (await rival.put(f"/people/claims/{draft['id']}", claim_body(title="Cross tenant"))).status_code == 404
+    assert (await rival.delete(f"/people/claims/{draft['id']}")).status_code == 404
+
+    # Updating without receipt_object_id keeps the attached receipt and replaces all lines.
+    updated = await asha.ok("put", f"/people/claims/{draft['id']}", claim_body(
+        title="Updated flight",
+        lines=[
+            {"description": "Airfare", "expense_date": TODAY.isoformat(), "account": "travel_expense", "amount_minor": 4_500_00},
+            {"description": "Airport cab", "expense_date": TODAY.isoformat(), "account": "travel_expense", "amount_minor": 650_00},
+        ],
+    ))
+    assert updated["title"] == "Updated flight" and updated["total_minor"] == 5_150_00
+    assert updated["receipt_object_id"] == receipt_id and len(updated["lines"]) == 2
+
+    # A claim must not become a way to read somebody else's file.
+    theirs = await ravi.ok("post", "/people/claims", claim_body(title="Lunch"), status=201)
+    assert (await ravi.put(f"/people/claims/{theirs['id']}", claim_body(receipt_object_id=receipt_id))).status_code == 404
+    assert (await ravi.post("/people/claims", claim_body(receipt_object_id=receipt_id))).status_code == 404
+    copy = await asha.ok("post", "/people/claims", claim_body(receipt_object_id=receipt_id), status=201)
+    await asha.ok("delete", f"/people/claims/{copy['id']}", status=204)
+
+    # A file name in Hindi downloads too.
+    await asha.client.post(f"{API}/people/claims/{draft['id']}/receipt", files={"file": ("रसीद.png", PNG, "image/png")},
+                           headers={"X-CSRF-Token": asha.csrf})
+    hindi = await asha.get(f"/people/claims/{draft['id']}/receipt")
+    assert hindi.status_code == 200 and hindi.content == PNG
+    receipt_id = (await asha.ok("get", f"/people/claims/{draft['id']}"))["receipt_object_id"]
+
+    # Submitted claims cannot be changed or deleted.
+    submitted = await asha.ok("post", f"/people/claims/{draft['id']}/submit")
+    assert submitted["status"] == "submitted"
+    r_put_sub = await asha.put(f"/people/claims/{draft['id']}", claim_body(title="Too late"))
+    assert r_put_sub.status_code == 409 and r_put_sub.json()["error"]["code"] == "invalid_status"
+    r_del_sub = await asha.delete(f"/people/claims/{draft['id']}")
+    assert r_del_sub.status_code == 409 and r_del_sub.json()["error"]["code"] == "invalid_status"
+
+    # Rejecting allows changing (returning to draft) but still blocks deletion because of the approval trail.
+    await cfo.ok("post", f"/approvals/{submitted['approval_request_id']}/decide",
+                 {"decision": "reject", "version": 1, "comment": "Remove cab line"})
+    r_del_rej = await asha.delete(f"/people/claims/{draft['id']}")
+    assert r_del_rej.status_code == 409 and r_del_rej.json()["error"]["code"] == "already_submitted"
+
+    reopened = await cfo.ok("put", f"/people/claims/{draft['id']}", claim_body(title="Airfare only"))
+    assert reopened["status"] == "draft" and reopened["total_minor"] == 1_850_00 and reopened["receipt_object_id"] == receipt_id
+
+    # A claim that was never submitted may be deleted cleanly.
+    never_submitted = await asha.ok("post", "/people/claims", claim_body(title="Mistake"), status=201)
+    await asha.ok("delete", f"/people/claims/{never_submitted['id']}", status=204)
+    assert (await asha.get(f"/people/claims/{never_submitted['id']}")).status_code == 404
+
+
+async def test_advance_recoveries_are_listed_oldest_first_with_sources(world) -> None:
+    founder = await world.founder()
+    emp = await employee(founder, "P099", full_name="Kavya Nair")
+    await set_salary(founder, emp["id"], "2024-04-01", basic=25_000, hra=10_000)
+
+    adv = await founder.ok("post", "/people/advances", advance_body(
+        emp["id"], amount_minor=20_000_00, instalment_minor=5_000_00, disbursed_on="2026-09-15"), status=201)
+    await founder.step_up()
+    await founder.ok("post", f"/people/advances/{adv['id']}/submit")
+
+    run = await posted_run(founder, "2026-10-01")
+    slip = (await payslips_of(founder, run["id"]))["P099"]
+    await founder.ok("post", f"/people/advances/{adv['id']}/recoveries",
+                     {"amount_minor": 4_000_00, "received_on": "2026-11-05"})
+
+    detail = await founder.ok("get", f"/people/advances/{adv['id']}")
+    recoveries = detail["recoveries"]
+    assert [r["source"] for r in recoveries] == ["payroll", "direct"]
+    assert recoveries[0]["recovered_on"] <= recoveries[1]["recovered_on"]
+    assert recoveries[0]["payslip_number"] == slip["number"]
+    assert recoveries[1]["amount_minor"] == 4_000_00 and recoveries[1]["entry_id"] is not None
+    assert recoveries[1]["payslip_number"] is None

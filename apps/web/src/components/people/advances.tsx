@@ -19,7 +19,13 @@ import { DataState, Money, Pagination, Table, Td, Th, THead, Tr } from "@/compon
 import { api, errorMessage, type Page as Paged } from "@/lib/api";
 import { fmtDate, inr, todayIST } from "@/lib/format";
 import { useSession } from "@/lib/session";
-import { ADVANCE_STATUS_LABEL, ADVANCE_STATUS_TONE, peopleKeys, type Advance, type EmployeeRef } from "./types";
+import { ADVANCE_STATUS_LABEL, ADVANCE_STATUS_TONE, peopleKeys, type Advance, type AdvanceRecoverySource, type EmployeeRef } from "./types";
+
+const RECOVERY_SOURCE_LABEL: Record<AdvanceRecoverySource, string> = {
+  payroll: "From salary",
+  fnf: "Final settlement",
+  direct: "Paid back",
+};
 
 const LIMIT = 50;
 
@@ -137,6 +143,34 @@ function AdvanceSheet({ advanceId, onClose }: { advanceId: string | null; onClos
               {a.status === "disbursed" && <Callout tone="info">Recovered automatically from each payslip, never taking net pay below zero; a shortfall carries forward.</Callout>}
               {a.status === "recovery_due" && (
                 <Callout tone="neg" title="Recovery due">Payroll cannot recover this. Record a repayment when the money comes back, or write the balance off as a bad debt (needs approval).</Callout>
+              )}
+              {((a.recoveries ?? []).length > 0 || !["draft", "submitted", "rejected", "cancelled"].includes(a.status)) && (
+                <section>
+                  <h3 className="eyebrow mb-1.5">Repayments</h3>
+                  {(a.recoveries ?? []).length === 0 ? (
+                    <p className="text-sm text-ink-3">No repayments recorded yet.</p>
+                  ) : (
+                    <ul className="divide-y divide-line/70 rounded-[10px] border border-line text-sm">
+                      {a.recoveries!.map((rec) => (
+                        <li key={rec.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2 text-ink">
+                              <span>{RECOVERY_SOURCE_LABEL[rec.source] ?? rec.source}</span>
+                              {rec.payslip_number && <span className="code text-xs text-ink-3">{rec.payslip_number}</span>}
+                            </div>
+                            <div className="text-xs text-ink-3">{fmtDate(rec.recovered_on)}</div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            {rec.source === "direct" && rec.entry_id && (
+                              <Button size="sm" variant="ghost" onClick={() => setEntry(rec.entry_id)}>View entry</Button>
+                            )}
+                            <Money value={rec.amount_minor} />
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
               )}
               <div className="flex flex-wrap gap-2">
                 {a.posted_entry_id && <Button size="sm" variant="ghost" onClick={() => setEntry(a.posted_entry_id)}>View disbursement entry</Button>}

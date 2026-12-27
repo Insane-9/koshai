@@ -139,6 +139,14 @@ async def get_advance(tx: Tx, p: Principal, advance_id: uuid.UUID) -> dict[str, 
     if not (p.can("payroll.advances.manage") or p.can("payroll.read") or row["employee_user_id"] == p.user_id):
         raise Forbidden("You cannot view this salary advance.")
     row["remaining_minor"] = int(row["amount_minor"]) - int(row["recovered_minor"])
+    row["recoveries"] = await tx.fetch_all(
+        "SELECT ar.id, ar.amount_minor, ar.recovered_on, ar.source, ar.entry_id, p.number AS payslip_number "
+        "FROM advance_recoveries ar "
+        "LEFT JOIN payslips p ON p.org_id = ar.org_id AND p.id = ar.payslip_id "
+        "WHERE ar.org_id = app.current_org() AND ar.advance_id = %(i)s "
+        "ORDER BY ar.recovered_on ASC, ar.created_at ASC, ar.id ASC",
+        {"i": advance_id},
+    )
     return row
 
 
@@ -368,8 +376,9 @@ async def _post_recovery(tx: Tx, request: dict[str, Any], actor: Principal | Non
 # ---------------------------------------------------------------------------------------
 
 
-async def create_claim(tx: Tx, p: Principal, body: ClaimIn, *, claimant_user_id: uuid.UUID | None = None) -> dict[str, Any]:
-    uid = claimant_user_id or p.user_id
+async def _resolve_claim_target(
+    tx: Tx, p: Principal, body: ClaimIn, *, claimant_user_id: uuid.UUID
+) -> tuple[uuid.UUID | None, uuid.UUID]:
     emp_id = body.employee_id
     entity_id: uuid.UUID | None = None
     if emp_id:
@@ -384,13 +393,19 @@ async def create_claim(tx: Tx, p: Principal, body: ClaimIn, *, claimant_user_id:
     elif body.settlement_mode == "payroll":
         emp = await tx.fetch_one(
             "SELECT id, entity_id FROM employees WHERE org_id = app.current_org() AND user_id = %(u)s AND status = 'active' LIMIT 1",
-            {"u": uid},
+            {"u": claimant_user_id},
         )
         if emp is None:
             raise Invalid("Payroll reimbursement requires a linked active employee profile.")
         emp_id, entity_id = emp["id"], emp["entity_id"]
 
     entity = await common.resolve_entity(tx, p, entity_id)
+    return emp_id, entity["id"]
+
+
+async def _resolve_claim_lines(
+    tx: Tx, body: ClaimIn
+) -> tuple[int, int | None, int | None, list[dict[str, Any]]]:
     await common.check_dimensions(
         tx,
         {ln.cost_center_id for ln in body.lines if ln.cost_center_id},
@@ -415,32 +430,118 @@ async def create_claim(tx: Tx, p: Principal, body: ClaimIn, *, claimant_user_id:
     total = sum(x["amount_minor"] for x in resolved_lines)
     if total <= 0:
         raise Invalid("The claim converts to less than one paisa.", code="claim_too_small")
+    txn_total = sum(ln.amount_minor for ln in body.lines) if foreign else None
+    return total, rate, txn_total, resolved_lines
+
+
+async def _write_claim_lines(
+    tx: Tx, claim_id: uuid.UUID, resolved_lines: list[dict[str, Any]], *, replace: bool = False
+) -> None:
+    if replace:
+        await tx.execute("DELETE FROM expense_claim_lines WHERE org_id = app.current_org() AND claim_id = %(i)s", {"i": claim_id})
+    for ln in resolved_lines:
+        await tx.execute(
+            "INSERT INTO expense_claim_lines (org_id, claim_id, line_no, description, expense_date, account_id, "
+            " amount_minor, txn_amount_minor, cost_center_id, project_id) "
+            "VALUES (app.current_org(), %(cid)s, %(no)s, %(desc)s, %(ed)s, %(acc)s, %(amt)s, %(txn)s, %(cc)s, %(pr)s)",
+            {"cid": claim_id, "no": ln["line_no"], "desc": ln["description"], "ed": ln["expense_date"],
+             "acc": ln["account_id"], "amt": ln["amount_minor"], "txn": ln["txn_amount_minor"],
+             "cc": ln["cost_center_id"], "pr": ln["project_id"]},
+        )
+
+
+async def _lock_claim(tx: Tx, claim_id: uuid.UUID) -> dict[str, Any]:
+    row = await tx.fetch_one(
+        "SELECT * FROM expense_claims WHERE org_id = app.current_org() AND id = %(i)s FOR UPDATE",
+        {"i": claim_id},
+    )
+    if row is None:
+        raise NotFound("Expense claim not found.")
+    return row
+
+
+async def create_claim(tx: Tx, p: Principal, body: ClaimIn, *, claimant_user_id: uuid.UUID | None = None) -> dict[str, Any]:
+    uid = claimant_user_id or p.user_id
+    emp_id, entity_id = await _resolve_claim_target(tx, p, body, claimant_user_id=uid)
+    total, rate, txn_total, resolved_lines = await _resolve_claim_lines(tx, body)
     row = await tx.fetch_one(
         "INSERT INTO expense_claims (org_id, entity_id, employee_id, claimant_user_id, title, claim_date, "
         " settlement_mode, total_minor, currency, fx_rate_e8, txn_total_minor, receipt_object_id, notes, created_by) "
         "VALUES (app.current_org(), %(ent)s, %(emp)s, %(cu)s, %(t)s, %(cd)s, %(sm)s, %(tot)s, %(cur)s, %(rate)s, "
         " %(txn)s, %(rec)s, %(n)s, %(u)s) RETURNING *",
         {
-            "ent": entity["id"], "emp": emp_id, "cu": uid, "t": body.title, "cd": body.claim_date,
+            "ent": entity_id, "emp": emp_id, "cu": uid, "t": body.title, "cd": body.claim_date,
             "sm": body.settlement_mode, "tot": total, "cur": body.currency, "rate": rate,
-            "txn": sum(ln.amount_minor for ln in body.lines) if foreign else None, "rec": body.receipt_object_id,
-            "n": body.notes, "u": p.user_id,
+            "txn": txn_total, "rec": body.receipt_object_id, "n": body.notes, "u": p.user_id,
         },
     )
     assert row is not None
-    for ln in resolved_lines:
-        await tx.execute(
-            "INSERT INTO expense_claim_lines (org_id, claim_id, line_no, description, expense_date, account_id, "
-            " amount_minor, txn_amount_minor, cost_center_id, project_id) "
-            "VALUES (app.current_org(), %(cid)s, %(no)s, %(desc)s, %(ed)s, %(acc)s, %(amt)s, %(txn)s, %(cc)s, %(pr)s)",
-            {"cid": row["id"], "no": ln["line_no"], "desc": ln["description"], "ed": ln["expense_date"],
-             "acc": ln["account_id"], "amt": ln["amount_minor"], "txn": ln["txn_amount_minor"],
-             "cc": ln["cost_center_id"], "pr": ln["project_id"]},
-        )
+    await _write_claim_lines(tx, row["id"], resolved_lines)
     await refresh_flags(tx, row["id"])
     await tx.audit("people.claim_created", "expense_claim", row["id"],
                    {"total_minor": total, "currency": body.currency, "fx_rate_e8": rate})
     return await get_claim(tx, p, row["id"])
+
+
+async def check_own_upload(tx: Tx, p: Principal, object_id: uuid.UUID) -> None:
+    """A claim shows its receipt to everyone who can open the claim, so it may only point at the sender's own upload."""
+    if not await tx.fetch_val(
+            "SELECT 1 FROM stored_objects WHERE org_id = app.current_org() AND id = %(i)s AND uploaded_by = %(u)s",
+            {"i": object_id, "u": p.user_id}):
+        raise NotFound("That receipt was not found among your uploads.")
+
+
+async def update_claim(tx: Tx, p: Principal, claim_id: uuid.UUID, body: ClaimIn) -> dict[str, Any]:
+    claim = await _lock_claim(tx, claim_id)
+    if claim["claimant_user_id"] != p.user_id and not p.can("payroll.claims.manage"):
+        raise Forbidden("Only the claimant can change this claim.")
+    if claim["status"] not in ("draft", "rejected"):
+        raise Conflict("Only draft or rejected claims can be changed.", code="invalid_status")
+
+    emp_id, entity_id = await _resolve_claim_target(tx, p, body, claimant_user_id=claim["claimant_user_id"])
+    total, rate, txn_total, resolved_lines = await _resolve_claim_lines(tx, body)
+    receipt_id = body.receipt_object_id or claim["receipt_object_id"]
+    if receipt_id is not None and receipt_id != claim["receipt_object_id"]:
+        await check_own_upload(tx, p, receipt_id)
+
+    await tx.execute(
+        "UPDATE expense_claims SET entity_id = %(ent)s, employee_id = %(emp)s, title = %(t)s, claim_date = %(cd)s, "
+        " settlement_mode = %(sm)s, total_minor = %(tot)s, currency = %(cur)s, fx_rate_e8 = %(rate)s, "
+        " txn_total_minor = %(txn)s, receipt_object_id = %(rec)s, notes = %(n)s, status = 'draft' "
+        "WHERE org_id = app.current_org() AND id = %(i)s",
+        {
+            "ent": entity_id, "emp": emp_id, "t": body.title, "cd": body.claim_date,
+            "sm": body.settlement_mode, "tot": total, "cur": body.currency, "rate": rate,
+            "txn": txn_total, "rec": receipt_id, "n": body.notes, "i": claim_id,
+        },
+    )
+    await _write_claim_lines(tx, claim_id, resolved_lines, replace=True)
+    await refresh_flags(tx, claim_id)
+    await tx.audit(
+        "people.claim_updated",
+        "expense_claim",
+        claim_id,
+        {"total_minor": total, "currency": body.currency, "fx_rate_e8": rate, "from": claim["status"]},
+    )
+    return await get_claim(tx, p, claim_id)
+
+
+async def delete_claim(tx: Tx, p: Principal, claim_id: uuid.UUID) -> None:
+    claim = await _lock_claim(tx, claim_id)
+    if claim["claimant_user_id"] != p.user_id and not p.can("payroll.claims.manage"):
+        raise Forbidden("Only the claimant can delete this claim.")
+    if claim["status"] not in ("draft", "rejected"):
+        raise Conflict("Only draft or rejected claims can be deleted.", code="invalid_status")
+    if claim["approval_request_id"] is not None:
+        raise Conflict("This claim was submitted for approval and cannot be deleted.", code="already_submitted")
+
+    await tx.execute("DELETE FROM expense_claims WHERE org_id = app.current_org() AND id = %(i)s", {"i": claim_id})
+    await tx.audit(
+        "people.claim_deleted",
+        "expense_claim",
+        claim_id,
+        {"title": claim["title"], "total_minor": int(claim["total_minor"])},
+    )
 
 
 async def _latest_rate(tx: Tx, currency: str, on: date) -> int:
@@ -544,6 +645,20 @@ async def attach_receipt(c: Container, tx: Tx, p: Principal, claim_id: uuid.UUID
     await tx.audit("people.claim_receipt_attached", "expense_claim", claim_id,
                    {"sha256": obj["sha256"], "flags": [f["code"] for f in flags]})
     return await get_claim(tx, p, claim_id)
+
+
+async def get_claim_receipt(c: Container, tx: Tx, p: Principal, claim_id: uuid.UUID) -> tuple[bytes, dict[str, Any]]:
+    claim = await get_claim(tx, p, claim_id)
+    if claim["receipt_object_id"] is None:
+        raise NotFound("No receipt is attached to this claim.")
+    data, meta = await storage.get(c, tx, claim["receipt_object_id"])
+    await tx.audit(
+        "people.claim_receipt_downloaded",
+        "expense_claim",
+        claim_id,
+        {"object_id": str(claim["receipt_object_id"]), "sha256": meta["sha256"]},
+    )
+    return data, meta
 
 
 async def get_claim(tx: Tx, p: Principal, claim_id: uuid.UUID) -> dict[str, Any]:

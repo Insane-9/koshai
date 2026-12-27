@@ -6,6 +6,17 @@
 export type AdvanceStatus =
   | "draft" | "submitted" | "disbursed" | "settled" | "shortfall" | "rejected" | "cancelled" | "recovery_due" | "written_off";
 
+export type AdvanceRecoverySource = "payroll" | "fnf" | "direct";
+
+export interface AdvanceRecovery {
+  id: string;
+  amount_minor: number;
+  recovered_on: string;
+  source: AdvanceRecoverySource;
+  entry_id: string | null;
+  payslip_number: string | null;
+}
+
 export interface Advance {
   id: string;
   entity_id: string;
@@ -30,6 +41,8 @@ export interface Advance {
   writeoff_entry_id: string | null;
   created_at: string;
   updated_at: string;
+  /** Only on the detail endpoint. */
+  recoveries?: AdvanceRecovery[];
 }
 
 export const ADVANCE_STATUS_LABEL: Record<AdvanceStatus, string> = {

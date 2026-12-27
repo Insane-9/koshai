@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Ban, FileUp, Paperclip, Plus, Receipt, Send, Trash2, Wallet } from "lucide-react";
+import { AlertTriangle, Ban, Download, FileUp, Paperclip, Pencil, Plus, Receipt, Send, Trash2, Wallet } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AccountSelect } from "@/components/account-select";
@@ -11,10 +11,11 @@ import { Fact, FormError, LockHint } from "@/components/org/shared";
 import { formErrors } from "@/components/org/types";
 import { Button } from "@/components/ui/button";
 import { Badge, Callout, Card, EmptyState } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm";
 import { Field, Input, MoneyInput, Select, Textarea } from "@/components/ui/input";
 import { Dialog, Sheet } from "@/components/ui/overlay";
 import { DataState, Money, Pagination, Table, Td, Th, THead, Tr } from "@/components/ui/table";
-import { api, ApiError, type Page as Paged } from "@/lib/api";
+import { api, ApiError, errorMessage, type Page as Paged } from "@/lib/api";
 import { fmtDate, inr, parseRupees, rupeesInput, todayIST } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import {
@@ -108,6 +109,9 @@ function ClaimSheet({ claimId, onClose }: { claimId: string | null; onClose: () 
   const sync = useLedgerSync();
   const [entry, setEntry] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [submitError, setSubmitError] = useState<ClaimFlag[] | string | null>(null);
   const detail = useQuery({
     queryKey: peopleKeys.claim(claimId),
@@ -117,7 +121,9 @@ function ClaimSheet({ claimId, onClose }: { claimId: string | null; onClose: () 
   const claim = detail.data;
   const mine = claim?.claimant_user_id === session?.user.id;
   const manage = can("payroll.claims.manage");
-  const editable = claim && (claim.status === "draft" || claim.status === "rejected") && (mine || manage);
+  const readOnly = session?.role === "auditor";
+  const editable = claim && (claim.status === "draft" || claim.status === "rejected") && (mine || manage) && !readOnly;
+  const deletable = Boolean(editable && !claim.approval_request_id);
 
   const upload = useMutation({
     mutationFn: (file: File) => {
@@ -147,15 +153,43 @@ function ClaimSheet({ claimId, onClose }: { claimId: string | null; onClose: () 
     },
   });
 
+  const del = useMutation({
+    mutationFn: () => api.delete(`/people/claims/${claimId}`),
+    onSuccess: () => {
+      sync(peopleKeys.all);
+      toast.success("Claim deleted");
+      setConfirmDelete(false);
+      onClose();
+    },
+  });
+
+  const downloadReceipt = async () => {
+    if (!claim) return;
+    setDownloading(true);
+    try {
+      await api.download(`/people/claims/${claim.id}/receipt`, undefined, "receipt");
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   const blocks = blockingFlags(claim?.flags);
 
   return (
     <>
-      <Sheet open={Boolean(claimId)} onOpenChange={(open) => { if (!open) { setSubmitError(null); onClose(); } }}
+      <Sheet open={Boolean(claimId)} onOpenChange={(open) => { if (!open) { setSubmitError(null); setEditing(false); setConfirmDelete(false); onClose(); } }}
         title={claim?.title ?? "Expense claim"}
         description={claim ? `${claim.claimant_name} · ${fmtDate(claim.claim_date)}` : undefined}
         footer={claim && (
-          <>
+          <div className="flex w-full flex-wrap items-center justify-end gap-2">
+            {deletable && (
+              <Button variant="ghost" icon={<Trash2 className="h-4 w-4" />} onClick={() => setConfirmDelete(true)}>Delete</Button>
+            )}
+            {editable && (
+              <Button icon={<Pencil className="h-4 w-4" />} onClick={() => setEditing(true)}>Change</Button>
+            )}
             {editable && (
               <label className="inline-flex">
                 <span className="sr-only">Attach receipt</span>
@@ -172,17 +206,26 @@ function ClaimSheet({ claimId, onClose }: { claimId: string | null; onClose: () 
                 {claim.status === "rejected" ? "Resubmit for approval" : "Submit for approval"}
               </Button>
             )}
-            {claim.status === "posted" && claim.settlement_mode === "direct" && manage && !claim.payout_approval_id && (
+            {claim.status === "posted" && claim.settlement_mode === "direct" && manage && !readOnly && !claim.payout_approval_id && (
               <Button variant="primary" icon={<Wallet className="h-4 w-4" />} onClick={() => setPaying(true)}>Reimburse</Button>
             )}
-          </>
+          </div>
         )}>
         <DataState loading={detail.isPending} error={detail.error} onRetry={() => detail.refetch()} empty={!claim} emptyState={null}>
           {claim && (
             <div className="space-y-5">
               <div className="flex flex-wrap items-center gap-2">
                 <ClaimStatusBadge status={claim.status} />
-                {claim.receipt_object_id ? <Badge tone="pos"><Paperclip className="h-3 w-3" />Receipt attached</Badge> : <Badge>No receipt</Badge>}
+                {claim.receipt_object_id ? (
+                  <>
+                    <Badge tone="pos"><Paperclip className="h-3 w-3" />Receipt attached</Badge>
+                    <Button size="sm" variant="secondary" icon={<Download className="h-3.5 w-3.5" />} loading={downloading} onClick={() => void downloadReceipt()}>
+                      Download receipt
+                    </Button>
+                  </>
+                ) : (
+                  <Badge>No receipt</Badge>
+                )}
                 {claim.currency !== "INR" && <Badge tone="info">{claim.currency}</Badge>}
               </div>
 
@@ -249,6 +292,25 @@ function ClaimSheet({ claimId, onClose }: { claimId: string | null; onClose: () 
         </DataState>
       </Sheet>
       {paying && claim && <PayoutDialog claim={claim} onClose={() => setPaying(false)} />}
+      {editing && claim && (
+        <NewClaimDialog claim={claim} onClose={() => setEditing(false)} onCreated={() => { setEditing(false); setSubmitError(null); }} />
+      )}
+      {confirmDelete && claim && (
+        <ConfirmDialog
+          open
+          onOpenChange={(o) => { if (!o) setConfirmDelete(false); }}
+          title={`Delete “${claim.title}”?`}
+          description="This draft expense claim and its lines will be permanently removed."
+          confirmLabel="Delete claim"
+          busy={del.isPending}
+          error={del.error ? errorMessage(del.error) : null}
+          onConfirm={() => del.mutate()}
+        >
+          <p className="text-sm text-ink-2">
+            {claim.claimant_name} · <Money value={claim.total_minor} /> · {fmtDate(claim.claim_date)}
+          </p>
+        </ConfirmDialog>
+      )}
       <EntrySheet entryId={entry} onClose={() => setEntry(null)} onNavigate={setEntry} />
     </>
   );
@@ -306,19 +368,29 @@ interface LineDraft { key: number; description: string; expense_date: string; ac
 
 const blankLine = (key: number): LineDraft => ({ key, description: "", expense_date: todayIST(), account: "", amount: "" });
 
-export function NewClaimDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
+export function NewClaimDialog({ claim, onClose, onCreated }: { claim?: Claim; onClose: () => void; onCreated: (id: string) => void }) {
   const { can } = useSession();
   const sync = useLedgerSync();
   const manage = can("payroll.claims.manage");
-  const [title, setTitle] = useState("");
-  const [claimDate, setClaimDate] = useState(todayIST());
-  const [currency, setCurrency] = useState("INR");
-  const [rate, setRate] = useState("");
-  const [mode, setMode] = useState<"direct" | "payroll">("direct");
-  const [employee, setEmployee] = useState("");
-  const [notes, setNotes] = useState("");
-  const [lines, setLines] = useState<LineDraft[]>([blankLine(1)]);
-  const [nextKey, setNextKey] = useState(2);
+  const [title, setTitle] = useState(claim?.title ?? "");
+  const [claimDate, setClaimDate] = useState(claim?.claim_date ?? todayIST());
+  const [currency, setCurrency] = useState(claim?.currency ?? "INR");
+  const [rate, setRate] = useState(claim?.fx_rate_e8 ? (claim.fx_rate_e8 / 1e8).toFixed(8).replace(/\.?0+$/, "") : "");
+  const [mode, setMode] = useState<"direct" | "payroll">(claim?.settlement_mode ?? "direct");
+  const [employee, setEmployee] = useState(claim?.employee_id ?? "");
+  const [notes, setNotes] = useState(claim?.notes ?? "");
+  const [lines, setLines] = useState<LineDraft[]>(() =>
+    claim?.lines?.length
+      ? claim.lines.map((l, idx) => ({
+          key: idx + 1,
+          description: l.description,
+          expense_date: l.expense_date,
+          account: l.account_id,
+          amount: rupeesInput(claim.currency !== "INR" ? (l.txn_amount_minor ?? l.amount_minor) : l.amount_minor),
+        }))
+      : [blankLine(1)],
+  );
+  const [nextKey, setNextKey] = useState(() => (claim?.lines?.length ?? 1) + 1);
 
   const employees = useQuery({
     queryKey: ["payroll", "employees", "picker"],
@@ -336,17 +408,26 @@ export function NewClaimDialog({ onClose, onCreated }: { onClose: () => void; on
   const total = parsed.reduce<number>((sum, v) => sum + (v ?? 0), 0);
 
   const create = useMutation({
-    mutationFn: () => api.post<Claim>("/people/claims", {
-      title: title.trim(), claim_date: claimDate, currency, fx_rate_e8: isForeign ? rateE8 : null, settlement_mode: mode,
-      employee_id: manage && employee ? employee : null, notes: notes.trim() || null,
-      lines: lines.map((l, i) => ({
-        description: l.description.trim(), expense_date: l.expense_date, amount_minor: parsed[i],
-        ...(l.account ? { account: l.account } : {}),
-      })),
-    }),
+    mutationFn: () => {
+      const payload = {
+        title: title.trim(), claim_date: claimDate, currency, fx_rate_e8: isForeign ? rateE8 : null, settlement_mode: mode,
+        employee_id: manage && employee ? employee : null, notes: notes.trim() || null,
+        lines: lines.map((l, i) => ({
+          description: l.description.trim(), expense_date: l.expense_date, amount_minor: parsed[i],
+          ...(l.account ? { account: l.account } : {}),
+        })),
+      };
+      return claim ? api.put<Claim>(`/people/claims/${claim.id}`, payload) : api.post<Claim>("/people/claims", payload);
+    },
     onSuccess: (c) => {
       sync(peopleKeys.all);
-      toast.success(blockingFlags(c.flags).length ? "Claim saved — attach the receipt before submitting" : "Claim saved as a draft");
+      toast.success(
+        blockingFlags(c.flags).length
+          ? "Claim saved — attach the receipt before submitting"
+          : claim
+            ? "Claim updated"
+            : "Claim saved as a draft",
+      );
       onCreated(c.id);
     },
   });
@@ -354,8 +435,9 @@ export function NewClaimDialog({ onClose, onCreated }: { onClose: () => void; on
   const update = (key: number, patch: Partial<LineDraft>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
   return (
-    <Dialog open size="lg" onOpenChange={(o) => { if (!o && !create.isPending) onClose(); }} title="New expense claim"
-      description="Saved as a draft. Attach the receipt and submit it for approval from the claim."
+    <Dialog open size="lg" onOpenChange={(o) => { if (!o && !create.isPending) onClose(); }}
+      title={claim ? "Change expense claim" : "New expense claim"}
+      description={claim ? "Saved as a draft. Submit it for approval when ready." : "Saved as a draft. Attach the receipt and submit it for approval from the claim."}
       footer={<>
         <span className="mr-auto text-sm text-ink-3">Total <span className="num font-medium text-ink">{isForeign ? foreign(total, currency) : inr(total)}</span></span>
         <Button variant="ghost" onClick={onClose}>Cancel</Button>

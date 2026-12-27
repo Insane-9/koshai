@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import uuid
 from typing import Any
+from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
 
 from koshai.core.container import Container
 from koshai.core.db import Tx
@@ -108,6 +109,8 @@ async def create_claim(
     p: Principal = Depends(require_any("payroll.claims.manage", "payroll.self")),
     tx: Tx = Depends(tenant_tx, scope="function"),
 ) -> dict[str, Any]:
+    if body.receipt_object_id is not None:
+        await service.check_own_upload(tx, p, body.receipt_object_id)
     return await service.create_claim(tx, p, body)
 
 
@@ -118,6 +121,45 @@ async def get_claim(
     tx: Tx = Depends(tenant_tx, scope="function"),
 ) -> dict[str, Any]:
     return await service.get_claim(tx, p, claim_id)
+
+
+@router.put("/claims/{claim_id}")
+async def update_claim(
+    claim_id: uuid.UUID,
+    body: service.ClaimIn,
+    p: Principal = Depends(require_any("payroll.claims.manage", "payroll.self")),
+    tx: Tx = Depends(tenant_tx, scope="function"),
+) -> dict[str, Any]:
+    return await service.update_claim(tx, p, claim_id, body)
+
+
+@router.delete("/claims/{claim_id}", status_code=204)
+async def delete_claim(
+    claim_id: uuid.UUID,
+    p: Principal = Depends(require_any("payroll.claims.manage", "payroll.self")),
+    tx: Tx = Depends(tenant_tx, scope="function"),
+) -> Response:
+    await service.delete_claim(tx, p, claim_id)
+    return Response(status_code=204)
+
+
+@router.get("/claims/{claim_id}/receipt")
+async def download_receipt(
+    claim_id: uuid.UUID,
+    p: Principal = Depends(require_any("payroll.read", "payroll.self", "payroll.claims.manage")),
+    tx: Tx = Depends(tenant_tx, scope="function"),
+    c: Container = Depends(container),
+) -> Response:
+    data, meta = await service.get_claim_receipt(c, tx, p, claim_id)
+    return Response(
+        content=data,
+        media_type=str(meta.get("mime") or "application/octet-stream"),
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(meta['filename'], safe='')}",
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.post("/claims/{claim_id}/receipt")
