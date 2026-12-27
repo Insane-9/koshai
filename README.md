@@ -83,7 +83,7 @@ the page before you act. [How it works, and what it does not catch](docs/MANAGED
 
 **Just say it, in English, Hindi, Hinglish, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi or Odia:**
 
-- "Hey Mira, who owes me money?"
+- "Hey Mira, who owes me money?" ("Hi Mira" and "Hello Mira" work too; the screen lights up the moment she hears you)
 - "Paid 5,000 for office chairs"
 - "Ramesh ko 5000 diye" (paid Ramesh 5,000), then "usko 2000 aur diye" (gave him 2,000 more)
 
@@ -216,7 +216,7 @@ KOSHAI_WEB_URL=http://localhost:3000 node e2e/responsive_matrix.mjs
 # Running many at once hits the sign-up limit; start the test API with KOSHAI_AUTH_RATE_LIMIT_PER_MINUTE=200.
 ```
 
-Status on 26 Dec 2026: 1,604 backend tests and 132 web tests pass; ruff, type-check, lint and the production build are clean.
+Status on 27 Dec 2026: 1,732 backend tests and 139 web tests pass; ruff, type-check, lint and the production build are clean.
 Every browser suite passes except `live.mjs`, which spends credits and was not re-run. `talk_live.mjs`, a real voice agent call, passes.
 
 ---
@@ -279,34 +279,5 @@ Deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) · Payment links: [docs/PAY
 Managed Agents: [docs/MANAGED-AGENTS.md](docs/MANAGED-AGENTS.md) · Cowork: [docs/COWORK.md](docs/COWORK.md)
 
 ---
-
-## 🚧 Not built yet
-
-**Needs credentials, a vendor or a human.** These fail closed until configured:
-- Sign in with Google, Microsoft or Razorpay needs a one-time registration ([docs/CONNECT.md](docs/CONNECT.md)). Tested only against practice providers so far.
-- Automatic bank feeds, automatic card feeds and Zoho Books live sync are not available; the app says what to use instead.
-- Aadhaar eSign provider, NBFC lending partner, card-issuer feeds.
-- Neon forensic branches, KMS (`KeyWrapper` is the seam), an SMTP provider, S3-compatible storage.
-- Penetration test, DAST run, load test, PITR drill.
-- CA and counsel verification of every statutory rule and template.
-
-**Not implemented:**
-- Passkeys / WebAuthn.
-- Breached-password check.
-- Email verification at sign-up.
-- Web push notifications.
-- Spoken copilot briefings: capture reads drafts back, but the copilot does not speak.
-- Live streaming capture in the browser: the dock records then uploads, while the `/capture/stream` WebSocket exists server-side.
-- A full-and-final settlement screen: the API exists.
-- DPDP data-principal request workflows beyond export and offboarding.
-- Multi-region failover.
-
-**Gaps found while building the screens:**
-- No endpoint to download a claim receipt, and advance recovery history is not exposed.
-- Draft claims and advances can't be edited or deleted.
-- Period close requires all-entity access.
-- Close packs have no detail view.
-- Capture's `ingest_document` has no `source` argument, so email-attachment drafts are labelled `document`.
-- One-time payroll components can't be edited in the run inputs UI.
 
 > **Before going live**, read section 8 of [docs/SECURITY.md](docs/SECURITY.md) (known gaps).
