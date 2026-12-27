@@ -35,7 +35,7 @@
 2. **See trouble early.** Bills, salaries, taxes and customers, day by day, with the day your money runs short.
 3. **Get paid without the awkward call.** Send one link. Your customer picks the day they will pay, in their language.
 4. **Ask in your own voice, in their language.** Record 12 seconds in English and your customer hears *you*, in Hindi. You check the meaning before they hear it. *(Sarvam Content Studio)*
-5. **Ask what needs you today, without opening the app.** Alone: late customers, bills due, what is left before month end. In a team: who is holding an approval, and a reminder to them once you say yes. It can never approve or pay. *(Sarvam Cowork)*
+5. **Ask what needs you today.** An agent checks your unpaid invoices, bills, cash plan, approvals and month end, then gives you a short list with the page to open. It can read, never approve or pay, and an amount that is not in your books is never shown. *(Sarvam Managed Agents)*
 
 ## 📸 Inside the app
 
@@ -97,6 +97,7 @@ If you already have Tally and an accountant you are happy with, one of those too
 | 📄 **Sarvam Vision** (Document AI) | Reads bills and receipts |
 | 📞 **Voice Agents** | Lets a late customer talk to Mira from a payment link, and fills in the day they say |
 | 🎬 **Content Studio** | Puts your own recorded voice into your customer's language on a payment link, after you have heard and approved it |
+| 🕵️ **Managed Agents** | “Look into it” on Home: an agent on Sarvam 105B picks which of eleven read-only functions to call, our server answers with your own permissions, and every amount is checked. [How it works](docs/MANAGED-AGENTS.md) |
 | 🤝 **Cowork** | A connector for your work agent: ask who is holding an approval, what is overdue, what is left before month end. It can remind, never approve or pay. Tried in Cowork on 26 December 2026. [Set it up](docs/COWORK.md) |
 | 🌐 **Mayura** | Carries notes between a founder and a customer who speak different languages |
 
@@ -240,7 +241,7 @@ pass through the same rules. That endpoint sees the request and card names, and 
 Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Engineering rules: [docs/ENGINEERING.md](docs/ENGINEERING.md) ·
 Frontend: [docs/FRONTEND.md](docs/FRONTEND.md) · Security: [docs/SECURITY.md](docs/SECURITY.md) · Plugins: [docs/PLUGINS.md](docs/PLUGINS.md) ·
 Deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) · Payment links: [docs/PAYMENT-TALKS.md](docs/PAYMENT-TALKS.md) ·
-Cowork: [docs/COWORK.md](docs/COWORK.md)
+Managed Agents: [docs/MANAGED-AGENTS.md](docs/MANAGED-AGENTS.md) · Cowork: [docs/COWORK.md](docs/COWORK.md)
 
 ---
 

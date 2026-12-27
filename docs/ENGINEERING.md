@@ -199,6 +199,7 @@ Development switches (tests and local work only):
 | 0260 | connected accounts |
 | 0280, 0300 | payment links, and voice notes on them |
 | 0290 | a person's own assistant key (Sarvam Cowork) |
+| 0310 | questions a Sarvam Managed Agent looked into |
 
 A migration may only reference tables from lower-numbered files. Never edit an applied
 migration in a shared environment; add a new one.

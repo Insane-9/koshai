@@ -115,6 +115,7 @@ server-side sessions give *immediate* revocation — which incident containment 
 | Inbound mail relay | `POST /inbound/email` with `X-Kosh-Mailbox: <mailbox uuid>`, `X-Kosh-Timestamp: <unix>`, `X-Kosh-Signature: sha256=<hex HMAC-SHA256(secret, "<ts>." + raw MIME)>`; 300 s window, per-mailbox rate limit, exact replays answered without re-processing | `modules/mail` |
 | Outbound webhooks | Signed; SSRF defence (https only, no private/loopback/link-local/metadata addresses, connect to the vetted IP, no redirects) | `modules/platform` |
 | Plugins / MCP | Out-of-process; a scoped API key in, one registered endpoint out; tenant RLS applies to every call; no tool can post or approve. A person's own assistant key (Sarvam Cowork) needs step-up to make, is cut down to read, remind and draft within their role, lasts 90 days, and teammates get one only if the owner allows it | `modules/platform` |
+| Agent run by Sarvam (“Look into it”) | It holds no KoshAI key and no built-in tools. It names a read-only function; our server checks the name, the arguments and the permissions of the person who asked, and runs it under tenant RLS. Points with amounts or dates that were not in those results are dropped. Questions are private to their author | `ai/managed_agent.py`, `modules/assistant/looks.py` |
 | XSS | React escapes all API data; `dangerouslySetInnerHTML` is banned by lint (one nonce'd constant script excepted); CSP: nonce-only scripts with `strict-dynamic`, `connect-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`, `form-action 'self'` | `apps/web/src/proxy.ts`, `eslint.config.mjs` |
 | Clickjacking / MIME sniffing / referrer leaks | `X-Frame-Options: DENY`, `nosniff`, strict referrer policy, COOP, a locked-down Permissions-Policy (microphone for push-to-talk only) | `next.config.ts`, `main.py` |
 | Offline cache | The service worker never intercepts `/api/`; nothing financial is written to Cache Storage; logout clears site data | `apps/web/public/sw.js` |
@@ -187,7 +188,7 @@ These are stated plainly so nobody assumes more than exists.
    reference must be checked by a Chartered Accountant / counsel; the product labels them
    until someone attests them. Contract templates likewise require counsel review.
 3. **Sarvam's accuracy has not been measured.** Speech in and out, a customer call in English, a voice note from
-   English to Hindi, and Cowork were each tried with the real service in December 2026. The automated tests use
+   English to Hindi, Cowork and Managed Agents were each tried with the real service in December 2026. The automated tests use
    stand-ins. Run the `live`-marked tests with a real key, in your own languages, before relying on it.
 4. **KMS is a seam, not an integration.** The shipped `LocalKeyWrapper` holds the KEK in
    process memory.
@@ -221,3 +222,5 @@ These are stated plainly so nobody assumes more than exists.
     recording stays there. The Sarvam key goes only to Sarvam's API; sound moves through storage addresses checked against a short
     host list. The owner must approve a dub before the customer can hear it.
 17. **What an assistant reads leaves KoshAI.** Answers given to Sarvam Cowork are kept in that chat, outside KoshAI's control.
+    “Look into it” sends the facts it reads to Sarvam too, but deletes the session after each question. If that delete fails, the session
+    stays with Sarvam and the server's log says so.

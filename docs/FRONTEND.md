@@ -182,10 +182,11 @@ node e2e/features.mjs --api-log <file with the API's stdout>    # tour of every 
                           # integrations, workflow draft → enable, a 2nd member approving the founder's entry, sign-in hardening
 node e2e/sidebar.mjs      # collapsed side panel: opens under the mouse, shifts nothing, stays open when pinned
 node e2e/cowork.mjs --api-log <file with the API's stdout>      # assistant keys for one person and a team, reminders
+node e2e/look.mjs --stand-in 9470   # "Look into it" on Home; plays Sarvam Managed Agents itself (see the top of the file)
 node e2e/talk.mjs         # payment links, calls and voice notes, with stand-ins (free)
 ```
 
-These spend Sarvam credits, so run them by hand: `live.mjs`, `talk_live.mjs`, `voice_note_live.mjs`.
+These spend Sarvam credits, so run them by hand: `live.mjs`, `talk_live.mjs`, `voice_note_live.mjs`, `look.mjs --live`.
 
 Run the full set against a fresh database (`scripts/dev.py --data-dir <empty dir>`) before calling a change done.
 
