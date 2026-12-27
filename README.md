@@ -18,97 +18,115 @@
 
 # KoshAI
 
-**No founder should be surprised by a tax bill.** KoshAI shows every tax, bill and salary weeks before it is due, and helps you get late customers to pay in time. You just talk to it, in your own language.
+**No founder should be surprised by a tax bill.** KoshAI keeps your books when you simply say what happened, shows every tax, bill and
+salary weeks before it is due, and helps you get late customers to pay. In 11 Indian languages, built on Sarvam AI.
 
-**Try it now, no account needed:** open **[koshai.onrender.com](https://koshai.onrender.com)** and press “Ask them when they will pay”, or tell the dashboard to “put tax first”.
+**Try it now, no account needed:** open **[koshai.onrender.com](https://koshai.onrender.com)** and press “Ask them when they will pay”.
 
-## 🎬 See it move
+| | |
+|---|---|
+| **Who it is for** | Founders in India who run the money themselves and have no accountant yet |
+| **The problem** | Tax dates, bills and late customers sit in different places, so trouble shows up when it is too late |
+| **What is different** | It looks ahead, not back: what is due, whether your money lasts, and a link that gets a payment date from a late customer |
+| **Why you can trust it** | AI listens, reads and suggests. Plain code does every sum. Nothing is recorded until you say yes |
+| **Where it stands** | Live, code public here, 1,806 backend tests. Tax rules on file are marked unverified until a CA checks them |
+
+**Jump to:** [A day with KoshAI](#-a-day-with-koshai) · [Watch the films](#-watch-the-films) · [Built on Sarvam](#-built-on-sarvam-ai) · [Trust and limits](#-trust-and-limits) · [Run it yourself](#-quick-start-no-docker)
+
+## 🎬 A day with KoshAI
+
+Asha runs Menon Machines, a made-up company. This is her day, filmed in the real app.
+
+### 1. Sign in with two locks
+
+A password, and a code from her authenticator app. New people get a code by email first, and can add the app later.
+
+![Signing in with a password and a six-digit code, then Home with cash, dues and what to do today](docs/images/flow/signin.webp)
+
+### 2. Say what you spent
+
+She types or speaks, in English or Hinglish. Mira works out the amount, the category and what paid for it, reads it back, and waits for a yes.
+
+![Asha tells Mira about office chairs in English and snacks in Hinglish, and says yes to each](docs/images/flow/say.webp)
+
+### 3. Drop in a bill
+
+Sarvam Vision reads the photo: who, how much, which date. Mira asks only for what the bill does not say.
+
+![A photo of a bill becomes an entry of 28,320 rupees](docs/images/flow/upload.webp)
+
+### 4. Upload a card statement
+
+Every line is matched with the books. What is left over is waiting to be recorded, and importing the same file twice adds nothing.
+
+![A card statement is imported and its lines wait in Reconciliation](docs/images/flow/statement.webp)
+
+### 5. Connect your accounts
+
+Gmail, Outlook, Razorpay, Stripe, or any bank and card by its statement. KoshAI only reads. A mail that asks to change a vendor's bank details is held as possible fraud.
+
+![Connected Gmail and Razorpay, the transactions they found, and a held mail](docs/images/flow/connect.webp)
+
+### 6. Ask “what are my obligations?”
+
+Bills, salaries, taxes and filing dates for the next 30 days, from her own books. Then a tax question, answered with the limit and the date.
+
+![Mira lists what is due, then answers a TDS and a GST question](docs/images/flow/ask.webp)
+
+### 7. Let an agent check everything
+
+“What needs me today?” sends a **Sarvam Managed Agent** through the unpaid invoices, bills, cash plan and approvals. It can look, never touch, and an amount that is not in the books is left out.
+
+![The agent reads the books and returns a short list with links](docs/images/flow/look.webp)
+
+### 8. A customer is late
+
+She makes a link and sends it on WhatsApp. The customer needs no account: they pick a day in Hindi, and the promise lands in her cash plan.
+
+![A payment link in Hindi, the customer picks 3 January, and the promise appears](docs/images/flow/late.webp)
+
+### 9. Or they just talk to Mira
+
+The customer presses “Talk to Mira” on the same link, and a **Sarvam Voice Agent** asks when they can pay. The day they say is filled in, and they confirm it. The call runs in their browser, so nobody needs a phone number.
+
+![The customer talks to Mira in Hindi and promises to pay tomorrow](docs/images/flow/call.webp)
+
+### 10. Send your own voice, in their language
+
+Asha records a few seconds in English. **Sarvam Content Studio** turns it into Hindi in her voice. She checks the meaning first, and only then does it go on the link.
+
+![Asha records a note, checks the Hindi version and puts it on the link](docs/images/flow/studio.webp)
+
+### 11. Ask from Sarvam Cowork
+
+Her work agent in **Cowork** can use KoshAI too: who is late, what is due, who is holding an approval. It can remind people. It cannot approve, post or pay.
+
+![KoshAI is connected to Cowork, and the agent answers from the books](docs/images/flow/cowork.webp)
+
+<details>
+<summary><b>What is real in these films</b></summary>
+
+- The app is real and the replies in steps 2, 3, 6 and 7 came from Sarvam. The company, its people and its bills are made up. Waiting time is cut short.
+- Step 5 uses practice logins, not a real Gmail or Razorpay account.
+- In steps 9 and 10 the pages are real, but Sarvam's side was played by our test script, to save credits. Both have also been run with the real Sarvam services.
+- In step 11 the chat window is a drawing. The figures in it came from KoshAI's connector. We tried the connector in Cowork itself on 26 December 2026.
+
+</details>
+
+<details>
+<summary><b>More pictures: cash plan, profit and loss, audit</b></summary>
+
+| ![Cash plan: 90 days ahead and what to do first](docs/images/cash.webp) | ![Profit and loss report](docs/images/profit.webp) | ![Audit page: sealed entries and findings](docs/images/audit.webp) |
+|:---:|:---:|:---:|
+
+</details>
+
+## 🍿 Watch the films
 
 | The ad, 36 seconds | The full tour, 6½ minutes |
 |:---:|:---:|
 | [![Moving preview of the KoshAI ad](docs/images/ad.gif)](https://drive.google.com/file/d/1Wi2aoIBTMOWqF9Z-dRfAZhEx3vneaVOm/view?usp=sharing) | [![Moving preview of the KoshAI tour](docs/images/tour.gif)](https://drive.google.com/file/d/1putigzHM3pw0ABEEkpNVwKiBZ6b5S-aR/view?usp=drive_link) |
-| **[▶ Watch with sound](https://drive.google.com/file/d/1Wi2aoIBTMOWqF9Z-dRfAZhEx3vneaVOm/view?usp=sharing)** | **[▶ Watch with sound](https://drive.google.com/file/d/1putigzHM3pw0ABEEkpNVwKiBZ6b5S-aR/view?usp=drive_link)** |
-
-## 💡 What it does for you
-
-1. **Say it. It is written.** Say what you paid or received. It goes into proper books after you say yes.
-2. **See trouble early.** Bills, salaries, taxes and customers, day by day, with the day your money runs short.
-3. **Get paid without the awkward call.** Send one link. Your customer picks the day they will pay, in their language.
-4. **Ask in your own voice, in their language.** Record 12 seconds in English and your customer hears *you*, in Hindi. You check the meaning before they hear it. *(Sarvam Content Studio)*
-5. **Ask what needs you today.** An agent checks your unpaid invoices, bills, cash plan, approvals and month end, then gives you a short list with the page to open. It can read, never approve or pay, and an amount that is not in your books is never shown. *(Sarvam Managed Agents)*
-
-## 📸 Inside the app
-
-| ![Home: cash, runway and who to chase today](docs/images/home.webp) | ![Mira writes a ₹5,000 expense after you say yes](docs/images/mira.webp) |
-|:---:|:---:|
-| ![Cash plan: 90 days ahead and what to do first](docs/images/cash.webp) | ![A payment link in Hindi, where the customer picks a day](docs/images/link.webp) |
-| ![Profit and loss report](docs/images/profit.webp) | ![Audit page: sealed entries and findings](docs/images/audit.webp) |
-
-The company in these pictures is made up.
-
-## 🕵️ Look into it: an agent that checks your books for you
-
-Press **“What needs me today?”** on Home. An agent goes through your unpaid invoices, bills, cash plan and approvals, and comes back in about
-10 to 25 seconds with a short list.
-
-![The agent's answer: one late invoice to follow up, with a link to the page, and what it checked](docs/images/look.webp)
-
-| You work | Ask it |
-|---|---|
-| **Alone** | “What needs me today?” · “Will my money last this month?” |
-| **In a team** | “Who is holding up approvals?” |
-| **Either** | “What is left before month end?” · “किस ग्राहक ने पैसे नहीं दिए?” (Which customer has not paid?) |
-
-**Why you can trust it with your books**
-
-- **It can look, not touch.** Nothing it can use approves, posts, pays or sends.
-- **It sees only what you may see.** A teammate cannot use it to get around their role.
-- **Amounts must be in your books.** A point with an amount that is not there is left out, and the page tells you so.
-- **It forgets.** The conversation is deleted from Sarvam after each question.
-
-It runs on **Sarvam Managed Agents** with **Sarvam 105B**, called from this code. It can still put a true amount next to the wrong name, so open
-the page before you act. [How it works, and what it does not catch](docs/MANAGED-AGENTS.md)
-
-## 🧡 Meet Mira. She looks after your Kosh.
-
-**Kosh** is your treasury. **Mira** is the voice that opens it.
-
-| | **Kosh** | **Mira** |
-|---|---|---|
-| **The name** | *Kosh* (कोष) means a treasury or storehouse | **M**emory and **I**ntelligence **R**epository of **A**nswers |
-| **What it is** | The place your business's money records are kept | The assistant you talk to |
-| **What it does for you** | Keeps your books, bills, payroll, contracts and approvals together, in a ledger that shows if anyone has tampered with it | Takes down what you spent or earned, and answers questions about your cash, dues and profit |
-
-**[How to use every part of it](https://koshai.onrender.com/guide)**, in short steps.
-
-**Just say it, in English, Hindi, Hinglish, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi or Odia:**
-
-- "Hey Mira, who owes me money?" ("Hi Mira" and "Hello Mira" work too; the screen lights up the moment she hears you)
-- "Paid 5,000 for office chairs"
-- "Ramesh ko 5000 diye" (paid Ramesh 5,000), then "usko 2000 aur diye" (gave him 2,000 more)
-
-**It remembers the chat.** Mira reads each message together with what you said before it, and says your choices aloud while they stay on screen.
-
-**You stay in charge.** Mira prepares each entry and reads it back; nothing is recorded until you say yes.
-
-**"Hey Mira" works at once.** Your browser asks for the microphone when the app opens. Say no, or switch it off in
-Voice settings, and everything else works the same.
-
-**Your account has two locks**: your password, and a code from your authenticator app at every login once you set it up. Mira supports your
-Chartered Accountant and does not replace them.
-
-## ⚖️ How is it different from other AI accounting tools?
-
-Many of them sit on top of Tally and help an accountant type less. KoshAI is for the founder who has no accountant yet.
-
-| | Tools made for accountants | KoshAI |
-|---|---|---|
-| **To begin, you need** | Tally, and someone who runs it | Nothing. Books start here, and export to Tally or Zoho Books |
-| **Your part** | Upload statements, check categories | Say what happened, in any of 11 languages |
-| **It tells you** | What already happened | What is due in the next 90 days, and what to do today |
-| **Late customers** | A list of who is late | A link that gets you a date |
-
-If you already have Tally and an accountant you are happy with, one of those tools may suit you better.
+| **[Watch with sound](https://drive.google.com/file/d/1Wi2aoIBTMOWqF9Z-dRfAZhEx3vneaVOm/view?usp=sharing)** | **[Watch with sound](https://drive.google.com/file/d/1putigzHM3pw0ABEEkpNVwKiBZ6b5S-aR/view?usp=drive_link)** |
 
 ## 🇮🇳 Built on Sarvam AI
 
@@ -128,6 +146,44 @@ If you already have Tally and an accountant you are happy with, one of those too
 
 The models listen, read and suggest. Plain code does every sum, and nothing is recorded until you say yes.
 
+## 🔒 Trust and limits
+
+| What protects you | What to know |
+|---|---|
+| Nothing is recorded, sent or paid without your yes | Mira supports your Chartered Accountant and does not replace them |
+| Every amount in an answer is checked against your books, or the answer is not shown | Tax rates and dates on file are marked **unverified** until a CA attests them |
+| Entries are sealed in a chain, so a changed one shows | An agent can still put a true amount next to the wrong name. Open the page before you act |
+| Each workspace is kept apart by the database itself | Reminders show inside the app, not by phone |
+| Agents can read, never approve, post or pay | What you say is sent to Sarvam to be understood, together with that chat |
+
+More: [security and known gaps](docs/SECURITY.md) · [how the agent is kept in check](docs/MANAGED-AGENTS.md)
+
+## 🧡 Meet Mira. She looks after your Kosh.
+
+**Kosh** (कोष) means a treasury: the place your records are kept. **Mira** is the voice that opens it, short for **M**emory and **I**ntelligence **R**epository of **A**nswers.
+
+Say it in English, Hindi, Hinglish, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi or Odia:
+
+- “Hey Mira, who owes me money?”
+- “Ramesh ko 5000 diye”, then “usko 2000 aur diye”. She remembers the chat.
+- “Remind me to upload the invoice after 5 hours”
+- “I'll do this later”. She keeps the draft.
+
+“Hey Mira” works once your browser may use the microphone. Say no, and everything else works the same. **[How to use every part](https://koshai.onrender.com/guide)**
+
+## ⚖️ How is it different from other AI accounting tools?
+
+Many of them sit on top of Tally and help an accountant type less. KoshAI is for the founder who has no accountant yet.
+
+| | Tools made for accountants | KoshAI |
+|---|---|---|
+| **To begin, you need** | Tally, and someone who runs it | Nothing. Books start here, and export to Tally or Zoho Books |
+| **Your part** | Upload statements, check categories | Say what happened, in any of 11 languages |
+| **It tells you** | What already happened | What is due in the next 90 days, and what to do today |
+| **Late customers** | A list of who is late | A link that gets you a date |
+
+If you already have Tally and an accountant you are happy with, one of those tools may suit you better.
+
 ---
 
 ## 🛠️ For developers
@@ -143,8 +199,6 @@ Once the authenticator app is set up, every login needs a password **and** its c
 that later: they are reminded every two days, and sensitive actions wait until it is done. Those actions
 ask for the code again. Tenants are isolated by forced Postgres row-level security. Statutory rates, slabs, due dates
 and legal templates ship marked **unverified** until a Chartered Accountant or counsel attests them.
-
----
 
 ## 🚀 Quick start (no Docker)
 
@@ -174,6 +228,12 @@ Sarvam has no balance endpoint. After a top-up, open the credit chip and type th
 Emails such as invitations and signing links are printed to the API's console in development.
 
 ## ✅ Checks
+
+Status on 27 Dec 2026: 1,806 backend tests and 152 web tests pass; ruff, type-check, lint and the production build are clean.
+Every browser suite passes except `live.mjs`, which spends credits and was not re-run. `talk_live.mjs`, a real voice agent call, passes.
+
+<details>
+<summary><b>How to run the checks</b></summary>
 
 ```bash
 # Backend
@@ -221,41 +281,12 @@ KOSHAI_WEB_URL=http://localhost:3000 node e2e/responsive_matrix.mjs
 # Running many at once hits the sign-up limit; start the test API with KOSHAI_AUTH_RATE_LIMIT_PER_MINUTE=200.
 ```
 
-Status on 27 Dec 2026: 1,760 backend tests and 152 web tests pass; ruff, type-check, lint and the production build are clean.
-Every browser suite passes except `live.mjs`, which spends credits and was not re-run. `talk_live.mjs`, a real voice agent call, passes.
+</details>
 
----
+## 🧭 More for developers
 
-## 🛟 Running it for others
-
-**Report a problem.** Every message, error and reply from Mira has a small **Report** button. It shows what will be sent before you send it.
-
-**Admin page.** The people named in `KOSHAI_OPERATOR_EMAILS` see **Settings > Admin**: the reports, and one switch that stops every Sarvam
-call for everyone. While it is off, whoever tries is told to contact the admin, and typed entries still work. Nobody else can see or open the page.
-
----
-
-## 🗣️ Mira and dashboards
-
-**Mira** is one window for logging and asking, typed or spoken. It tracks what an entry still needs, asks one
-question at a time, offers options, and records only the exact version you said yes to. Off-topic requests are
-double-checked before a conversation is flagged. "Hey Mira" listens while the app is in front, once the browser has your permission, and can be switched off.
-
-**Reminders.** For equipment, Mira also asks for the brand, serial number and invoice. Any answer can wait: "I don't
-remember, remind me later", "log it for now, remind me to upload the invoice after 5.5 hours". Times are read by rules
-(English, Hindi, Hinglish; one minute to one year ahead) and the exact time is said back. When a reminder is due, a card
-appears in the app and Mira asks the question again. A reminder never changes the books, and a file attached later is
-filed with its entry. Reminders show inside the app only, not by email or phone notification.
-
-**Speak to type.** Every chat box has a microphone. In Mira's window speaking sends at once, unless "Let me check my
-words first" is on in Voice settings. Elsewhere the words land in the box and nothing is sent.
-
-**Customise** (Home, Forecast summary, Organisation, Security overview, Audit summary) rearranges a dashboard by
-chat, with a live preview and saved versions. Rules in the browser (`apps/web/src/lib/dashboard`) do the work.
-Only when they cannot read a request does `POST /assistant/layout` ask Sarvam to reword it; the reworded commands
-pass through the same rules. That endpoint sees the request and card names, and cannot change workspace data. Versions are kept per person, per workspace, in that browser.
-
-## 🧩 Modules
+<details>
+<summary><b>Every module, and where it lives</b></summary>
 
 | Area | What works | Web |
 |---|---|---|
@@ -277,6 +308,41 @@ pass through the same rules. That endpoint sees the request and card names, and 
 | Audit & trust | Continuous detectors, Benford, sampling, hash-chain check, auditor engagements, workspace export, crypto-shred offboarding, incidents and containment | `/audit`, `/trust` |
 | Mail, payments, banks & cards | Add any number of accounts from one list: Gmail and Outlook by sign-in, any mailbox by app password, Razorpay by sign-in or key, Stripe, and any other channel, bank or card by name. One transaction list with a one-step "Record". Personal mail is dropped unseen; look-alike and bank-change mail is held. Books export to Tally and Zoho. Setup: [docs/CONNECT.md](docs/CONNECT.md) | `/integrations` |
 | Platform | Event workflows (drafted from English or Hinglish, validated, dry-run, versioned), journal proposals that still need approval, SSRF-checked plugins with signed deliveries, MCP endpoint | `/workflows` |
+
+</details>
+
+<details>
+<summary><b>Mira, reminders and dashboards</b></summary>
+
+**Mira** is one window for logging and asking, typed or spoken. It tracks what an entry still needs, asks one
+question at a time, offers options, and records only the exact version you said yes to. Off-topic requests are
+double-checked before a conversation is flagged. "Hey Mira" listens while the app is in front, once the browser has your permission, and can be switched off.
+
+**Reminders.** For equipment, Mira also asks for the brand, serial number and invoice. Any answer can wait: "I don't
+remember, remind me later", "log it for now, remind me to upload the invoice after 5.5 hours". Times are read by rules
+(English, Hindi, Hinglish; one minute to one year ahead) and the exact time is said back. When a reminder is due, a card
+appears in the app and Mira asks the question again. A reminder never changes the books, and a file attached later is
+filed with its entry. Reminders show inside the app only, not by email or phone notification.
+
+**Speak to type.** Every chat box has a microphone. In Mira's window speaking sends at once, unless "Let me check my
+words first" is on in Voice settings. Elsewhere the words land in the box and nothing is sent.
+
+**Customise** (Home, Forecast summary, Organisation, Security overview, Audit summary) rearranges a dashboard by
+chat, with a live preview and saved versions. Rules in the browser (`apps/web/src/lib/dashboard`) do the work.
+Only when they cannot read a request does `POST /assistant/layout` ask Sarvam to reword it; the reworded commands
+pass through the same rules. That endpoint sees the request and card names, and cannot change workspace data. Versions are kept per person, per workspace, in that browser.
+
+</details>
+
+<details>
+<summary><b>Running it for others</b></summary>
+
+**Report a problem.** Every message, error and reply from Mira has a small **Report** button. It shows what will be sent before you send it.
+
+**Admin page.** The people named in `KOSHAI_OPERATOR_EMAILS` see **Settings > Admin**: the reports, and one switch that stops every Sarvam
+call for everyone. While it is off, whoever tries is told to contact the admin, and typed entries still work. Nobody else can see or open the page.
+
+</details>
 
 Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Engineering rules: [docs/ENGINEERING.md](docs/ENGINEERING.md) ·
 Frontend: [docs/FRONTEND.md](docs/FRONTEND.md) · Security: [docs/SECURITY.md](docs/SECURITY.md) · Plugins: [docs/PLUGINS.md](docs/PLUGINS.md) ·
