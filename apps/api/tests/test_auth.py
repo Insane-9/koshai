@@ -170,3 +170,60 @@ async def test_profile_name_can_be_changed_by_its_owner_only(world):
     assert (await actor.patch("/auth/profile", {"full_name": ""})).status_code == 422
     stranger = world.client()
     assert (await stranger.patch(f"{API}/auth/profile", json={"full_name": "Mallory"})).status_code == 401
+
+
+# --- "I'll do it later" ---------------------------------------------------------------------
+
+
+async def _later(world) -> Actor:
+    actor = Actor(world, world.client(), f"later-{time.time_ns()}@example.com", "Asha Verma")
+    r = await actor.post("/auth/signup", {"email": actor.email, "password": PASSWORD, "full_name": actor.name})
+    assert r.status_code == 201
+    assert (await actor.post("/auth/mfa/later")).status_code == 200
+    await actor.refresh_session()
+    return actor
+
+
+async def test_the_authenticator_can_wait_and_is_asked_again_after_two_days(world):
+    actor = await _later(world)
+    session = await actor.refresh_session()
+    assert (session["second_lock_on"], session["remind_second_lock"], session["step_up_fresh"]) == (False, False, False)
+
+    again = Actor(world, world.client(), actor.email, actor.name)
+    r = await again.post("/auth/login", {"email": actor.email, "password": PASSWORD})
+    assert r.json()["next"] == "signed_in"
+    assert (await again.refresh_session())["remind_second_lock"] is False
+
+    world.sql("UPDATE users SET second_lock_asked_at = now() - interval '49 hours' WHERE id = %s", (actor.user_id,))
+    assert (await again.refresh_session())["remind_second_lock"] is True
+    await again.ok("post", "/auth/second-lock/later", status=204)
+    assert (await again.refresh_session())["remind_second_lock"] is False
+
+
+async def test_a_sensitive_action_needs_the_authenticator_set_up_first(world):
+    actor = await _later(world)
+    body = {"current_password": PASSWORD, "new_password": "an entirely different long passphrase"}
+    refused = await actor.post("/auth/password/change", body)
+    assert refused.status_code == 403 and refused.json()["error"]["code"] == "step_up_required"
+    assert (await actor.post("/auth/step-up", {"code": "123456"})).status_code == 401
+
+    other = Actor(world, world.client(), actor.email, actor.name)
+    await other.post("/auth/login", {"email": actor.email, "password": PASSWORD})
+    setup = await actor.ok("post", "/auth/second-lock/begin")
+    assert (await actor.post("/auth/second-lock/confirm", {"code": "000000"})).status_code == 422
+    done = await actor.ok("post", "/auth/second-lock/confirm", {"code": security.current_totp(setup["secret"])})
+    assert len(done["recovery_codes"]) == 10
+    assert done["session"]["second_lock_on"] and done["session"]["step_up_fresh"]
+    assert (await other.get("/auth/session")).status_code == 401, "a password-only session ends"
+    assert (await actor.post("/auth/password/change", body)).status_code == 204
+
+
+async def test_once_set_up_the_authenticator_cannot_be_skipped_or_replaced(world):
+    actor = await world.user()
+    fresh = Actor(world, world.client(), actor.email, actor.name)
+    assert (await fresh.post("/auth/login", {"email": actor.email, "password": PASSWORD})).json()["next"] == "mfa_verify"
+    assert (await fresh.post("/auth/mfa/later")).status_code == 401
+    assert (await fresh.get("/auth/session")).status_code == 401
+    for path, body in (("begin", None), ("confirm", {"code": "123456"})):
+        r = await actor.post(f"/auth/second-lock/{path}", body)
+        assert r.status_code == 409 and r.json()["error"]["code"] == "totp_exists"

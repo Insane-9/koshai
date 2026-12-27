@@ -70,6 +70,11 @@ services:
         sync: false
       - key: KOSHAI_GOOGLE_CLIENT_SECRET
         sync: false
+      # Verification codes by email, sent from this Gmail through the Gmail API (docs/EMAIL.md). Set both, or neither.
+      - key: KOSHAI_GMAIL_SENDER
+        sync: false
+      - key: KOSHAI_GMAIL_SENDER_TOKEN
+        sync: false
       - key: KOSHAI_MICROSOFT_CLIENT_ID
         sync: false
       - key: KOSHAI_MICROSOFT_CLIENT_SECRET

@@ -1,15 +1,21 @@
-"""Identity: signup, password + mandatory TOTP login, sessions, step-up, API keys.
+"""Identity: signup, password + TOTP login, sessions, step-up, API keys.
 
-The login state machine — there is no path to a session that skips the second factor:
+The login state machine — once an authenticator is set up, no path to a session skips it:
+
+    (while the email is not verified, and the server can send email:)
+    signup | login ──> challenge(email_verify) ──emailed code──> as below
 
     signup ─┐
             ├─> challenge(mfa_enroll) ──begin/confirm TOTP──┐
     login ──┤                                              ├─> SESSION (mfa_verified_at = now)
             └─> challenge(mfa_verify) ──TOTP | recovery ───┘
 
+* Someone new may choose "I'll do it later". Their session has no ``mfa_verified_at``, they are
+  reminded every two days, and the first sensitive action asks them to set the authenticator up.
+
 * A *challenge* is a short-lived, single-purpose token (HttpOnly cookie). It proves "the
   password was right" and nothing more; it cannot read data.
-* There is no "remember this device". Every sign-in needs the authenticator.
+* There is no "remember this device". Once it is set up, every sign-in needs the authenticator.
 * Failed passwords and failed codes share one counter; the account locks with exponential
   back-off. Messages never reveal whether an email is registered.
 * Password change/reset revokes every other session. Password reset does not bypass TOTP.
@@ -19,21 +25,28 @@ All queries here run on the ``koshai_auth`` pool.
 
 from __future__ import annotations
 
+import contextlib
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import structlog
+
 from koshai.core import leaked, security
+from koshai.core.account_mail import reset_mail
 from koshai.core.container import Container
 from koshai.core.db import J, Tx
 from koshai.core.deps import Principal
-from koshai.core.errors import AppError, Conflict, Forbidden, Invalid, NotFound, Unauthenticated
-from koshai.core.mailer import Mail
+from koshai.core.errors import AppError, Conflict, Forbidden, Invalid, NotFound, RateLimited, Unauthenticated
 from koshai.core.permissions import PERMISSIONS, system_roles_payload
+from koshai.modules.identity import email_codes
 
+log = structlog.get_logger("identity")
 GENERIC_LOGIN_ERROR = "Incorrect email or password, or the account is temporarily locked."
 MAX_CHALLENGE_ATTEMPTS = 5
+REMIND_AFTER = timedelta(days=2)
+WRONG_EMAIL_CODE = "That code is not right, or it is too old. Check the newest email, or send a new code."
 SESSION_TOUCH_SECONDS = 60
 
 
@@ -48,7 +61,7 @@ def _now() -> datetime:
 @dataclass(frozen=True, slots=True)
 class ChallengeIssued:
     token: str
-    purpose: str  # 'mfa_verify' | 'mfa_enroll'
+    purpose: str  # 'mfa_verify' | 'mfa_enroll' | 'email_verify'
     expires_at: datetime
 
 
@@ -95,7 +108,7 @@ async def _issue_challenge(c: Container, tx: Tx, user_id: uuid.UUID, purpose: st
     expires = _now() + timedelta(minutes=c.settings.challenge_minutes)
     await tx.execute(
         "UPDATE auth_challenges SET consumed_at = now() "
-        "WHERE user_id = %(u)s AND consumed_at IS NULL AND purpose IN ('mfa_verify', 'mfa_enroll')",
+        "WHERE user_id = %(u)s AND consumed_at IS NULL AND purpose IN ('mfa_verify', 'mfa_enroll', 'email_verify')",
         {"u": user_id},
     )
     await tx.execute(
@@ -121,7 +134,8 @@ async def _load_challenge(tx: Tx, token: str | None, purposes: tuple[str, ...], 
         raise Unauthenticated("Your sign-in attempt expired. Start again.", code="challenge_expired")
     suffix = " FOR UPDATE OF c" if lock else ""
     row = await tx.fetch_one(
-        "SELECT c.*, u.email, u.full_name, u.status AS user_status, u.mfa_enrolled_at "  # noqa: S608 - fixed text only
+        "SELECT c.*, u.email, u.full_name, u.status AS user_status, u.mfa_enrolled_at, "  # noqa: S608 - fixed text only
+        "u.email_verified_at, u.second_lock_asked_at "
         "FROM auth_challenges c JOIN users u ON u.id = c.user_id "
         f"WHERE c.token_hash = %(h)s{suffix}",
         {"h": security.token_digest(token)},
@@ -133,7 +147,8 @@ async def _load_challenge(tx: Tx, token: str | None, purposes: tuple[str, ...], 
     return row
 
 
-async def _create_session(c: Container, tx: Tx, user_id: uuid.UUID, ip: str | None, ua: str | None) -> SessionIssued:
+async def _create_session(c: Container, tx: Tx, user_id: uuid.UUID, ip: str | None, ua: str | None, *,
+                          second_lock: bool = True) -> SessionIssued:
     s = c.settings
     token = security.new_token()
     now = _now()
@@ -156,8 +171,9 @@ async def _create_session(c: Container, tx: Tx, user_id: uuid.UUID, ip: str | No
     row = await tx.fetch_one(
         "INSERT INTO sessions (user_id, org_id, token_hash, idle_expires_at, absolute_expires_at, mfa_verified_at, "
         "                      step_up_at, ip, user_agent) "
-        "VALUES (%(u)s, %(o)s, %(h)s, %(i)s, %(a)s, now(), now(), %(ip)s, %(ua)s) RETURNING id",
-        {"u": user_id, "o": org_id, "h": security.token_digest(token), "i": idle, "a": absolute, "ip": ip,
+        "VALUES (%(u)s, %(o)s, %(h)s, %(i)s, %(a)s, CASE WHEN %(m)s THEN now() END, CASE WHEN %(m)s THEN now() END, "
+        "        %(ip)s, %(ua)s) RETURNING id",
+        {"m": second_lock, "u": user_id, "o": org_id, "h": security.token_digest(token), "i": idle, "a": absolute, "ip": ip,
          "ua": (ua or "")[:400] or None},
     )
     assert row is not None
@@ -188,7 +204,11 @@ async def signup(c: Container, *, email: str, password: str, full_name: str, ip:
     await _check_password(c, password, email=normalized, name=full_name)
     password_hash = security.hash_password(password)
     async with c.db.auth() as tx:
-        if await tx.fetch_val("SELECT 1 FROM users WHERE email_normalized = %(e)s", {"e": normalized}):
+        known = await tx.fetch_one("SELECT email_verified_at FROM users WHERE email_normalized = %(e)s", {"e": normalized})
+        if known and known["email_verified_at"] is None and c.account_mailer.delivers:
+            raise Conflict("Your email is recorded but not verified. Sign in to get a new code. If you do not know the "
+                           "password, use Forgot password.", code="email_not_verified")
+        if known:
             raise Conflict("An account with this email already exists. Sign in instead.", code="email_taken")
         user = await tx.fetch_one(
             "INSERT INTO users (email, email_normalized, full_name) VALUES (%(e)s, %(n)s, %(f)s) RETURNING id",
@@ -200,15 +220,24 @@ async def signup(c: Container, *, email: str, password: str, full_name: str, ip:
             {"u": user["id"], "h": password_hash},
         )
         await _log(tx, "signup", True, user_id=user["id"], email_hash=None, ip=ip, ua=ua)
-        return await _issue_challenge(c, tx, user["id"], "mfa_enroll", ip, ua)
+        challenge = await _issue_challenge(c, tx, user["id"], "email_verify" if c.account_mailer.delivers else "mfa_enroll", ip, ua)
+    if challenge.purpose == "email_verify":
+        await _send_first_code(c, user["id"])
+    return challenge
 
 
-async def login(c: Container, *, email: str, password: str, ip: str | None, ua: str | None) -> ChallengeIssued:
+async def _send_first_code(c: Container, user_id: uuid.UUID) -> None:
+    """The code screen opens even when the email could not go out: it has a button to send it again."""
+    with contextlib.suppress(email_codes.CouldNotSend, RateLimited):
+        await email_codes.send(c, user_id)
+
+
+async def login(c: Container, *, email: str, password: str, ip: str | None, ua: str | None) -> ChallengeIssued | SessionIssued:
     normalized = normalize_email(email)
     email_hash = security.keyed_digest(c.settings.pepper.get_secret_value(), "email", normalized)
     async with c.db.auth() as tx:
         row = await tx.fetch_one(
-            "SELECT u.id, u.status, u.mfa_enrolled_at, s.password_hash, s.locked_until "
+            "SELECT u.id, u.status, u.mfa_enrolled_at, u.email_verified_at, u.second_lock_asked_at, s.password_hash, s.locked_until "
             "FROM users u JOIN user_secrets s ON s.user_id = u.id WHERE u.email_normalized = %(e)s FOR UPDATE OF s",
             {"e": normalized},
         )
@@ -228,12 +257,84 @@ async def login(c: Container, *, email: str, password: str, ip: str | None, ua: 
             if security.needs_rehash(row["password_hash"]):
                 await tx.execute("UPDATE user_secrets SET password_hash = %(h)s WHERE user_id = %(u)s",
                                  {"h": security.hash_password(password), "u": row["id"]})
-            purpose = "mfa_verify" if row["mfa_enrolled_at"] else "mfa_enroll"
-            challenge = await _issue_challenge(c, tx, row["id"], purpose, ip, ua)
+            if c.account_mailer.delivers and row["email_verified_at"] is None:
+                result: ChallengeIssued | SessionIssued = await _issue_challenge(c, tx, row["id"], "email_verify", ip, ua)
+            else:
+                result = await _after_email(c, tx, row["id"], row, ip, ua)
     # Raise only after the transaction has committed, so the failure counter persists.
     if failed:
         raise Unauthenticated(GENERIC_LOGIN_ERROR, code="invalid_credentials")
-    return challenge
+    assert row is not None
+    if isinstance(result, ChallengeIssued) and result.purpose == "email_verify":
+        await _send_first_code(c, row["id"])
+    return result
+
+
+async def _after_email(c: Container, tx: Tx, user_id: uuid.UUID, user: dict[str, Any], ip: str | None,
+                       ua: str | None) -> ChallengeIssued | SessionIssued:
+    if user["mfa_enrolled_at"]:
+        return await _issue_challenge(c, tx, user_id, "mfa_verify", ip, ua)
+    if user["second_lock_asked_at"] is None:
+        return await _issue_challenge(c, tx, user_id, "mfa_enroll", ip, ua)
+    return await _create_session(c, tx, user_id, ip, ua, second_lock=False)  # chose "I'll do it later"
+
+
+# ---------------------------------------------------------------------------------------
+# Verifying the email
+# ---------------------------------------------------------------------------------------
+
+
+async def resend_email_code(c: Container, challenge_token: str | None) -> None:
+    async with c.db.auth() as tx:
+        ch = await _load_challenge(tx, challenge_token, ("email_verify",))
+    await email_codes.send(c, ch["user_id"])
+
+
+async def verify_email(c: Container, challenge_token: str | None, code: str, *, ip: str | None,
+                       ua: str | None) -> ChallengeIssued | SessionIssued:
+    result: ChallengeIssued | SessionIssued | None = None
+    async with c.db.auth() as tx:
+        ch = await _load_challenge(tx, challenge_token, ("email_verify",))
+        if await email_codes.check(c, tx, ch["user_id"], code):
+            await _mark_email_verified(tx, ch["user_id"], ip, ua)
+            await tx.execute("UPDATE auth_challenges SET consumed_at = now() WHERE id = %(i)s", {"i": ch["id"]})
+            result = await _after_email(c, tx, ch["user_id"], ch, ip, ua)
+        else:
+            await tx.execute("UPDATE auth_challenges SET attempts = attempts + 1 WHERE id = %(i)s", {"i": ch["id"]})
+            await _register_failure(c, tx, ch["user_id"])
+            await _log(tx, "email.verify_failed", False, user_id=ch["user_id"], email_hash=None, ip=ip, ua=ua)
+    if result is None:
+        raise Unauthenticated(WRONG_EMAIL_CODE, code="invalid_code")
+    return result
+
+
+async def _mark_email_verified(tx: Tx, user_id: uuid.UUID, ip: str | None, ua: str | None) -> None:
+    if await tx.execute("UPDATE users SET email_verified_at = now() WHERE id = %(u)s AND email_verified_at IS NULL", {"u": user_id}):
+        await _log(tx, "email.verified", True, user_id=user_id, email_hash=None, ip=ip, ua=ua)
+
+
+async def send_my_email_code(c: Container, principal: Principal) -> None:
+    """For someone already signed in when verifying became a rule."""
+    if principal.session_id is None:
+        raise Forbidden("This needs an interactive session.")
+    if not c.account_mailer.delivers:
+        raise Conflict("This server cannot send email yet.", code="email_not_set_up")
+    if principal.email_verified:
+        raise Conflict("Your email is already verified.", code="already_verified")
+    await email_codes.send(c, principal.user_id)
+
+
+async def verify_my_email(c: Container, principal: Principal, code: str) -> None:
+    if principal.session_id is None:
+        raise Forbidden("This needs an interactive session.")
+    async with c.db.auth() as tx:
+        ok = await email_codes.check(c, tx, principal.user_id, code)
+        if ok:
+            await _mark_email_verified(tx, principal.user_id, principal.ip, None)
+        else:
+            await _log(tx, "email.verify_failed", False, user_id=principal.user_id, email_hash=None, ip=principal.ip, ua=None)
+    if not ok:
+        raise Unauthenticated(WRONG_EMAIL_CODE, code="invalid_code")
 
 
 # ---------------------------------------------------------------------------------------
@@ -241,20 +342,110 @@ async def login(c: Container, *, email: str, password: str, ip: str | None, ua: 
 # ---------------------------------------------------------------------------------------
 
 
+async def _totp_begin(c: Container, tx: Tx, user_id: uuid.UUID, email: str) -> dict[str, str]:
+    secret = security.new_totp_secret()
+    await tx.execute(
+        "UPDATE user_secrets SET totp_pending_enc = %(s)s, updated_at = now() WHERE user_id = %(u)s",
+        {"s": c.wrapper.seal_platform(secret.encode(), f"totp:{user_id}"), "u": user_id},
+    )
+    return {
+        "secret": secret,
+        "otpauth_uri": security.totp_uri(secret, email, c.settings.totp_issuer),
+        "issuer": c.settings.totp_issuer,
+        "account": email,
+    }
+
+
+async def _new_recovery_codes(c: Container, tx: Tx, user_id: uuid.UUID) -> list[str]:
+    codes = security.new_recovery_codes()
+    pepper = c.settings.pepper.get_secret_value()
+    await tx.execute("DELETE FROM recovery_codes WHERE user_id = %(u)s", {"u": user_id})
+    for rc in codes:
+        await tx.execute(
+            "INSERT INTO recovery_codes (user_id, code_hash) VALUES (%(u)s, %(h)s)",
+            {"u": user_id, "h": security.keyed_digest(pepper, "recovery", security.normalize_recovery_code(rc))},
+        )
+    return codes
+
+
+async def _turn_on_totp(c: Container, tx: Tx, user_id: uuid.UUID, step: int) -> list[str]:
+    await tx.execute(
+        "UPDATE user_secrets SET totp_secret_enc = totp_pending_enc, totp_pending_enc = NULL, "
+        "totp_last_step = %(st)s, updated_at = now() WHERE user_id = %(u)s", {"st": step, "u": user_id})
+    await tx.execute("UPDATE users SET mfa_enrolled_at = now() WHERE id = %(u)s", {"u": user_id})
+    return await _new_recovery_codes(c, tx, user_id)
+
+
+async def do_it_later(c: Container, challenge_token: str | None, *, ip: str | None, ua: str | None) -> SessionIssued:
+    """Into the app with the password only, for someone who has no authenticator yet."""
+    async with c.db.auth() as tx:
+        ch = await _load_challenge(tx, challenge_token, ("mfa_enroll",))
+        await tx.execute("UPDATE auth_challenges SET consumed_at = now() WHERE id = %(i)s", {"i": ch["id"]})
+        await _asked(tx, ch["user_id"], ip, ua)
+        return await _create_session(c, tx, ch["user_id"], ip, ua, second_lock=False)
+
+
+async def remind_later(c: Container, principal: Principal) -> None:
+    async with c.db.auth() as tx:
+        await _asked(tx, principal.user_id, principal.ip, None)
+
+
+async def _asked(tx: Tx, user_id: uuid.UUID, ip: str | None, ua: str | None) -> None:
+    await tx.execute("UPDATE users SET second_lock_asked_at = now() WHERE id = %(u)s", {"u": user_id})
+    await _log(tx, "mfa.later", True, user_id=user_id, email_hash=None, ip=ip, ua=ua)
+
+
+def reminder_due(p: Principal) -> bool:
+    return (p.session_id is not None and not p.second_lock_on
+            and (p.second_lock_asked_at is None or p.second_lock_asked_at <= _now() - REMIND_AFTER))
+
+
+async def totp_add_begin(c: Container, principal: Principal) -> dict[str, str]:
+    """The authenticator, from inside the app, for someone who chose to do it later."""
+    if principal.session_id is None:
+        raise Forbidden("This needs an interactive session.")
+    async with c.db.auth() as tx:
+        if await _has_totp(tx, principal.user_id):
+            raise Conflict("Your authenticator app is already set up.", code="totp_exists")
+        return await _totp_begin(c, tx, principal.user_id, principal.email)
+
+
+async def _has_totp(tx: Tx, user_id: uuid.UUID) -> bool:
+    return bool(await tx.fetch_val("SELECT totp_secret_enc IS NOT NULL FROM user_secrets WHERE user_id = %(u)s FOR UPDATE",
+                                   {"u": user_id}))
+
+
+async def totp_add_confirm(c: Container, principal: Principal, code: str) -> list[str]:
+    if principal.session_id is None:
+        raise Forbidden("This needs an interactive session.")
+    codes: list[str] | None = None
+    async with c.db.auth() as tx:
+        if await _has_totp(tx, principal.user_id):
+            raise Conflict("Your authenticator app is already set up.", code="totp_exists")
+        pending = await tx.fetch_val("SELECT totp_pending_enc FROM user_secrets WHERE user_id = %(u)s", {"u": principal.user_id})
+        if pending is None:
+            raise Invalid("Start authenticator setup first.", code="totp_not_started")
+        secret = c.wrapper.open_platform(bytes(pending), f"totp:{principal.user_id}").decode()
+        step = security.verify_totp(secret, code, last_step=None)
+        if step is not None:
+            codes = await _turn_on_totp(c, tx, principal.user_id, step)
+            await tx.execute("UPDATE sessions SET mfa_verified_at = now(), step_up_at = now() WHERE id = %(i)s",
+                             {"i": principal.session_id})
+            # Any other session got in with the password only, so it ends here.
+            await tx.execute("UPDATE sessions SET revoked_at = now(), revoked_reason = 'second_lock_added' "
+                             "WHERE user_id = %(u)s AND id <> %(i)s AND revoked_at IS NULL",
+                             {"u": principal.user_id, "i": principal.session_id})
+        await _log(tx, "mfa.enrolled" if codes else "mfa.enroll_failed", codes is not None, user_id=principal.user_id,
+                   email_hash=None, ip=principal.ip, ua=None)
+    if codes is None:
+        raise Invalid("That code is not right. Check the time on your phone and try the next code.", code="invalid_code")
+    return codes
+
+
 async def totp_enroll_begin(c: Container, challenge_token: str | None) -> dict[str, str]:
     async with c.db.auth() as tx:
         ch = await _load_challenge(tx, challenge_token, ("mfa_enroll",))
-        secret = security.new_totp_secret()
-        await tx.execute(
-            "UPDATE user_secrets SET totp_pending_enc = %(s)s, updated_at = now() WHERE user_id = %(u)s",
-            {"s": c.wrapper.seal_platform(secret.encode(), f"totp:{ch['user_id']}"), "u": ch["user_id"]},
-        )
-        return {
-            "secret": secret,
-            "otpauth_uri": security.totp_uri(secret, ch["email"], c.settings.totp_issuer),
-            "issuer": c.settings.totp_issuer,
-            "account": ch["email"],
-        }
+        return await _totp_begin(c, tx, ch["user_id"], ch["email"])
 
 
 async def totp_enroll_confirm(c: Container, challenge_token: str | None, code: str, *, ip: str | None,
@@ -275,20 +466,7 @@ async def totp_enroll_confirm(c: Container, challenge_token: str | None, code: s
             failure = Invalid("That code is not right. Check the time on your phone and try the next code.",
                               code="invalid_code")
         else:
-            codes = security.new_recovery_codes()
-            pepper = c.settings.pepper.get_secret_value()
-            await tx.execute(
-                "UPDATE user_secrets SET totp_secret_enc = totp_pending_enc, totp_pending_enc = NULL, "
-                "totp_last_step = %(st)s, updated_at = now() WHERE user_id = %(u)s",
-                {"st": step, "u": ch["user_id"]},
-            )
-            await tx.execute("UPDATE users SET mfa_enrolled_at = now() WHERE id = %(u)s", {"u": ch["user_id"]})
-            await tx.execute("DELETE FROM recovery_codes WHERE user_id = %(u)s", {"u": ch["user_id"]})
-            for rc in codes:
-                await tx.execute(
-                    "INSERT INTO recovery_codes (user_id, code_hash) VALUES (%(u)s, %(h)s)",
-                    {"u": ch["user_id"], "h": security.keyed_digest(pepper, "recovery", security.normalize_recovery_code(rc))},
-                )
+            codes = await _turn_on_totp(c, tx, ch["user_id"], step)
             await tx.execute("UPDATE auth_challenges SET consumed_at = now() WHERE id = %(i)s", {"i": ch["id"]})
             await _log(tx, "mfa.enrolled", True, user_id=ch["user_id"], email_hash=None, ip=ip, ua=ua)
             result = (await _create_session(c, tx, ch["user_id"], ip, ua), codes)
@@ -350,7 +528,7 @@ async def mfa_verify(c: Container, challenge_token: str | None, code: str, *, ip
 _SESSION_SQL = """
 SELECT s.id AS session_id, s.user_id, s.org_id, s.idle_expires_at, s.absolute_expires_at,
        s.mfa_verified_at, s.step_up_at, s.last_seen_at,
-       u.email, u.full_name, u.status AS user_status,
+       u.email, u.full_name, u.status AS user_status, u.email_verified_at, u.mfa_enrolled_at, u.second_lock_asked_at,
        o.status AS org_status, o.name AS org_name, o.settings->'ai'->>'chat_model' AS chat_model,
        -- "solo" while one person can approve; "team" from the moment a second one exists.
        CASE WHEN (SELECT count(*) FROM memberships cm JOIN roles cr ON cr.id = cm.role_id
@@ -397,6 +575,8 @@ def _principal_from_row(row: dict[str, Any], *, ip: str | None, request_id: str 
         approval_limit_minor=row.get("approval_limit_minor") if member_ok else None,
         session_id=row.get("session_id"), api_key_id=api_key_id,
         mfa_verified_at=row.get("mfa_verified_at"), step_up_at=row.get("step_up_at"),
+        email_verified=row.get("email_verified_at", True) is not None,
+        second_lock_on=row.get("mfa_enrolled_at", True) is not None, second_lock_asked_at=row.get("second_lock_asked_at"),
         request_id=request_id, ip=ip, chat_model=row.get("chat_model") if member_ok else None,
     )
 
@@ -594,12 +774,10 @@ async def forgot_password(c: Container, email: str, *, ip: str | None, ua: str |
         )
         await _log(tx, "password.reset_requested", True, user_id=user["id"], email_hash=None, ip=ip, ua=ua)
     link = f"{c.settings.public_url.rstrip('/')}/reset-password?token={token}"
-    await c.mailer.send(Mail(
-        to=user["email"], subject="Reset your KoshAI password",
-        body=("Someone asked to reset the password for this KoshAI account.\n\n"
-              f"Open this link within 30 minutes to choose a new one:\n{link}\n\n"
-              "You will still need your authenticator app to sign in. If this was not you, ignore this email."),
-    ))
+    try:
+        await c.account_mailer.send(reset_mail(c.settings.public_url, to=user["email"], link=link))
+    except OSError as exc:  # the reply is the same either way, so it never tells who has an account
+        log.error("password_reset.not_sent", reason=str(exc))
 
 
 async def reset_password(c: Container, token: str, new: str, *, ip: str | None, ua: str | None) -> None:
@@ -617,19 +795,13 @@ async def reset_password(c: Container, token: str, new: str, *, ip: str | None, 
         await tx.execute(
             "UPDATE sessions SET revoked_at = now(), revoked_reason = 'password_reset' "
             "WHERE user_id = %(u)s AND revoked_at IS NULL", {"u": ch["user_id"]})
+        await _mark_email_verified(tx, ch["user_id"], ip, ua)  # the link came to this mailbox
         await _log(tx, "password.reset", True, user_id=ch["user_id"], email_hash=None, ip=ip, ua=ua)
 
 
 async def regenerate_recovery_codes(c: Container, principal: Principal) -> list[str]:
-    codes = security.new_recovery_codes()
-    pepper = c.settings.pepper.get_secret_value()
     async with c.db.auth() as tx:
-        await tx.execute("DELETE FROM recovery_codes WHERE user_id = %(u)s", {"u": principal.user_id})
-        for rc in codes:
-            await tx.execute(
-                "INSERT INTO recovery_codes (user_id, code_hash) VALUES (%(u)s, %(h)s)",
-                {"u": principal.user_id, "h": security.keyed_digest(pepper, "recovery", security.normalize_recovery_code(rc))},
-            )
+        codes = await _new_recovery_codes(c, tx, principal.user_id)
         await _log(tx, "mfa.recovery_codes_regenerated", True, user_id=principal.user_id, email_hash=None,
                    ip=principal.ip, ua=None)
     return codes

@@ -24,6 +24,7 @@ class Mail:
     to: str
     subject: str
     body: str
+    html: str | None = None
 
 
 class Mailer(Protocol):
@@ -33,6 +34,7 @@ class Mailer(Protocol):
 @dataclass
 class ConsoleMailer:
     outbox: list[Mail] = field(default_factory=list)
+    delivers: bool = False  # True only in dev and tests, where someone reads the codes from the log
 
     async def send(self, mail: Mail) -> None:
         self.outbox.append(mail)

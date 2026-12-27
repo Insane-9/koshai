@@ -101,6 +101,11 @@ class Settings(BaseSettings):
     password_min_length: int = 12
     check_leaked_passwords: bool = True
     totp_issuer: str = "KoshAI"
+    # Verification codes and password links by email, through the Gmail API (docs/EMAIL.md). Uses the Google app below.
+    # With both set, an email must be verified before the account opens.
+    gmail_sender: str = ""  # the Gmail address they come from
+    gmail_sender_token: SecretStr | None = None  # may send, cannot read
+    mail_to_log: bool = False  # dev and tests: ask for the codes, and write them to the log
     signup_enabled: bool = True
 
     # --- Rate limiting -----------------------------------------------------------------
@@ -238,6 +243,8 @@ class Settings(BaseSettings):
                 problems.append("KOSHAI_PEPPER must be a unique secret of at least 32 characters")
             if not self.secure_cookies:
                 problems.append("cookies must be Secure outside dev/test")
+            if self.mail_to_log:
+                problems.append("mail_to_log writes sign-in codes to the log: dev and test only")
             if any(o.startswith("http://") for o in self.allowed_origins) or self.public_url.startswith("http://"):
                 problems.append("public_url / allowed_origins must be https outside dev/test")
             if any(not str(getattr(self, name)).startswith("https://") for name in PROVIDER_URLS):

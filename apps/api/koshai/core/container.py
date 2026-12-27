@@ -8,6 +8,7 @@ from pathlib import Path
 from koshai.ai.gateway import AIGateway
 from koshai.ai.spend import SpendMeter
 from koshai.config import Settings
+from koshai.core.account_mail import GmailMailer
 from koshai.core.crypto import LocalKeyWrapper, TenantKeyring
 from koshai.core.db import Database
 from koshai.core.mailer import ConsoleMailer, Mailer
@@ -22,6 +23,7 @@ class Container:
     wrapper: LocalKeyWrapper
     keyring: TenantKeyring
     mailer: Mailer
+    account_mailer: GmailMailer | ConsoleMailer
     ai: AIGateway
     spend: SpendMeter
 
@@ -33,6 +35,13 @@ class Container:
 
 
 _current: Container | None = None
+
+
+def _account_mailer(s: Settings) -> GmailMailer | ConsoleMailer:
+    if s.gmail_sender and s.gmail_sender_token and s.google_client_id and s.google_client_secret:
+        return GmailMailer(s.google_client_id, s.google_client_secret.get_secret_value(), s.gmail_sender_token.get_secret_value(),
+                           s.gmail_sender, s.google_token_url, s.google_api_url)
+    return ConsoleMailer(delivers=s.mail_to_log)
 
 
 def build_container(settings: Settings, db: Database | None = None) -> Container:
@@ -55,6 +64,7 @@ def build_container(settings: Settings, db: Database | None = None) -> Container
         wrapper=wrapper,
         keyring=TenantKeyring(wrapper),
         mailer=ConsoleMailer(),
+        account_mailer=_account_mailer(settings),
         ai=ai,
         spend=spend,
     )

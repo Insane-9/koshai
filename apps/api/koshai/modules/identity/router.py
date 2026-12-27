@@ -48,7 +48,7 @@ class CodeIn(BaseModel):
 
 
 class NextStep(BaseModel):
-    next: Literal["mfa_enroll", "mfa_verify"]
+    next: Literal["mfa_enroll", "mfa_verify", "email_verify", "signed_in"]
     expires_at: datetime
 
 
@@ -67,6 +67,9 @@ class SessionOut(BaseModel):
     csrf_token: str | None
     step_up_fresh: bool
     step_up_window_minutes: int
+    email_verified: bool = True
+    second_lock_on: bool = True         # the authenticator app is set up
+    remind_second_lock: bool = False    # it is not, and two days have passed since we last asked
     ai_provider: str
     ai_off: bool = False        # the operator switched Sarvam off
     is_operator: bool = False   # may open the admin page
@@ -148,6 +151,9 @@ def _session_out(c: Container, p: Principal, token: str | None) -> SessionOut:
         csrf_token=security.csrf_token(c.settings.pepper.get_secret_value(), token) if token else None,
         step_up_fresh=p.has_fresh_step_up(c.settings.step_up_minutes),
         step_up_window_minutes=c.settings.step_up_minutes,
+        email_verified=p.email_verified or not c.account_mailer.delivers,
+        second_lock_on=p.second_lock_on,
+        remind_second_lock=service.reminder_due(p),
         ai_provider=c.ai.provider,
         ai_off=c.spend.off,
         is_operator=c.spend.is_operator(p.email),
@@ -158,6 +164,21 @@ def _challenge_token(request: Request, c: Container) -> str | None:
     return request.cookies.get(challenge_cookie_name(c.settings.secure_cookies))
 
 
+def _next(response: Response, c: Container, outcome: service.ChallengeIssued | service.SessionIssued) -> NextStep:
+    if isinstance(outcome, service.SessionIssued):
+        _set_session(response, c, outcome)
+        return NextStep(next="signed_in", expires_at=outcome.absolute_expires_at)
+    _set_challenge(response, c, outcome)
+    return NextStep(next=outcome.purpose, expires_at=outcome.expires_at)  # type: ignore[arg-type]
+
+
+async def _limit_mail(c: Container, request: Request) -> None:
+    """The mail allowance is small and shared, so one address cannot use it all."""
+    allowed, retry = await c.limiter.hit(f"mail:ip:{client_ip(request) or 'unknown'}", c.settings.auth_rate_limit_per_minute * 3, 3600)
+    if not allowed:
+        raise RateLimited("Too many emails were asked for from here. Try again later.", details={"retry_after": retry})
+
+
 @router.post("/auth/signup", response_model=NextStep, status_code=201)
 async def signup(body: SignupIn, request: Request, response: Response, c: Container = Depends(container)) -> NextStep:
     await _throttle(c, request, f"signup:{client_ip(request)}")
@@ -165,8 +186,7 @@ async def signup(body: SignupIn, request: Request, response: Response, c: Contai
         c, email=body.email, password=body.password, full_name=body.full_name,
         ip=client_ip(request), ua=request.headers.get("user-agent"),
     )
-    _set_challenge(response, c, challenge)
-    return NextStep(next="mfa_enroll", expires_at=challenge.expires_at)
+    return _next(response, c, challenge)
 
 
 @router.post("/auth/login", response_model=NextStep)
@@ -175,8 +195,38 @@ async def login(body: LoginIn, request: Request, response: Response, c: Containe
     challenge = await service.login(
         c, email=body.email, password=body.password, ip=client_ip(request), ua=request.headers.get("user-agent"),
     )
-    _set_challenge(response, c, challenge)
-    return NextStep(next=challenge.purpose, expires_at=challenge.expires_at)  # type: ignore[arg-type]
+    return _next(response, c, challenge)
+
+
+@router.post("/auth/email/verify", response_model=NextStep)
+async def verify_email(body: CodeIn, request: Request, response: Response, c: Container = Depends(container)) -> NextStep:
+    await _throttle(c, request)
+    return _next(response, c, await service.verify_email(
+        c, _challenge_token(request, c), body.code, ip=client_ip(request), ua=request.headers.get("user-agent")))
+
+
+@router.post("/auth/email/resend", status_code=204)
+async def resend_email_code(request: Request, c: Container = Depends(container)) -> None:
+    await _throttle(c, request)
+    await _limit_mail(c, request)
+    await service.resend_email_code(c, _challenge_token(request, c))
+
+
+# The same, for someone who is already signed in.
+
+
+@router.post("/auth/email/mine/send", status_code=204)
+async def send_my_email_code(request: Request, c: Container = Depends(container),
+                             p: Principal = Depends(current_principal)) -> None:
+    await _throttle(c, request, f"emailcode:{p.user_id}")
+    await service.send_my_email_code(c, p)
+
+
+@router.post("/auth/email/mine/verify", status_code=204)
+async def verify_my_email(body: CodeIn, request: Request, c: Container = Depends(container),
+                          p: Principal = Depends(current_principal)) -> None:
+    await _throttle(c, request, f"emailverify:{p.user_id}")
+    await service.verify_my_email(c, p, body.code)
 
 
 @router.post("/auth/mfa/totp/begin", response_model=TotpSetup)
@@ -195,6 +245,42 @@ async def totp_confirm(body: CodeIn, request: Request, response: Response, c: Co
     principal = await service.authenticate_session(c, issued.token, ip=client_ip(request), request_id=None)
     assert principal is not None
     return EnrollConfirmOut(recovery_codes=codes, session=_session_out(c, principal, issued.token))
+
+
+@router.post("/auth/mfa/later", response_model=SessionOut)
+async def do_it_later(request: Request, response: Response, c: Container = Depends(container)) -> SessionOut:
+    await _throttle(c, request)
+    issued = await service.do_it_later(c, _challenge_token(request, c), ip=client_ip(request),
+                                       ua=request.headers.get("user-agent"))
+    _set_session(response, c, issued)
+    principal = await service.authenticate_session(c, issued.token, ip=client_ip(request), request_id=None)
+    assert principal is not None
+    return _session_out(c, principal, issued.token)
+
+
+# The same setup from inside the app, for someone who chose to do it later.
+
+
+@router.post("/auth/second-lock/later", status_code=204)
+async def remind_later(c: Container = Depends(container), p: Principal = Depends(current_principal)) -> None:
+    await service.remind_later(c, p)
+
+
+@router.post("/auth/second-lock/begin", response_model=TotpSetup)
+async def second_lock_begin(request: Request, c: Container = Depends(container),
+                            p: Principal = Depends(current_principal)) -> TotpSetup:
+    await _throttle(c, request)
+    return TotpSetup(**await service.totp_add_begin(c, p))
+
+
+@router.post("/auth/second-lock/confirm", response_model=EnrollConfirmOut)
+async def second_lock_confirm(body: CodeIn, request: Request, c: Container = Depends(container),
+                              p: Principal = Depends(current_principal)) -> EnrollConfirmOut:
+    await _throttle(c, request, f"secondlock:{p.user_id}")
+    codes = await service.totp_add_confirm(c, p, body.code)
+    token = request.cookies.get(session_cookie_name(c.settings.secure_cookies))
+    refreshed = await service.authenticate_session(c, token, ip=client_ip(request), request_id=None) if token else None
+    return EnrollConfirmOut(recovery_codes=codes, session=_session_out(c, refreshed or p, token))
 
 
 @router.post("/auth/mfa/verify", response_model=SessionOut)
@@ -271,6 +357,7 @@ async def change_password(body: PasswordChangeIn, request: Request, c: Container
 @router.post("/auth/password/forgot", status_code=202)
 async def forgot_password(body: ForgotIn, request: Request, c: Container = Depends(container)) -> dict[str, str]:
     await _throttle(c, request, f"forgot:{service.normalize_email(body.email)}")
+    await _limit_mail(c, request)
     await service.forgot_password(c, body.email, ip=client_ip(request), ua=request.headers.get("user-agent"))
     return {"status": "If that account exists, a reset link has been sent."}
 

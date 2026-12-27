@@ -450,8 +450,8 @@ async def reset_second_factor(c: Container, *, org_id: uuid.UUID, user_id: uuid.
 
     Refused when the person belongs to any other workspace: one workspace's admin must never be
     able to weaken the lock on another workspace's data. Clears TOTP and recovery codes and signs
-    the person out everywhere; their password still works and the next sign-in forces a new
-    authenticator enrolment. Returns the number of sessions revoked.
+    the person out everywhere; their password still works and the next sign-in asks for a new
+    authenticator. Returns the number of sessions revoked.
     """
     async with c.db.auth() as atx:
         elsewhere = await atx.fetch_val(
@@ -470,7 +470,7 @@ async def reset_second_factor(c: Container, *, org_id: uuid.UUID, user_id: uuid.
             "UPDATE user_secrets SET totp_secret_enc = NULL, totp_pending_enc = NULL, totp_last_step = NULL, "
             "updated_at = now() WHERE user_id = %(u)s", {"u": user_id})
         await atx.execute("DELETE FROM recovery_codes WHERE user_id = %(u)s", {"u": user_id})
-        await atx.execute("UPDATE users SET mfa_enrolled_at = NULL WHERE id = %(u)s", {"u": user_id})
+        await atx.execute("UPDATE users SET mfa_enrolled_at = NULL, second_lock_asked_at = NULL WHERE id = %(u)s", {"u": user_id})
         await atx.execute(
             "UPDATE auth_challenges SET consumed_at = now() WHERE user_id = %(u)s AND consumed_at IS NULL", {"u": user_id})
         revoked = await atx.execute(

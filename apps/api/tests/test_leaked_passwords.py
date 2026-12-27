@@ -120,7 +120,7 @@ async def test_signup_change_and_reset_refuse_leaked_and_allow_unreachable(world
     # Request a password reset link.
     r_forgot = await actor.post("/auth/password/forgot", {"email": actor.email})
     assert r_forgot.status_code == 202
-    token = world.container.mailer.outbox[-1].body.split("token=")[-1].split()[0]
+    token = world.container.account_mailer.outbox[-1].body.split("token=")[-1].split()[0]
 
     # 3. Leaked password refused by change_password and reset_password without consuming the reset token.
     monkeypatch.setattr(leaked, "is_leaked", always_leaked)

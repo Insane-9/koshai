@@ -52,7 +52,10 @@ class Principal:
     approval_limit_minor: int | None = None
     session_id: uuid.UUID | None = None
     api_key_id: uuid.UUID | None = None
-    mfa_verified_at: datetime | None = None
+    mfa_verified_at: datetime | None = None  # None: signed in with the password only
+    email_verified: bool = True
+    second_lock_on: bool = True
+    second_lock_asked_at: datetime | None = None
     step_up_at: datetime | None = None
     request_id: str | None = None
     ip: str | None = None
