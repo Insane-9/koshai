@@ -990,6 +990,16 @@ _SPENT = _w(r"^\W*(?:please\s+)?(?:add|log|put|enter|record|write|note)\s+(?:rs\
 _NOT_SPENDING = frozenset({"add_claim", "add_journal", "give_advance", "set_budget", "reverse_entry"})
 
 
+_OWED = re.compile(r"^\W*(?!(?:who|what|which|how|if|kaun|kis\w*|nobody|no\s+one|he|she|they|it|someone|somebody)\b)(?P<who>[^\W\d_][^,;?]{0,60}?)\s+(?:still\s+)?(?:owes?|has\s+to\s+pay|needs\s+to\s+pay)\s+(?:me|us)\s+(?P<rest>.*\d.*)$", re.IGNORECASE)
+_LENT = re.compile(r"\b(?:lent|loan(?:ed)?|borrow\w*|udhaar|salary|advance)\b", re.IGNORECASE)
+
+
+def as_order(text: str) -> str:
+    """"Rohan Traders owes me 12,000 for tea" is money to come in, so it is an invoice to make and never a payment."""
+    m = _OWED.match(text)
+    return text if m is None or text.rstrip().endswith("?") or _LENT.search(text) else f"invoice {m['who']} {m['rest']}"
+
+
 def by_words(text: str) -> Tool | None:
     """The tool these words clearly ask for. Actions before lists; "how do I raise an invoice?" is a question, not an order."""
     if _BY_HAND.search(text) or _OPEN.search(text):

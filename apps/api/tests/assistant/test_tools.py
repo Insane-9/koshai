@@ -7,7 +7,7 @@ from datetime import date
 import pytest
 
 from koshai.modules.assistant import fields
-from koshai.modules.assistant.toolbox import EXAMPLES, SOURCES, TOOLS, by_words, how_to
+from koshai.modules.assistant.toolbox import EXAMPLES, SOURCES, TOOLS, as_order, by_words, how_to
 
 TODAY = date(2026, 12, 24)
 CUSTOMERS = [{"value": "1", "label": "Globex Retail LLP"}, {"value": "2", "label": "Lotus Hospitals"}]
@@ -51,6 +51,38 @@ def test_other_requests_are_left_alone(text):
 ])
 def test_an_invoice_in_one_sentence(text, expected):
     assert read("create_invoice", text, customer=CUSTOMERS) == expected
+
+
+@pytest.mark.parametrize(("text", "customer"), [
+    ("Make an invoice to my customer Rohan Traders for 12000 rupees of tea", {"new": "Rohan Traders"}),
+    ("invoice my client Rohan Traders 12000 for tea", {"new": "Rohan Traders"}),
+    ("No GST. The customer name is just Rohan Traders", {"new": "Rohan Traders"}),
+])
+def test_the_word_customer_is_not_part_of_the_name(text, customer):
+    assert read("create_invoice", text, customer=CUSTOMERS)["customer"] == customer
+
+
+@pytest.mark.parametrize("text", ["Rohan Traders owes me 12000 rupees for tea", "Rohan Traders still owes us ₹12,000 for tea", "Rohan Traders has to pay me 12000 for tea"])
+def test_money_owed_to_us_is_an_invoice(text):
+    said = as_order(text)
+    assert by_words(said) is TOOLS["create_invoice"]
+    assert read("create_invoice", said, customer=CUSTOMERS) == {"customer": {"new": "Rohan Traders"}, "amount": 1200000, "work": "tea"}
+
+
+@pytest.mark.parametrize("text", ["who owes me money", "who owes me more than 5000", "Rohan owes me 5000 I lent him", "does Rohan owe me 5000?", "I owe Rohan 5000", "paid 500 for chai"])
+def test_other_words_about_owing_are_not(text):
+    assert as_order(text) == text
+
+
+async def test_owed_money_and_a_corrected_name(world, chat):
+    actor, mira = await founder(world, chat)
+    r = await mira("Rohan Traders owes me 12000 rupees for tea")
+    assert r["card"]["title"] == "New invoice" and r["draft"] is None
+    r = await mira("No GST. The customer name is just Rohan Tea Traders")
+    assert r["kind"] == "confirm" and {x["label"]: x["value"] for x in r["card"]["rows"]}["Customer"] == "Rohan Tea Traders (new)"
+    await mira("yes")
+    [made] = (await actor.ok("get", "/commerce/invoices"))["items"]
+    assert made["customer_name"] == "Rohan Tea Traders" and made["total_minor"] == 1200000
 
 
 def test_a_document_number_is_not_an_amount():

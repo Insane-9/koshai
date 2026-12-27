@@ -67,6 +67,8 @@ _NAMED = re.compile(r"\b(?:called|named|name\s+is|naam)\s+(?!is\b)", re.IGNORECA
 
 _NO_TAX = re.compile(r"\b(?:exempt(?:ed)?|nil|none|zero|without|no|bina)\b|\b(?:gst|tax)\s+(?:nahi+n?|na|nil|zero|mat)\b", re.IGNORECASE)
 _VERB = re.compile(r"^(?:bana\w*|kar\w*|karo|daal\w*|dal\w*|jod\w*|add|create|make|raise|record|bhej\w*|likh\w*|de|do|dena|nay[aie]|new|please|me|mein|hai)\b\s*", re.IGNORECASE)
+_WHO = re.compile(r"^(?:(?:my|our|the|a|new)\s+)*(?:customer|client|vendor|supplier)\s+(?:called\s+|named\s+)?(?=\S)")      # "my customer Rohan Traders"
+_IS_JUST = re.compile(r"^\W*(?:(?:ka\s+)?(?:name|naam)\s+)?(?:is|should\s+be|hai)\s+(?:just|only|actually|simply)?\s*", re.IGNORECASE)   # "the customer name is just Rohan Traders"
 _HINDI_NAME = re.compile(r"^\W*(.{2,60}?)\s+(?:naam\s+)?(?:ka|ki|ke\s+liye|ko|se)\s+", re.IGNORECASE)     # "Zenith Labs ki invoice banao"
 
 
@@ -465,8 +467,14 @@ def _trim_figures(piece: str, today: date) -> str:
     return re.sub(r"\s+(?:at|of|on|for|by|plus|with|@|ka|ke|ko|se|worth|due|dated|₹|rs\.?|gst)\s*$", "", piece[:cut].rstrip(), flags=re.IGNORECASE)
 
 
+def corrected(text: str, fields: Sequence[Field]) -> set[str]:
+    """The fields these words set outright: "the customer name is just Rohan Traders", "amount should be 5,000"."""
+    text = normalise_text(text)
+    return {f.name for _, end, f, _ in _mentions(text, fields) if _IS_JUST.match(text[end:])}
+
+
 def _name(piece: str, today: date) -> str | None:
-    name = clean_value(_trim_figures(piece, today))
+    name = clean_value(_WHO.sub("", _IS_JUST.sub("", _trim_figures(piece, today)).strip()))
     while (cut := _VERB.sub("", name, count=1)) != name:
         name = cut
     name = re.split(r"\s+(?:for|at|of|worth|due|by|on|ke\s+liye|ka|ko|se)\b", name, maxsplit=1, flags=re.IGNORECASE)[0].strip(" ,.")

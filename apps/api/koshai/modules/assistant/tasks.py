@@ -33,6 +33,7 @@ from koshai.modules.assistant.toolbox import (
     Done,
     Tool,
     allowed,
+    as_order,
     by_words,
     how_to,
     parts,
@@ -95,7 +96,8 @@ async def start(t: Turn, *, guess: bool = False) -> bool:
         t.card = {"title": tool.title, "rows": [], "href": tool.page, "link": "Open the page", "go": False}
         t.respond("found", t.say("task_how", example=EXAMPLES[tool.name]))
         return True
-    tool = by_words(t.text)
+    said = as_order(t.text)
+    tool = by_words(said)
     if tool is None and guess:
         tool = await pick(t)
     if tool is None:
@@ -108,7 +110,7 @@ async def start(t: Turn, *, guess: bool = False) -> bool:
         await _run(t, tool, {})
         return True
     ctx = _ctx(t)
-    values = await _read(ctx, tool, t.text, {})
+    values = await _read(ctx, tool, said, {})
     if tool.name in ("pay_bill", "record_receipt") and "amount" in values and tool.fields[0].name not in values:
         return False            # "paid the mobile bill 799": no such bill on file, so it is an expense to log
     if tool.name == "make_workflow":
@@ -258,6 +260,9 @@ async def carry_on(t: Turn) -> bool:
     value = fields.answer(t.text, asked, options, ctx.today)
     more = {} if (value is not None or asked.kind == "text") and len(t.text.split()) < 4 else await _read(ctx, tool, t.text, {asked.name: value} if value is not None else {})
     values.update({k: v for k, v in more.items() if k not in values and v is not None})
+    if fixed := [f for f in tool.fields if f is not asked and f.name in values and f.name in fields.corrected(t.text, tool.fields)]:
+        again = await _read(ctx, tool, t.text, {k: v for k, v in values.items() if k not in {f.name for f in fixed}})
+        values.update({f.name: again[f.name] for f in fixed if again.get(f.name) is not None})
     if value is not None:
         values[asked.name] = value
         await _next(t, tool)
