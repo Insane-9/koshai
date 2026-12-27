@@ -127,6 +127,13 @@ class WorkspaceContext:
     today: date | None = None
     prism_thresholds: dict[str, float] = field(default_factory=dict)
     retain_audio: bool = False
+    business: str = ""          # "Maple Tea House, an online shop": what a model needs to know to read a sentence well
+
+    @property
+    def situation(self) -> str:
+        """What every model call about this workspace is told first."""
+        day = f"Today is {self.today:%A, %d %B %Y}. " if self.today else ""
+        return f"{day}Business: {self.business or 'a small Indian business'}. Money is in Indian rupees; the financial year runs April to March."
 
     def account(self, account_id: uuid.UUID | str | None) -> Account | None:
         if account_id is None:
@@ -422,6 +429,16 @@ def _name_after(text: str, start: int, limit: int = 3) -> str | None:
     return " ".join(picked) if picked else None
 
 
+_MONEY_PLACE = re.compile(r"\s*(?:(?:credit|debit|current|savings?|bank)\s+)*(?:card|bank|account|a/c|acc|upi|wallet)\b", re.IGNORECASE)
+
+
+def paid_with(name: str, text: str) -> bool:
+    """ "HDFC card" or, in "from HDFC card", "HDFC": what paid, not who was paid."""
+    kinds = r"(?:card|account|a/c|upi|wallet)"
+    return bool(re.search(rf"\b{kinds}$", name.strip(), re.IGNORECASE)
+                or re.search(rf"{re.escape(name.strip())}\s+(?:(?:credit|debit|current|savings?|bank)\s+)*{kinds}\b", text, re.IGNORECASE))
+
+
 def _find_counterparty(text: str, kind: str, ctx: WorkspaceContext, blocked: list[tuple[int, int]]) -> tuple[str | None, float]:
     low = text.lower()
 
@@ -441,7 +458,7 @@ def _find_counterparty(text: str, kind: str, ctx: WorkspaceContext, blocked: lis
         if len(name) < 2:
             continue
         match = re.search(rf"(?<![{_W}0-9]){re.escape(name.lower())}(?![{_W}0-9])", low)
-        if match and free(match.start(), match.end()):
+        if match and free(match.start(), match.end()) and not _MONEY_PLACE.match(text[match.end():]):     # "HDFC card" is a card, not HDFC
             return name, 0.93
     candidates: list[tuple[str, float]] = []
     for match in _NAMED.finditer(text):
@@ -459,6 +476,8 @@ def _find_counterparty(text: str, kind: str, ctx: WorkspaceContext, blocked: lis
     # 3. English prepositions and verbs: "paid AWS", "to Ramesh", "from Infosys", "at Starbucks".
     for match in re.finditer(r"\b(paid|pay|to|from|at|by)\s+", low):
         name = trimmed(_name_after(text, match.end()), match.end())
+        if name and match.group(1) == "from" and kind in ("expense", "claim") and _MONEY_PLACE.match(text[match.end() + len(name):]):
+            continue  # "from HDFC card": where the money came from, even when no account is called that
         if name:
             weight = 0.82 if match.group(1) in ("paid", "pay") else 0.78
             if match.group(1) == "from" and kind in ("expense", "claim"):
@@ -468,7 +487,7 @@ def _find_counterparty(text: str, kind: str, ctx: WorkspaceContext, blocked: lis
             candidates.append((name, weight))
     if candidates:
         best = max(candidates, key=lambda c: c[1])
-        return best[0][:200], best[1]
+        return best[0][:200].rstrip(" .,"), best[1]      # speech ends sentences with a full stop: "to Ramesh."
     # 4. "Uber 450": a leading name with nothing else to go on.
     lead = trimmed(_name_after(text, 0), 0)
     if lead and (lead[0].isupper() or len(text.split()) <= 4):

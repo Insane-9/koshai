@@ -177,6 +177,17 @@ def test_paid_aws_from_hdfc_card(ctx) -> None:
     assert a.intent.entry_date == TODAY and a.language == "en-IN" and min(a.confidences.values()) >= 0.8
 
 
+@pytest.mark.parametrize("phrase", ["paid 1850 cash for tea leaves", "coffee beans 900 cash", "चाय पत्ती 900 cash"])
+def test_a_shops_stock_is_asked_about_and_not_called_a_meal(ctx, phrase: str) -> None:
+    a = analyse(phrase, ctx)
+    assert a.intent.category_account is None and "Cost of Goods Sold" in [x.name for x in a.category_shortlist[:2]]
+
+
+def test_goods_for_resale_and_a_cup_of_tea(ctx) -> None:
+    assert _names(analyse("bought goods for resale 5000 cash", ctx).intent)[4] == "Cost of Goods Sold"
+    assert _names(analyse("paid 200 cash for tea", ctx).intent)[4] == "Meals and Entertainment"
+
+
 @pytest.mark.parametrize(("phrase", "payee", "rupees"), [
     ("Paid AWS dedh lakh from HDFC card", "AWS", 150_000),       # a spoken amount right after the name
     ("Paid Uber saade teen sau cash", "Uber", 350),
@@ -245,3 +256,9 @@ def test_guard_spots_instructions_but_not_ordinary_bookkeeping() -> None:
                      "lunch with all team members 3000", "petrol 500 without bill", "add 5 user licences 2000 github",
                      "approval pending for 5000 payment note"]:
         assert guard.scan(ordinary) == [], ordinary
+
+
+@pytest.mark.parametrize("text", ["Paid 5,000 for office chairs from HDFC card", "paid 900 for printer ink from Axis current account", "Paid 5,000 for chairs from ICICI credit card"])
+def test_the_card_that_paid_is_not_who_was_paid(ctx, text: str) -> None:
+    ctx.keyterms = [*ctx.keyterms, "HDFC", "ICICI"]      # the bank of a saved card is a known word too
+    assert analyse(text, ctx).intent.counterparty is None

@@ -108,6 +108,14 @@ async def workspace_settings(tx: Tx) -> dict[str, Any]:
     return section if isinstance(section, dict) else {}
 
 
+_KINDS = {"saas": "a software company", "agency": "an agency that sells services", "manufacturing": "a manufacturer", "d2c": "a shop or online seller"}
+
+
+async def _business(tx: Tx) -> str:
+    row = await tx.fetch_one("SELECT name, industry FROM organizations WHERE id = app.current_org()")
+    return "" if row is None else ", ".join(x for x in (str(row["name"])[:80], _KINDS.get(row["industry"] or "")) if x)
+
+
 async def load_context(tx: Tx, *, today: date | None = None) -> WorkspaceContext:
     """Everything the rule-based analysis needs from the workspace, in one short read."""
     accounts = [Account(r["id"], r["code"], r["name"], r["type"], r["subtype"], r["system_key"], r["is_cash"])
@@ -133,7 +141,7 @@ async def load_context(tx: Tx, *, today: date | None = None) -> WorkspaceContext
     return WorkspaceContext(
         accounts=accounts, memory=memory, keyterms=keyterms, cost_centers=centers, projects=projects,
         default_payment_account_id=default_payment, today=today or dates.today_ist(),
-        prism_thresholds=config.prism_thresholds(settings), retain_audio=settings.get("retain_audio") is True)
+        prism_thresholds=config.prism_thresholds(settings), retain_audio=settings.get("retain_audio") is True, business=await _business(tx))
 
 
 async def record_usage(tx: Tx, p: Principal, used: list[Usage], draft_id: uuid.UUID | None = None, *,

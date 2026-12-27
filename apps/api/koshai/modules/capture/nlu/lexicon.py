@@ -109,6 +109,9 @@ EXPENSE_LEXICON: list[tuple[str, re.Pattern[str]]] = [
     ("cogs_packaging", _phrases("packaging|packing|cartons|boxes|bubble wrap|tape")),
     ("marketplace_fees", _phrases("amazon commission|flipkart commission|marketplace fees|marketplace commission|"
                                   "meesho commission|seller fees")),
+    # Next to "tea" or "food" this is a second reading, so Mira asks instead of calling a shop's stock a meal.
+    ("cogs", _phrases("tea leaves|tea leaf|tea powder|chai patti|coffee beans|coffee powder|for resale|to resell|for reselling|goods for sale|goods to sell|"
+                      "stock for the shop|stock for shop|shop stock|trading goods|dukaan ka maal|dukan ka maal|bechne ke liye|चाय पत्ती|दुकान का माल|बेचने के लिए")),
     ("cogs_materials", _phrases("raw material|raw materials|kaccha maal|kacha maal|कच्चा माल")),
     ("freight_inward", _phrases("freight inward|inward freight|transport inward|bhada")),
     ("security_deposits", _phrases("security deposit|rent deposit|caution deposit|refundable deposit")),
