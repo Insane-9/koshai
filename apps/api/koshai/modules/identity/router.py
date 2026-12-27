@@ -68,6 +68,8 @@ class SessionOut(BaseModel):
     step_up_fresh: bool
     step_up_window_minutes: int
     ai_provider: str
+    ai_off: bool = False        # the operator switched Sarvam off
+    is_operator: bool = False   # may open the admin page
 
 
 class EnrollConfirmOut(BaseModel):
@@ -147,6 +149,8 @@ def _session_out(c: Container, p: Principal, token: str | None) -> SessionOut:
         step_up_fresh=p.has_fresh_step_up(c.settings.step_up_minutes),
         step_up_window_minutes=c.settings.step_up_minutes,
         ai_provider=c.ai.provider,
+        ai_off=c.spend.off,
+        is_operator=c.spend.is_operator(p.email),
     )
 
 

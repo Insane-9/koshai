@@ -32,6 +32,7 @@ from koshai.core.container import Container, build_container
 from koshai.core.crypto import DecryptionError
 from koshai.core.deps import UNSAFE_METHODS, client_ip
 from koshai.core.errors import AppError, from_db_error, is_rls_violation
+from koshai.modules.support.reports import note_fault
 
 log = structlog.get_logger("api")
 
@@ -198,6 +199,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         if mapped.status >= 500:
             log.error("db.error", sqlstate=getattr(exc, "sqlstate", None), error=str(exc)[:500],
                       request_id=getattr(request.state, "request_id", None))
+            await note_fault(c, request, exc)
         return _error(mapped.status, mapped.code, mapped.message, request, mapped.details)
 
     @app.exception_handler(RequestValidationError)
@@ -216,11 +218,13 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     @app.exception_handler(DecryptionError)
     async def decryption_error(request: Request, exc: DecryptionError) -> JSONResponse:
         log.error("crypto.decryption_failed", request_id=getattr(request.state, "request_id", None))
+        await note_fault(c, request, exc)
         return _error(500, "internal", "Something went wrong on our side.", request)
 
     @app.exception_handler(Exception)
     async def unhandled(request: Request, exc: Exception) -> JSONResponse:
         log.exception("unhandled", request_id=getattr(request.state, "request_id", None))
+        await note_fault(c, request, exc)
         return _error(500, "internal", "Something went wrong on our side.", request)
 
     @app.api_route("/healthz", methods=["GET", "HEAD"], include_in_schema=False)
