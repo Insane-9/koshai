@@ -34,7 +34,8 @@ Report a vulnerability: `/.well-known/security.txt` (served by the API).
 |---|---|---|---|
 | Password hashing | argon2id (64 MiB, t=3, p=2); a dummy hash is burned for unknown users so timing does not reveal accounts | `core/security.py` | `tests/test_auth.py` |
 | Password policy | ≥ 12 characters, length-first (NIST 800-63B); rejects decorated common words, sequences, repeats, email/name-derived, and passwords found in known leaks | `core/security.py` | `test_weak_passwords_are_refused`, `tests/test_leaked_passwords.py` |
-| **Mandatory TOTP** | Every sign-in is password **then** authenticator code. Enrolment is forced at sign-up; the password step yields only a single-purpose, 10-minute *challenge*, never a session. No "remember this device" | `modules/identity/service.py` | `test_signup_forces_totp…`, `test_login_requires_password_then_totp` |
+| **Second factor (TOTP)** | Once set up, every sign-in is password **then** authenticator code and it cannot be skipped or replaced. The password step yields only a single-purpose, 10-minute *challenge*. No "remember this device". Someone new may choose "I'll do it later": a password-only session (`mfa_verified_at` empty), a reminder every two days, and sensitive actions refused until it is set up, which also ends their other password-only sessions | `modules/identity/service.py` | `test_login_requires_password_then_totp`, `test_once_set_up…`, `test_a_sensitive_action…` |
+| Email verification | With the Gmail sender set up (docs/EMAIL.md), no session before a six-digit code from the mailbox: 10 minutes, single use, 5 tries, 5 an hour, keyed hash only | `identity/email_codes.py`, `core/account_mail.py` | `test_email_verify.py` |
 | TOTP replay protection | The accepted time-step is stored; that code and older ones are refused | `verify_totp`, `user_secrets.totp_last_step` | `test_totp_code_cannot_be_replayed` |
 | TOTP secrets at rest | AES-256-GCM under the platform key, bound to the user id | `core/crypto.py` | — |
 | Recovery codes | 10 single-use codes, shown once, stored as keyed digests | `service.py` | `test_recovery_code_works_once` |
@@ -192,11 +193,11 @@ These are stated plainly so nobody assumes more than exists.
    stand-ins. Run the `live`-marked tests with a real key, in your own languages, before relying on it.
 4. **KMS is a seam, not an integration.** The shipped `LocalKeyWrapper` holds the KEK in
    process memory.
-5. **No email verification at sign-up and no SMTP provider configured.** The console mailer
-   logs messages. Sign-up therefore reveals whether an email is registered (rate-limited).
-   Configure SMTP and turn sign-up off (`KOSHAI_SIGNUP_ENABLED=false`) or add verification.
-6. **TOTP only.** Passkeys / hardware keys (WebAuthn) are not implemented. An owner can
-   reset a member's authenticator only when that member belongs to no other workspace.
+5. **Email needs setting up.** Until it is (docs/EMAIL.md), sign-up does not verify the address and password-reset
+   links only reach the server log. Sign-up reveals whether an email is registered (rate-limited).
+6. **TOTP only, and it can wait.** Until someone sets up the authenticator, a stolen password opens their account
+   for everything except sensitive actions, and could be used to set up the thief's own authenticator. Passkeys are not
+   implemented. An owner can reset a member's authenticator only when that member belongs to no other workspace.
 7. **The leaked-password check fails open.** New passwords are looked up at Have I Been Pwned by the first five characters
    of their hash; if that service cannot be reached within two seconds, the length and pattern rules decide alone.
 8. **Aadhaar eSign, NBFC lending partner, bank and card-issuer feeds and Neon forensic

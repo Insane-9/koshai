@@ -12,7 +12,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Built_on-Sarvam_AI-ff8a3d" alt="Built on Sarvam AI">
   <img src="https://img.shields.io/badge/Languages-11-2563c9" alt="11 languages">
-  <img src="https://img.shields.io/badge/Every_login-two_locks-12866a" alt="Two-factor at every login">
+  <img src="https://img.shields.io/badge/Every_login-two_locks-12866a" alt="Two locks: password and authenticator app">
   <a href="https://github.com/Insane-9/koshai/actions/workflows/ci.yml"><img src="https://github.com/Insane-9/koshai/actions/workflows/ci.yml/badge.svg?branch=main" alt="Checks"></a>
 </p>
 
@@ -94,7 +94,7 @@ the page before you act. [How it works, and what it does not catch](docs/MANAGED
 **"Hey Mira" works at once.** Your browser asks for the microphone when the app opens. Say no, or switch it off in
 Voice settings, and everything else works the same.
 
-**Every login is locked twice**, with your password and a code from your authenticator app. Mira supports your
+**Your account has two locks**: your password, and a code from your authenticator app at every login once you set it up. Mira supports your
 Chartered Accountant and does not replace them.
 
 ## ⚖️ How is it different from other AI accounting tools?
@@ -139,8 +139,9 @@ receivables, cards, payroll, claims, contracts, a CA copilot, continuous audit a
 
 > Models may **listen, read and suggest**. Only deterministic code may **decide, compute and record**.
 
-Every login needs a password **and** an authenticator-app code. Sensitive actions ask for the code
-again. Tenants are isolated by forced Postgres row-level security. Statutory rates, slabs, due dates
+Once the authenticator app is set up, every login needs a password **and** its code. Someone new may do
+that later: they are reminded every two days, and sensitive actions wait until it is done. Those actions
+ask for the code again. Tenants are isolated by forced Postgres row-level security. Statutory rates, slabs, due dates
 and legal templates ship marked **unverified** until a Chartered Accountant or counsel attests them.
 
 ---
@@ -198,6 +199,7 @@ node e2e/money.mjs
 node e2e/compliance.mjs
 node e2e/features.mjs   --api-log api.log   # tour of every area, incl. a second approver
 node e2e/kosh.mjs                           # the assistant: logging, asking, guardrails, "Hey Mira"
+node e2e/signin.mjs     --api-log api.log   # emailed code, authenticator on phone and computer, "do it later" (API needs KOSHAI_MAIL_TO_LOG=true)
 node e2e/support.mjs                        # reporting a problem, and the admin page with the Sarvam switch
 node e2e/people.mjs                         # expense claims, one-time pay, and an empty workspace that claims nothing
 node e2e/settlement.mjs                     # an employee leaves: final pay worked out, approved and paid
@@ -218,7 +220,7 @@ KOSHAI_WEB_URL=http://localhost:3000 node e2e/responsive_matrix.mjs
 # Running many at once hits the sign-up limit; start the test API with KOSHAI_AUTH_RATE_LIMIT_PER_MINUTE=200.
 ```
 
-Status on 27 Dec 2026: 1,750 backend tests and 146 web tests pass; ruff, type-check, lint and the production build are clean.
+Status on 27 Dec 2026: 1,760 backend tests and 146 web tests pass; ruff, type-check, lint and the production build are clean.
 Every browser suite passes except `live.mjs`, which spends credits and was not re-run. `talk_live.mjs`, a real voice agent call, passes.
 
 ---
