@@ -11,6 +11,9 @@ const QUIETEST_SPEECH = 0.04;
 const LOUDEST_ROOM = 0.12;
 const ABOVE_ROOM = 2.5;
 const SETTLE_MS = 400;
+// A fan, an AC or music never dips; speech does, between syllables and words. So the quietest moment of the last while is the room.
+const DIP_MS = 1200;
+const ABOVE_STEADY = 1.6;
 const QUIET_AFTER_SPEECH_MS = 1500;
 const NOBODY_SPOKE_MS = 7000;
 const MIME_CANDIDATES = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4", "audio/webm"];
@@ -32,6 +35,7 @@ export function useRecorder(onAutoStop?: (blob: Blob) => void, onNobodySpoke?: (
   const attempt = useRef(0); // a start that was cancelled while the browser was still asking for the microphone must not go on
   const held = useRef(false); // keep the microphone open between recordings
   const room = useRef(0.036); // how loud this room is when nobody speaks
+  const recent = useRef<{ at: number; level: number }[]>([]); // levels of the last DIP_MS, kept between recordings
   const resolveStop = useRef<((blob: Blob | null) => void) | null>(null);
   const autoStop = useRef(onAutoStop);
   const silent = useRef(onNobodySpoke);
@@ -123,6 +127,8 @@ export function useRecorder(onAutoStop?: (blob: Blob) => void, onNobodySpoke?: (
     let smooth = 0;
     const openedAt = performance.now();
     let lastSpeech: number | null = null;
+    let peak = 0;
+    if (openedAt - (recent.current.at(-1)?.at ?? 0) > 500) recent.current = []; // the microphone was off meanwhile
     const tick = () => {
       analyser.getByteTimeDomainData(buffer);
       let sum = 0;
@@ -131,7 +137,12 @@ export function useRecorder(onAutoStop?: (blob: Blob) => void, onNobodySpoke?: (
       setLevel(smooth);
       if (handsFree && rec.state === "recording") {
         const now = performance.now();
-        if (smooth > Math.min(LOUDEST_ROOM, Math.max(QUIETEST_SPEECH, room.current * ABOVE_ROOM))) lastSpeech = now;
+        const past = recent.current;
+        past.push({ at: now, level: smooth });
+        while (past.length && now - past[0]!.at > DIP_MS) past.shift();
+        const steady = past.length && now - past[0]!.at > DIP_MS * 0.9 ? Math.min(...past.map((p) => p.level)) * ABOVE_STEADY : 0;
+        if (smooth > Math.max(steady, Math.min(LOUDEST_ROOM, Math.max(QUIETEST_SPEECH, room.current * ABOVE_ROOM)))) { lastSpeech = now; peak = Math.max(peak, smooth); }
+        if (lastSpeech !== null && peak < steady) { lastSpeech = null; peak = 0; } // what sounded like the start of talk was only the room
         if (now - openedAt > SETTLE_MS) room.current = Math.min(smooth, room.current + 0.0001);
         if (lastSpeech !== null && now - lastSpeech > quietMs) { rec.stop(); return; }
         if (lastSpeech === null && now - openedAt > NOBODY_SPOKE_MS) {

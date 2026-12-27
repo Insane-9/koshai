@@ -108,7 +108,7 @@ export function KoshProvider({ children }: { children: ReactNode }) {
     if (result.kind === "done") void queryClient.invalidateQueries(); // it may have changed any screen: show the new figures everywhere
     else if (result.kind !== "answer" && result.kind !== "found") refresh();
     if (result.card?.go && result.card.href) router.push(result.card.href);
-    if (said === "spoken" && voiceReplies) void speakReply(result.expects_reply ? "listen" : "stop");
+    if (said === "spoken" && voiceReplies && showing.current) void speakReply(result.expects_reply ? "listen" : "stop");
   }, [say, refresh, voiceReplies, speakReply, setSession, queryClient, router]);
 
   const run = useCallback(async (label: string, said: Said, work: () => Promise<KoshTurn>, onError?: (err: unknown) => Promise<boolean>) => {
@@ -262,6 +262,10 @@ export function KoshProvider({ children }: { children: ReactNode }) {
 
   const close = useCallback(() => { cancelListening(); hush(); setOpen(false); }, [cancelListening, hush]);
 
+  // The conversation left the screen (closed, or its page was left): she must not go on listening to it, or she misses her name.
+  const onScreen = isOpen || inline;
+  useEffect(() => (onScreen ? () => { cancelRef.current(); hush(); setPhase((p) => (p === "recording" ? "idle" : p)); } : undefined), [onScreen, hush]);
+
   const [called, setCalled] = useState<{ times: number; asked: boolean } | null>(null); // she has just heard her name
   const { state: wake, retry: retryWake } = useWakeWord({
     enabled: allowed && wakeEnabled,
@@ -285,6 +289,13 @@ export function KoshProvider({ children }: { children: ReactNode }) {
       onDismiss: () => setWakeTold("1"), onAutoClose: () => setWakeTold("1"),
     });
   }, [wake, wakeTold, setWakeTold, setWakePref]);
+
+  // Too much talk without her name: she stops, to save credit. Say so, or she just seems deaf.
+  useEffect(() => {
+    if (wake !== "resting") return;
+    toast.message("Mira stopped listening for her name", { id: "mira-resting", duration: Infinity, description: "She heard a lot of talk around her. Touch the screen or press a key, then say “Hey Mira”." });
+    return () => { toast.dismiss("mira-resting"); };
+  }, [wake]);
 
   // Push-to-talk: hold Space anywhere outside a text field.
   useEffect(() => {
