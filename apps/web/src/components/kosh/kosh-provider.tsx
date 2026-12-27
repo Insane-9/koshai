@@ -16,6 +16,7 @@ import { useStored } from "@/lib/use-stored";
 import { SWITCHED_OFF } from "@/lib/report";
 import { KoshContext, type KoshController, type Message } from "./kosh-context";
 import { KoshWindow } from "./kosh-window";
+import { WakeFlash } from "./wake-flash";
 import { useWakeWord } from "./use-wake-word";
 
 type Said = "typed" | "spoken";
@@ -66,6 +67,7 @@ export function KoshProvider({ children }: { children: ReactNode }) {
   const setSession = useCallback((id: string | null) => { sessionId.current = id; setShownSession(id); }, []);
   const busy = useRef(false);
   const showing = useRef(false);
+  const spoken = useRef(0); // counts replies spoken or silenced
   const spaceHeld = useRef(false);
   const typing = useRef(false); // this recording is for the message box
   const cancelRef = useRef<() => void>(() => undefined);
@@ -78,14 +80,21 @@ export function KoshProvider({ children }: { children: ReactNode }) {
     for (const key of [["badge"], ["capture"], ["dashboard"], ["home"], ["reminders"]]) void queryClient.invalidateQueries({ queryKey: key });
   }, [queryClient]);
 
+  /** Stop her voice, and any reply still on its way to being spoken. */
+  const hush = useCallback(() => { spoken.current += 1; setSpeaking(false); stopSpeaking(); }, []);
+
   /** Speak the last reply, then listen again if Mira asked something and the person is talking, not typing. */
   const speakReply = useCallback(async (then: "listen" | "stop") => {
     if (!sessionId.current) return;
+    const mine = (spoken.current += 1);
     setSpeaking(true);
     let finished = false;
     try {
-      finished = await speakAloud(await koshApi.speak(sessionId.current));
+      const voice = await koshApi.speak(sessionId.current);
+      if (mine !== spoken.current) return; // closed, or something else was said meanwhile
+      finished = await speakAloud(voice);
     } catch { /* the reply is on screen; a missing voice is not an error */ }
+    if (mine !== spoken.current) return;
     setSpeaking(false);
     if (then === "listen" && finished && showing.current && !busy.current) void listenRef.current(true);
   }, []);
@@ -105,7 +114,7 @@ export function KoshProvider({ children }: { children: ReactNode }) {
   const run = useCallback(async (label: string, said: Said, work: () => Promise<KoshTurn>, onError?: (err: unknown) => Promise<boolean>) => {
     if (busy.current) return;
     busy.current = true;
-    stopSpeaking();
+    hush();
     setWorkingLabel(label);
     setPhase("working");
     try {
@@ -116,7 +125,7 @@ export function KoshProvider({ children }: { children: ReactNode }) {
       busy.current = false;
       setPhase("idle");
     }
-  }, [receive, say]);
+  }, [hush, receive, say]);
 
   const send = useCallback((raw: string, choice?: string, said: Said = "typed", shown?: string) => {
     const text = raw.trim();
@@ -178,7 +187,7 @@ export function KoshProvider({ children }: { children: ReactNode }) {
   const listen = useCallback(async (handsFree: boolean, toType = false) => {
     if (busy.current) return;
     typing.current = toType;
-    stopSpeaking();
+    hush();
     if (switchedOff) {
       toast.error(SWITCHED_OFF);
       return;
@@ -188,7 +197,7 @@ export function KoshProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (await recorder.start({ handsFree })) setPhase("recording");
-  }, [sarvamVoice, switchedOff, recorder]);
+  }, [hush, sarvamVoice, switchedOff, recorder]);
   useEffect(() => { listenRef.current = listen; cancelRef.current = recorder.cancel; });
 
   const finishListening = useCallback(async () => {
@@ -204,13 +213,13 @@ export function KoshProvider({ children }: { children: ReactNode }) {
   const show = useCallback((past: KoshCurrent) => {
     setSession(past.session_id);
     setMessages(past.turns.map((t) => ({ id: nextId(), role: t.role, text: t.text, kind: t.kind ?? undefined, spoken: t.spoken, answer: t.answer })));
-    setTurn({ ...NO_TURN, draft: past.draft, progress: past.progress, wantsFile: past.wants_file ?? false });
+    setTurn({ ...NO_TURN, draft: past.draft, options: past.draft?.clarification?.options ?? [], progress: past.progress, wantsFile: past.wants_file ?? false });
   }, [setSession]);
 
   const openPast = useCallback(async (id: string) => {
     if (busy.current) return false;
     cancelListening();
-    stopSpeaking();
+    hush();
     try {
       const past = await koshApi.openPast(id);
       if (busy.current) return false;
@@ -220,15 +229,15 @@ export function KoshProvider({ children }: { children: ReactNode }) {
       toast.error(errorMessage(err));
       return false;
     }
-  }, [cancelListening, show]);
+  }, [hush, cancelListening, show]);
 
   const reset = useCallback(() => {
     cancelListening();
-    stopSpeaking();
+    hush();
     setSession(null);
     setMessages([]);
     setTurn(NO_TURN);
-  }, [cancelListening, setSession]);
+  }, [hush, cancelListening, setSession]);
 
   /** Opening Mira always starts a new conversation; earlier ones are under Past conversations. */
   const openFresh = useCallback(() => {
@@ -251,13 +260,15 @@ export function KoshProvider({ children }: { children: ReactNode }) {
 
   /** The Copilot page hosts the conversation itself, so the floating window steps aside. */
 
-  const close = useCallback(() => { cancelListening(); stopSpeaking(); setOpen(false); }, [cancelListening]);
+  const close = useCallback(() => { cancelListening(); hush(); setOpen(false); }, [cancelListening, hush]);
 
+  const [called, setCalled] = useState<{ times: number; asked: boolean } | null>(null); // she has just heard her name
   const { state: wake, retry: retryWake } = useWakeWord({
     enabled: allowed && wakeEnabled,
     supported: sarvamVoice,
     paused: phase !== "idle" || speaking || micTaken,
     onWake: (rest) => {
+      setCalled((c) => ({ times: (c?.times ?? 0) + 1, asked: rest !== "" }));
       if (!showing.current) openFresh(); // with the conversation on screen, her name carries on with it
       if (rest) send(rest, undefined, "spoken");
       else void listenRef.current(true);
@@ -334,9 +345,9 @@ export function KoshProvider({ children }: { children: ReactNode }) {
     holding, speaking, micProblem, queued, canSpeakBack: messages.at(-1)?.role === "kosh" && messages.at(-1)?.kind !== "error",
     isOpen, open, close, send: (text, choice, shown) => send(text, choice, "typed", shown), upload, answerReminder,
     listen: () => void listen(true, checkFirst), finishListening: () => void finishListening(), cancelListening,
-    speakLast: () => void speakReply("stop"), hush: () => { stopSpeaking(); setSpeaking(false); },
+    speakLast: () => void speakReply("stop"), hush,
     reset, sessionId: shownSession, openPast, setDraft, draftFinished, seed, setInline,
-    voiceReplies, setVoiceReplies: (on) => { setVoicePref(on ? "1" : "0"); if (!on) stopSpeaking(); },
+    voiceReplies, setVoiceReplies: (on) => { setVoicePref(on ? "1" : "0"); if (!on) hush(); },
     checkFirst, setCheckFirst: (on) => setCheckPref(on ? "1" : "0"),
     language, setLanguage: setLanguagePref,
     wakeEnabled, setWakeEnabled: (on) => { setWakePref(on ? "1" : "0"); setWakeTold("1"); retryWake(); }, wake,
@@ -348,6 +359,7 @@ export function KoshProvider({ children }: { children: ReactNode }) {
       <CaptureContext.Provider value={capture}>
         {children}
         {allowed && !inline && <KoshWindow />}
+        {called && <WakeFlash key={called.times} asked={called.asked} onDone={() => setCalled(null)} />}
       </CaptureContext.Provider>
     </KoshContext.Provider>
   );

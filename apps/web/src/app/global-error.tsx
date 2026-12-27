@@ -6,10 +6,11 @@ import { sendReport } from "@/lib/report";
 /** The whole app broke, so nothing of it can be used here: no theme, no dialog. */
 export default function GlobalError({ error }: { error: Error & { digest?: string } }) {
   const [state, setState] = useState<"new" | "sending" | "sent" | "failed">("new");
+  const shown = `The app could not be shown. ${error.name}: ${error.message}`.slice(0, 500);
   const report = async () => {
     setState("sending");
     try {
-      await sendReport({ source: "error", shown: `The app could not be shown. ${error.name}: ${error.message}`, code: error.digest ?? "app_broke" }, "");
+      await sendReport({ source: "error", shown, code: error.digest ?? "app_broke" }, "");
       setState("sent");
     } catch { setState("failed"); }
   };
@@ -24,6 +25,7 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
           <button type="button" style={button} onClick={() => window.location.reload()}>Load again</button>
           <button type="button" style={button} disabled={state === "sending" || state === "sent"} onClick={() => void report()}>{state === "sent" ? "Reported, thank you" : state === "failed" ? "Could not send. Try again" : "Report"}</button>
         </div>
+        <p style={{ margin: 0, maxWidth: 520, fontSize: 13, opacity: 0.75, overflowWrap: "anywhere" }}>Report sends this: {shown}</p>
       </body>
     </html>
   );

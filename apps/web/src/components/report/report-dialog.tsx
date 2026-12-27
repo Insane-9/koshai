@@ -14,11 +14,12 @@ export function ReportDialog() {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const [withWords, setWithWords] = useState(true);
+  const [withMessage, setWithMessage] = useState(true);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
-    onReport((next) => { setReport(next); setNote(""); setWithWords(true); setProblem(null); setOpen(true); });
+    onReport((next) => { setReport(next); setNote(""); setWithWords(true); setWithMessage(true); setProblem(null); setOpen(true); });
     return () => onReport(null);
   }, []);
 
@@ -28,7 +29,7 @@ export function ReportDialog() {
     setSending(true);
     setProblem(null);
     try {
-      const { id } = await sendReport({ ...report, said: withWords ? report.said : undefined }, note);
+      const { id } = await sendReport({ ...report, shown: withMessage ? report.shown : "(The person kept the message private.)", said: withWords ? report.said : undefined }, note);
       setOpen(false);
       toast.success("Thank you. We have your report.", { description: `Report ${id}` });
     } catch (err) {
@@ -46,6 +47,12 @@ export function ReportDialog() {
           <div>
             <p className="text-[13px] font-medium text-ink">The message</p>
             <p className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap break-words rounded-[10px] border border-line bg-surface-2/50 px-3 py-2 text-[13px] text-ink-2">{report.shown}</p>
+            {report.source === "mira" && (
+              <label className="mt-2 flex items-start gap-2 text-[13px] text-ink-2">
+                <Checkbox className="mt-0.5" checked={withMessage} onChange={(e) => setWithMessage(e.target.checked)} />
+                <span>Send this message too. Untick it if it holds figures you want to keep private.</span>
+              </label>
+            )}
           </div>
         )}
         {report?.said && (

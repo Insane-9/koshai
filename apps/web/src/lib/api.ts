@@ -69,6 +69,8 @@ export interface RequestOptions {
   quiet401?: boolean;
   /** Return the raw Response (downloads). */
   raw?: boolean;
+  /** Send no sign-in with it. */
+  anonymous?: boolean;
 }
 
 function buildUrl(path: string, query?: Query): string {
@@ -96,7 +98,7 @@ async function request<T>(method: string, path: string, opts: RequestOptions = {
   let response: Response;
   try {
     response = await fetch(buildUrl(path, opts.query), {
-      method, headers, body, credentials: "same-origin", signal: opts.signal, cache: "no-store",
+      method, headers, body, credentials: opts.anonymous ? "omit" : "same-origin", signal: opts.signal, cache: "no-store",
     });
   } catch (cause) {
     if ((cause as Error)?.name === "AbortError") throw cause;

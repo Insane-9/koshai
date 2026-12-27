@@ -156,6 +156,9 @@ try {
   await page.waitForTimeout(3200);
   await listening();
   await hear("hey mira");
+  await page.getByTestId("wake-flash").getByText("Yes, I'm listening").waitFor({ timeout: 9000 });
+  if (SHOTS) for (const ms of [150, 250, 400]) { await page.waitForTimeout(ms); await page.screenshot({ path: `${SHOTS}/wake-${ms}.png` }); }
+  await page.getByTestId("wake-flash").waitFor({ state: "detached", timeout: 5000 });
   await page.getByText("Listening…").waitFor({ timeout: 8000 });
   await shot("woken");
   await listening();
@@ -185,7 +188,7 @@ try {
   await page.getByRole("button", { name: "Read aloud" }).waitFor({ timeout: 8000 });
   const before = await bubbles.count();
   await listening();
-  await hear("hey mira who owes me money");
+  await hear("Hello Mira, who owes me money");
   await bubbles.filter({ hasText: "who owes me money" }).first().waitFor({ timeout: 8000 });
   if (await bubbles.count() <= before) problems.push("her name started a new conversation instead of carrying on");
   await page.keyboard.press("Escape");

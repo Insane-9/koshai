@@ -9,6 +9,8 @@ import { afterWakePhrase } from "./wake-phrase";
 const MIN_BYTES = 1200; // less than this is a knock, not words
 const LONGEST_MS = 20_000; // nobody calls Mira with a speech: long talk is dropped, unsent
 const AGAIN_MS = 250;
+const QUIET_MS = 900; // shorter than in a conversation, so she answers to her name quickly
+const AFTER_CALL_MS = 1500; // her name was heard; if the conversation could not start after all, listen for it again
 const AFTER_ERROR_MS = 10_000; // the connection or the service is in trouble: wait a little
 const REST_AFTER = 20; // clips in a row without her name (a TV, a meeting): stop spending until someone touches the screen
 
@@ -66,7 +68,7 @@ export function useWakeWord({ enabled, paused, supported, onWake }: { enabled: b
       const { text } = await koshApi.transcribe(blob, true);
       if (!live.current) return;
       const rest = afterWakePhrase(text.replace(/\s+/g, " "));
-      if (rest !== null) { misses.current = 0; callback.current(rest); return; }
+      if (rest !== null) { misses.current = 0; callback.current(rest); again(AFTER_CALL_MS); return; }
       misses.current += 1;
       if (misses.current >= REST_AFTER) { setResting(true); return; }
       again(AGAIN_MS);
@@ -85,9 +87,9 @@ export function useWakeWord({ enabled, paused, supported, onWake }: { enabled: b
     if (!run) return;
     live.current = true;
     openedAt.current = Date.now();
-    void start({ handsFree: true, hold: true }).then((ok) => {
+    void start({ handsFree: true, hold: true, quietMs: QUIET_MS }).then((ok) => {
       if (!live.current) cancel();
-      else if (!ok) setBlocked(true);
+      else if (ok === false) setBlocked(true);
     });
     return () => { live.current = false; window.clearTimeout(timer.current); };
   }, [run, round, start, cancel]);

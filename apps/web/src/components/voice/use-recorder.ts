@@ -29,6 +29,7 @@ export function useRecorder(onAutoStop?: (blob: Blob) => void, onNobodySpoke?: (
   const raf = useRef<number | null>(null);
   const timer = useRef<number | null>(null);
   const chunks = useRef<Blob[]>([]);
+  const attempt = useRef(0); // a start that was cancelled while the browser was still asking for the microphone must not go on
   const held = useRef(false); // keep the microphone open between recordings
   const room = useRef(0.036); // how loud this room is when nobody speaks
   const resolveStop = useRef<((blob: Blob | null) => void) | null>(null);
@@ -53,14 +54,16 @@ export function useRecorder(onAutoStop?: (blob: Blob) => void, onNobodySpoke?: (
     audioCtx.current = null;
   }, []);
 
-  useEffect(() => () => { held.current = false; cleanup(); }, [cleanup]);
+  useEffect(() => () => { attempt.current += 1; held.current = false; cleanup(); }, [cleanup]);
 
   /**
    * `handsFree` ends the recording by itself once the speaker goes quiet (the blob arrives via `onAutoStop`).
    * `hold` keeps the microphone open afterwards, so the next `start` misses nothing; `cancel` lets go of it.
+   * Resolves true when recording, false when there is no microphone to use, null when it was cancelled before it began.
    */
-  const start = useCallback(async ({ handsFree = false, hold = false }: { handsFree?: boolean; hold?: boolean } = {}): Promise<boolean> => {
+  const start = useCallback(async ({ handsFree = false, hold = false, quietMs = QUIET_AFTER_SPEECH_MS }: { handsFree?: boolean; hold?: boolean; quietMs?: number } = {}): Promise<boolean | null> => {
     if (recorder.current) return true;
+    const mine = (attempt.current += 1);
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       setState("unsupported");
       return false;
@@ -74,10 +77,13 @@ export function useRecorder(onAutoStop?: (blob: Blob) => void, onNobodySpoke?: (
     if (!stream.current) {
       setState("requesting");
       try {
-        stream.current = await navigator.mediaDevices.getUserMedia({
+        const opened = await navigator.mediaDevices.getUserMedia({
           audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
         });
+        if (mine !== attempt.current) { opened.getTracks().forEach((t) => t.stop()); return null; }
+        stream.current = opened;
       } catch {
+        if (mine !== attempt.current) return null;
         held.current = false;
         setState("denied");
         return false;
@@ -127,11 +133,10 @@ export function useRecorder(onAutoStop?: (blob: Blob) => void, onNobodySpoke?: (
         const now = performance.now();
         if (smooth > Math.min(LOUDEST_ROOM, Math.max(QUIETEST_SPEECH, room.current * ABOVE_ROOM))) lastSpeech = now;
         if (now - openedAt > SETTLE_MS) room.current = Math.min(smooth, room.current + 0.0001);
-        if (lastSpeech !== null && now - lastSpeech > QUIET_AFTER_SPEECH_MS) { rec.stop(); return; }
+        if (lastSpeech !== null && now - lastSpeech > quietMs) { rec.stop(); return; }
         if (lastSpeech === null && now - openedAt > NOBODY_SPOKE_MS) {
-          resolveStop.current = () => undefined; // nothing was said: throw it away
+          resolveStop.current = () => silent.current?.(); // nothing was said: throw it away, and say so once it has really stopped
           rec.stop();
-          silent.current?.();
           return;
         }
       }
@@ -164,6 +169,7 @@ export function useRecorder(onAutoStop?: (blob: Blob) => void, onNobodySpoke?: (
 
   /** Throw the recording away. */
   const cancel = useCallback(() => {
+    attempt.current += 1;
     held.current = false;
     const rec = recorder.current;
     if (rec && rec.state === "recording") {

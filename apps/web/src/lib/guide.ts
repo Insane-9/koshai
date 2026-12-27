@@ -25,7 +25,7 @@ export const GUIDE: Chapter[] = [
       open: { href: "/signup", label: "Create an account" } },
     { id: "mira", title: "Talk to Mira", gain: "Say what happened. Mira writes it in your books after you say yes.",
       steps: [
-        "Your browser asks for the microphone when the app opens. Allow it, then say “Hey Mira” any time KoshAI is on your screen.",
+        "Your browser asks for the microphone when the app opens. Allow it, then say “Hey Mira”, “Hi Mira” or “Hello Mira” any time KoshAI is on your screen.",
         "Or press the orange button, or hold Space on a computer.",
         "Say it your way, in any of eleven languages. If something is missing, Mira asks one question at a time and tells you the choices.",
         "She remembers the chat. After “Ramesh ko 5000 diye” you can just say “usko 2000 aur diye”.",

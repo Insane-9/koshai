@@ -1,7 +1,7 @@
 /** "Report" on anything the app shows. Whoever wants to report calls `openReport`; the dialog (components/report) listens. */
 
 import { toast } from "sonner";
-import { api, lastFailure } from "@/lib/api";
+import { api, getCsrfToken, lastFailure } from "@/lib/api";
 
 /** The same words as SWITCHED_OFF in the API. */
 export const SWITCHED_OFF = "Sarvam calls have been switched off in the admin settings. Please contact the admin.";
@@ -25,7 +25,7 @@ export function sendReport(report: Report, note: string): Promise<{ id: number }
     source: report.source, shown: report.shown.slice(0, 2000), said: report.said?.slice(0, 1000), note: note.trim().slice(0, 1000) || undefined,
     page: window.location.pathname.slice(0, 200), // never the part after "?", which can hold a private link's secret
     code: (report.code ?? failure?.code)?.slice(0, 80), request_id: failure?.requestId?.slice(0, 64),
-  }, { quiet401: true });
+  }, { quiet401: true, anonymous: !getCsrfToken() }); // the app may have broken before it knew who is signed in; the report must still arrive
 }
 
 let ready = false;
