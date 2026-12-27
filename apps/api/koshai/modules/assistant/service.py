@@ -14,8 +14,8 @@ Every turn takes the cheapest route that can answer it:
 3b. Something to do ("invoice Globex 50,000", "who is on payroll?") -> ``tasks`` runs a tool from ``toolbox``.
 
 Nothing is recorded without an explicit yes to a read-back of the exact entry, and the entry still goes
-through ``capture.confirm_draft`` and the approval engine. State keeps short turns, never a transcript
-that is replayed to a model.
+through ``capture.confirm_draft`` and the approval engine. State keeps the latest turns. A message
+that leans on them is read by Sarvam together with them: ``understand`` for an open entry, ``recall`` for everything else.
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ from koshai.core.db import J, Tx
 from koshai.core.deps import Principal
 from koshai.core.errors import AppError, Conflict, NotFound
 from koshai.core.money import format_inr
-from koshai.modules.assistant import dialogue, history, tasks, topic
+from koshai.modules.assistant import dialogue, history, recall, tasks, topic, understand
 from koshai.modules.assistant.caller import Caller
 from koshai.modules.assistant.phrases import field_name, join, question, say, thing
 from koshai.modules.capture import ingest, languages, readback, readback_words
@@ -54,12 +54,12 @@ from koshai.modules.copilot import guard
 from koshai.modules.copilot import service as copilot
 from koshai.modules.copilot.common import DISCLAIMER, today_ist
 from koshai.modules.reminders import service as reminders
-from koshai.modules.reminders.when import When, describe, parse_when
+from koshai.modules.reminders.when import When, describe, move_when, parse_when
 
 log = structlog.get_logger("assistant")
 
 MAX_TEXT = 1000
-MAX_TURNS = 12          # remembered for the screen; never sent to a model
+MAX_TURNS = 60          # what a new message is read together with, see recall.py and understand.py
 SPOKEN_OPTIONS = 4      # more than this is not listenable
 STRIKES_TO_FLAG = 3
 RESUME_WITHIN = timedelta(hours=12)
@@ -72,6 +72,7 @@ EMPTY_STATE: dict[str, Any] = {"turns": [], "draft_id": None, "offer": None, "mi
                                # late details and reminders: what is still worth asking, the reminder waiting for a time,
                                # the fired reminder being answered, and the entry just finished
                                "extras": None, "remind": None, "followup": None, "last_entry": None,
+                               "last_reminder": None,    # the one just set, so "11 baje kar do" can move it
                                "task": None}     # a tool being filled in, see tasks.py
 MAX_REMIND_MISSES = 3
 
@@ -102,6 +103,8 @@ class Turn:
     card: dict[str, Any] | None = None      # rows a tool found or is about to save
     tool: str | None = None
     regional: str | None = None             # the Indian language to answer in, when it is not English or Hindi
+    recalled: bool = False                  # the chat was already looked at for this message
+    complete: bool = False                  # ``text`` now says everything itself
     fixed: str | None = None                # the end of the reply that is already in that language
 
     def quick_replies(self, *names: str) -> list[dict[str, str]]:
@@ -209,6 +212,9 @@ def _ask_next(t: Turn, row: dict[str, Any], *, prefix: str = "") -> None:
         state["announced"] = True
         ask = question(clar, draft["kind"], t.hinglish)
         t.options = clar["options"]
+        if t.options:       # on screen as buttons, and said aloud for whoever is not looking
+            state["offered"] = t.options[:SPOKEN_OPTIONS]
+            ask += " " + _choices(t, t.options)
         t.quick = _quick(t, *(("options",) if len(clar["options"]) > SPOKEN_OPTIONS else ()), "dont_know", "remind", "later", "cancel")
         t.respond("ask", lead + heard + ask, speech=_spoken(lead + heard + ask))
         return
@@ -250,6 +256,13 @@ def _ask_next(t: Turn, row: dict[str, Any], *, prefix: str = "") -> None:
         t.fixed = own_words
         return
     t.respond("confirm", lead + t.say("ready", readback=spoken.text), speech=_spoken(lead) + " " + t.say("ready", readback=spoken.speech))
+
+
+def _choices(t: Turn, options: list[dict[str, Any]]) -> str:
+    names = [str(o["label"]) for o in options[:SPOKEN_OPTIONS]]
+    if len(options) > SPOKEN_OPTIONS:
+        return t.say("choices_more", list=", ".join(names))
+    return t.say("choices", list=join(names, t.hinglish))
 
 
 def _offer_options(t: Turn, row: dict[str, Any], *, more: bool = False) -> None:
@@ -294,12 +307,50 @@ async def _model_match(t: Turn, clar: dict[str, Any]) -> str | None:
     return str(options[int(top[1:])]["value"]) if top in labels else None
 
 
-async def _apply(t: Turn, field_name_: str, value: str, *, prefix: str = "") -> None:
-    changes = capture.clarification_changes(field_name_, value)
+async def _apply(t: Turn, field_name_: str, value: str, *, prefix: str = "", also: dict[str, str] | None = None) -> None:
+    """Fill or change one detail, and any others the same words gave."""
+    changes: dict[str, Any] = {}
+    for name, said in {**(also or {}), field_name_: value}.items():
+        changes.update(capture.clarification_changes(name, said))
     async with capture.scope(t.c, t.p) as tx:
+        before = await capture.get_draft(tx, t.p, uuid.UUID(t.state["draft_id"]))
         row = await capture.update_draft(tx, t.p, uuid.UUID(t.state["draft_id"]), changes, action="capture.draft_clarified")
     t.state["misses"] = 0
+    if prefix and prefix == t.say("changed") and row["intent"] == before["intent"]:
+        prefix = t.say("same")      # never claim a change that did not happen
     _ask_next(t, row, prefix=prefix)
+
+
+async def _in_context(t: Turn, draft: dict[str, Any], *, new_entry: bool) -> bool:
+    """A longer reply, read together with what is known and the last lines. True when it was dealt with."""
+    if len(t.text.split()) < 4 or t.choice is not None or dialogue.is_question(t.text) or dialogue.is_pushback(t.text):
+        return False
+    with collect_usage() as used:
+        found = await understand.read(t.c.ai, t.text, kind=draft["kind"], fields=draft["fields"], turns=t.state["turns"], ctx=t.ctx)
+    t.used += used
+    if found is None or found.about not in ("this_entry", "new_entry"):
+        return False
+    if found.about == "new_entry":
+        if not new_entry:
+            return False
+        _clear_draft(t.state)
+        await _log(t, prefix=t.say("parked_new"))
+        return True
+    fields, missing = draft["fields"], {c["field"] for c in draft["clarifications"]}
+    held = {"amount_minor": fields["amount_minor"], "counterparty": fields["counterparty"], "entry_date": fields["entry_date"],
+            "payment_account": (fields["payment_account"] or {}).get("id"), "category_account": (fields["category_account"] or {}).get("id")}
+    correcting = dialogue._is_correction(t.text) or not missing
+    party = fields["counterparty"]
+    fuller = party and party.casefold() in found.says.get("counterparty", "").casefold()        # "agent", then "the travel agent"
+    for name, value in dialogue.also_said(t.text, missing, draft["kind"], t.ctx, has_party=True).items():
+        found.says.setdefault(name, value)
+    says = {k: v for k, v in found.says.items() if str(held[k]) != v and (held[k] is None or k in missing or correcting or (k == "counterparty" and fuller))}
+    if not says:
+        return False
+    replaced = any(held[k] is not None and k not in missing for k in says)
+    first = next(iter(says))
+    await _apply(t, first, says[first], prefix=t.say("changed") if replaced else "", also={k: v for k, v in says.items() if k != first})
+    return True
 
 
 async def _confirm(t: Turn, row: dict[str, Any]) -> None:
@@ -368,7 +419,13 @@ async def _in_entry(t: Turn, row: dict[str, Any]) -> bool:
         return True
 
     asked = clar["field"] if clar else ""
-    if dialogue.starts_new_entry(t.text, asked or "confirm", t.ctx) and offer != "change":
+    if dialogue.wants_earlier(t.text) and await _go_back(t):
+        return True
+    another = dialogue.starts_new_entry(t.text, asked or "confirm", t.ctx, open_amount=draft["fields"]["amount_minor"]) and offer != "change"
+    if not yes and not no and not steer and not dialogue.save_it(t.text) and not (clar and dialogue.wants_options(t.text)) \
+            and await _in_context(t, draft, new_entry=another):
+        return True
+    if another:
         _clear_draft(state)
         await _log(t, prefix=t.say("parked_new"))
         return True
@@ -383,9 +440,23 @@ async def _in_entry(t: Turn, row: dict[str, Any]) -> bool:
         _ask_next(t, row)
         return True
 
+    if (yes or dialogue.save_it(t.text)) and not offer:      # "save it", but one detail is still missing
+        _ask_next(t, row, prefix=t.say("still_need"))
+        return True
+
     reply = dialogue.interpret(t.text, asked, clar["options"], state["offered"], draft["kind"], t.ctx)
+    missing = {c["field"] for c in draft["clarifications"]}
+    also = {} if dialogue.is_question(t.text) else dialogue.also_said(t.text, missing, draft["kind"], t.ctx, has_party=bool(draft["fields"]["counterparty"]))
     if reply.act in ("answer", "change") and reply.field and reply.value:
-        await _apply(t, reply.field, reply.value, prefix=t.say("changed") if reply.act == "change" else "")
+        await _apply(t, reply.field, reply.value, prefix=t.say("changed") if reply.act == "change" else "", also=also)
+        return True
+    if reply.act == "unknown" and also:     # they answered another part first: keep it, and ask again for this one
+        name = next(iter(also))
+        await _apply(t, name, also[name], prefix=t.say("got_it"), also=also)
+        return True
+    party = draft["fields"]["counterparty"]
+    if reply.act == "unknown" and (name := dialogue.new_party(t.text, party, draft["kind"])):
+        await _apply(t, "counterparty", name, prefix=t.say("changed" if party else "got_it"))
         return True
     if reply.act == "narrow":
         _show(t, row)
@@ -417,10 +488,27 @@ async def _in_entry(t: Turn, row: dict[str, Any]) -> bool:
     return True
 
 
+async def _go_back(t: Turn) -> bool:
+    """Pick up the entry that was put aside in this conversation."""
+    earlier = t.state["last_entry"]
+    if not earlier or earlier == t.state["draft_id"]:
+        return False
+    async with capture.scope(t.c, t.p) as tx:
+        try:
+            row = await capture.get_draft(tx, t.p, uuid.UUID(earlier))
+        except NotFound:
+            return False
+    if row["effective_status"] not in capture.OPEN_STATUSES:
+        return False
+    _clear_draft(t.state)
+    _ask_next(t, row, prefix=t.say("got_it"))
+    return True
+
+
 async def _at_confirm(t: Turn, row: dict[str, Any], draft: dict[str, Any], *, yes: bool, no: bool) -> bool:
     """Everything is known: waiting for yes, or for what to change."""
     state = t.state
-    if state["offer"] == "confirm" and (yes or dialogue.is_log_it(t.text)):
+    if state["offer"] == "confirm" and (yes or dialogue.save_it(t.text)):
         await _confirm(t, row)
         return True
     changing = state["offer"] == "change"
@@ -431,7 +519,7 @@ async def _at_confirm(t: Turn, row: dict[str, Any], draft: dict[str, Any], *, ye
             await _apply(t, target, hit.value, prefix=t.say("changed"))
             return True
     if not dialogue.is_question(t.text):
-        change = dialogue.read_change(t.text, draft["kind"], t.ctx, explicit_only=not changing) if not no else None
+        change = dialogue.read_change(t.text, draft["kind"], t.ctx, explicit_only=not changing, party=draft["fields"]["counterparty"]) if not no else None
         if change is not None and change.act == "change" and change.field and change.value:
             await _apply(t, change.field, change.value, prefix=t.say("changed"))
             return True
@@ -459,6 +547,13 @@ async def _at_confirm(t: Turn, row: dict[str, Any], draft: dict[str, Any], *, ye
         if account is not None:
             await _apply(t, target, str(account.id), prefix=t.say("changed"))
             return True
+    if not no:      # "office ke saaman ke liye", said after the read-back
+        held = {name: (draft["fields"][name] or {}).get("id") for name in ("payment_account", "category_account")}
+        said = {k: v for k, v in dialogue.also_said(t.text, set(held), draft["kind"], t.ctx, has_party=True).items() if str(held[k]) != v}
+        if said:
+            name = next(iter(said))
+            await _apply(t, name, said[name], prefix=t.say("changed"), also=said)
+            return True
     if dialogue.is_pushback(t.text) or topic.by_words(t.text).verdict == "out":
         return False
     _show(t, row)
@@ -467,9 +562,7 @@ async def _at_confirm(t: Turn, row: dict[str, Any], draft: dict[str, Any], *, ye
         t.quick = _quick(t, "later", "cancel")
         t.respond("ask", t.say("ask_change"))
         return True
-    state.update(offer="confirm", read_rev=state["read_rev"] or draft["updated_at"].isoformat())
-    t.quick = _quick(t, "yes", "change", "later", "cancel")
-    t.respond("confirm", t.say("confirm_unclear"))
+    _ask_next(t, row, prefix=t.say("task_unclear"))     # read it out again, so a yes is never to something unheard
     return True
 
 
@@ -587,7 +680,8 @@ async def _set_reminder(t: Turn, at: datetime, *, lead: str = "") -> None:
                 about = _label(capture.present(await capture.get_draft(tx, t.p, draft_id)))
                 title = {"invoice": f"Upload the invoice for {about}", "entry": f"Finish the entry for {about}"}.get(
                     pending.get("field") or "entry", f"Add {thing(pending.get('field') or 'entry', False)} for {about}")
-            await reminders.create(tx, t.p, title=title or "", due_at=at, kind=pending["kind"], draft_id=draft_id, field=pending.get("field"))
+            made = await reminders.create(tx, t.p, title=title or "", due_at=at, kind=pending["kind"], draft_id=draft_id, field=pending.get("field"))
+            state["last_reminder"] = {"id": str(made["id"]), "title": made["title"], "at": at.isoformat()}
     state.update(remind=None, followup=None)
     note = f"{lead} " if lead else ""
     note += t.say("remind_set", what=_what(t, pending), when=describe(at, hinglish=t.hinglish))
@@ -605,6 +699,30 @@ async def _set_reminder(t: Turn, at: datetime, *, lead: str = "") -> None:
     else:
         t.options, t.quick = [], []
         t.respond("done" if lead and t.draft else "reminder", note)
+
+
+async def _move_reminder(t: Turn) -> bool:
+    """"11 baje kar do", "make it Monday", "cancel that reminder", right after one was set."""
+    last = t.state["last_reminder"]
+    if not last or dialogue.is_question(t.text):
+        return False
+    cancel = dialogue.drops_reminder(t.text)
+    at = None if cancel else move_when(t.text, datetime.fromisoformat(last["at"]))
+    if not cancel and at is None:
+        return False
+    try:
+        async with capture.scope(t.c, t.p) as tx:
+            if at is None:
+                await reminders.close(tx, t.p, uuid.UUID(last["id"]), "cancelled")
+            else:
+                await reminders.snooze(tx, t.p, uuid.UUID(last["id"]), at)
+    except (Conflict, NotFound):        # finished or removed on another screen
+        t.state["last_reminder"] = None
+        return False
+    t.state["last_reminder"] = None if at is None else {**last, "at": at.isoformat()}
+    title = f"“{last['title']}”"
+    t.respond("reminder", t.say("remind_gone", what=title) if at is None else t.say("remind_moved", what=title, when=describe(at, hinglish=t.hinglish)))
+    return True
 
 
 async def _no_reminder(t: Turn, row: dict[str, Any] | None) -> None:
@@ -707,7 +825,7 @@ async def _remind(t: Turn, row: dict[str, Any] | None, before: str, said: str) -
         await _off_topic(t, subject, rechecked=False)
         return
     else:
-        state["remind"] = {"kind": "general", "title": subject[0].upper() + subject[1:]}
+        state["remind"] = {"kind": "general", "title": dialogue.payment_due(subject, t.ctx) or subject[0].upper() + subject[1:]}
     if got.at is not None:
         await _set_reminder(t, got.at, lead=lead)
     else:
@@ -835,7 +953,7 @@ async def _log(t: Turn, *, prefix: str = "") -> None:
         audio_sha256=hashlib.sha256(heard.audio).digest() if heard else None, ctx=t.ctx)
     if heard:
         heard.used = []  # recorded with the draft; do not count it twice
-    t.state.update(misses=0, announced=False)
+    t.state.update(misses=0, announced=False, last_reminder=None)
     _ask_next(t, row, prefix=prefix)
 
 
@@ -847,7 +965,7 @@ async def _ask_copilot(t: Turn, asked: str) -> None:
         t.respond("help", t.say("no_books"))
         return
     question_text = asked
-    if dialogue.is_follow_up(asked) and t.state["last_question"]:
+    if not t.complete and dialogue.is_follow_up(asked) and t.state["last_question"]:     # recall could not complete it
         # "aur pichle mahine?" only makes sense with the question before it.
         question_text = f"{t.state['last_question']} {asked}"[:copilot_limit()]
     async with capture.scope(t.c, t.p) as tx:
@@ -873,7 +991,7 @@ async def _ask_copilot(t: Turn, asked: str) -> None:
             cached = False
         else:
             cached = True
-    t.state["last_question"] = asked if not dialogue.is_follow_up(asked) else t.state["last_question"]
+    t.state["last_question"] = asked if t.complete or not dialogue.is_follow_up(asked) else t.state["last_question"]
     t.answer = {**out, "cached": cached, "disclaimer": DISCLAIMER}  # one line under each reply; the Copilot page carries the full notice
     text = out["answer"].split(DISCLAIMER)[0].strip()
     t.respond("refused" if out["refused"] else "answer", text, speech=_spoken_answer(t, out["answer"]))
@@ -1037,17 +1155,26 @@ async def _route(t: Turn) -> None:
             return
         t.state["task"] = None      # they moved on; nothing was saved
         t.options, t.quick, t.card = [], [], None
+    if refusal is None and t.choice is None and row is None and not t.state["remind"] and not t.state["followup"]:
+        if await _move_reminder(t):
+            return
+        if t.state["topic"] is None and await _recall(t):
+            return
     if refusal is None and t.choice is None:
         if t.state["remind"] and await _reminder_time(t, row):
             return
         if t.state["followup"] and await _follow_up(t, row):
             return
-        asked = None if dialogue.asks_reminders(t.text) else dialogue.split_reminder(t.text, in_entry=row is not None)
+        asked = None if dialogue.asks_reminders(t.text) or dialogue.asks_about_reminder(t.text) else dialogue.split_reminder(t.text, in_entry=row is not None)
+        if asked is not None and row is not None and recall.names_someone(asked[1]) and not await _recall(t) and t.complete:
+            asked = dialogue.split_reminder(t.text, in_entry=True) or asked        # "remind me to call him", with an entry open
         if asked is not None:
             await _remind(t, row, *asked)
             return
-    listing = refusal is None and dialogue.asks_reminders(t.text)
-    undo = refusal is None and dialogue.asks_undo(t.text)
+    if refusal is None and row is None and dialogue.wants_earlier(t.text) and await _go_back(t):
+        return
+    listing = refusal is None and (dialogue.asks_reminders(t.text) or dialogue.asks_about_reminder(t.text))
+    undo = refusal is None and (dialogue.asks_undo(t.text) or (row is None and bool(t.state["last_entry"]) and dialogue.undo_it(t.text)))
     if refusal is None and not listing and not undo and row is None and t.state["topic"] is None and await tasks.start(t):
         return
     advance = refusal is None and row is None and dialogue.gives_salary_advance(t.text)
@@ -1077,6 +1204,24 @@ async def _route(t: Turn) -> None:
         t.answer = answer
 
 
+async def _recall(t: Turn) -> bool:
+    """Read the message together with the chat. True = it asked about the chat itself, and that is answered."""
+    if t.recalled:
+        return False
+    t.recalled = True
+    with collect_usage() as used:
+        found = await recall.read(t.c.ai, t.text, t.state["turns"])
+    t.used += used
+    if found is None:
+        return False
+    if found.kind == "about_chat":
+        t.respond("answer", found.text)
+        return True
+    if guard.screen(found.text) is None and _instruction(found.text) is None:
+        t.text, t.complete = found.text[:MAX_TEXT], True
+    return False
+
+
 async def _fresh(t: Turn, *, in_entry: bool) -> None:
     pending = t.state["topic"]
     if pending is not None and await _appeal(t, pending):
@@ -1090,7 +1235,7 @@ async def _fresh(t: Turn, *, in_entry: bool) -> None:
     if dialogue.is_thanks(t.text):
         t.respond("greet", t.say("thanks"))
         return
-    if not in_entry and (dialogue.is_yes(t.text) or dialogue.is_no(t.text) or
+    if not in_entry and (dialogue.is_yes(t.text) or dialogue.is_no(t.text) or dialogue.save_it(t.text) or
                          (dialogue.control(t.text) and len(t.text.split()) <= 4)):
         t.respond("help", t.say("nothing_open" if not dialogue.is_no(t.text) else "how_help"))
         return
@@ -1103,6 +1248,8 @@ async def _fresh(t: Turn, *, in_entry: bool) -> None:
             t.state["topic"] = None
             await _log(t)
             return
+    if in_entry and await _recall(t):      # a question in the middle may be about what was said before
+        return
     if not in_entry and (not dialogue.is_question(t.text) or topic.by_words(t.text).verdict == "unclear") and await tasks.start(t, guess=True):
         return
     await _question(t)

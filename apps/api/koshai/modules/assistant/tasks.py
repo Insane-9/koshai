@@ -23,6 +23,7 @@ from koshai.core.deps import Principal
 from koshai.core.errors import AppError, StepUpRequired
 from koshai.modules.assistant import dialogue, fields, topic
 from koshai.modules.assistant.fields import Field, Option
+from koshai.modules.assistant.phrases import join
 from koshai.modules.assistant.toolbox import (
     EXAMPLES,
     SOURCES,
@@ -44,6 +45,7 @@ if TYPE_CHECKING:
 log = structlog.get_logger("assistant.tasks")
 PICK_TIMEOUT_SECONDS = 8.0
 OPTIONS_SHOWN = 8
+SPOKEN_OPTIONS = 4
 _CHANGE = re.compile(r"\b(?:change|make\s+it|actually|instead|not|sorry|badal\w*|galat|should\s+be|update)\b", re.IGNORECASE)
 
 
@@ -172,6 +174,9 @@ async def _next(t: Turn, tool: Tool, *, first: bool = False, lead: str = "") -> 
     t.quick = t.quick_replies("cancel")
     await _show(t, tool)
     opening = t.say("task_start", what=tool.title) if first and not lead else lead
+    if t.options:
+        names = [o["label"] for o in t.options[:SPOKEN_OPTIONS]]
+        ask += " " + (t.say("choices", list=join(names, t.hinglish)) if len(t.options) <= SPOKEN_OPTIONS else t.say("choices_more", list=", ".join(names)))
     t.respond("ask", f"{opening} {ask}".strip())
 
 

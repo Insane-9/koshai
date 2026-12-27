@@ -256,6 +256,8 @@ async def _generate(c: Container, question: str, *, figures: list[dict[str, Any]
     corpus_amounts = [{"label": "corpus", "amount_minor": a["amount_minor"]}
                       for ch in chunks for a in verify.extract_amounts(ch["content"]) if a["amount_minor"] is not None]
     answer = without_keys(answer, chunks)
+    if re.search(r"\b(?:FIGURES|PROVISIONS|DUE_DATES)\b", answer):       # talking about its own instructions instead of the books
+        return None, {"status": "rejected", "problems": [{"kind": "talks_about_the_prompt"}]}
     given = [{"chunk_key": "", "title": d["title"], "content": f"{d['rule']} {d['source_ref']}"} for d in dues]
     problems = verify.check(answer, cited_keys=cited, figures=figures + corpus_amounts, rows=rows, chunks=chunks + given)
     if problems:

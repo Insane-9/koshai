@@ -12,6 +12,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from koshai.core.money import format_inr
 from koshai.modules.capture import review
 from koshai.modules.capture.nlu import dates, lexicon, numbers
 from koshai.modules.capture.nlu import intent as nlu
@@ -57,7 +58,7 @@ _YES = re.compile(
     r"^\W*(?:yes+|yeah|yep|yup|ya|ok(?:ay)?|sure|confirm(?:ed)?|correct|right|go\s+ahead|do\s+it|post(?:\s+it)?|save(?:\s+it)?|"
     r"please(?:\s+do)?|haa*n(?:\s*ji)?|han|haa|ji(?:\s+haa*n)?|sahi(?:\s+hai)?|bilkul|thee?k(?:\s+hai)?|kar\s+do|kardo|"
     r"daal\s+do|post\s+kar\s+do|confirm\s+kar(?:o|\s+do)|हाँ|हां|जी|ठीक है|सही है|कर दो|बिल्कुल)"
-    r"(?:[\s,.!]+(?:yes|please|ji|haa*n|confirm|post|post\s+it|save|save\s+it|do\s+it|kar\s+do|kardo|sure|mira|meera|hai|it|that|go\s+ahead|हाँ|हां|जी|कर दो))*\W*$",
+    r"(?:[\s,.!]+(?:yes|please|ji|haa*n|confirm|post|post\s+it|save|save\s+it|do\s+it|kar\s+do|kardo|sure|mira|meera|hai|it|that|go\s+ahead|sahi(?:\s+hai)?|thee?k(?:\s+hai)?|bilkul|kar\s+dijiye|हाँ|हां|जी|कर दो|कर दीजिए|ठीक है|सही है|बिल्कुल|save|सेव))*\W*$",
     re.IGNORECASE)
 _NO = re.compile(
     r"^\W*(?:no+|nope|nah|not\s+now|don'?t(?:\s+(?:post|save|do)(?:\s+it)?)?|nahi+n?|nhi|na|mat\s+karo|galat(?:\s+hai)?|wrong|"
@@ -143,14 +144,18 @@ _HINGLISH_TALK = frozenset("bhool bhul gaya gayi yaad pata maloom haan han ji na
                            "namaste shukriya dhanyavad khud jeb nakad".split())
 
 
+# Small words that an account name can hold: "Cash in hand" does not mean the person has changed to English.
+_NOT_A_SWITCH = frozenset("in on at of to a an and or for by".split())
+
+
 def is_hinglish(text: str, hint: str | None, previous: str | None) -> bool:
-    """Which language to reply in: Hinglish when the words are, English when they are; very short replies keep the last one."""
+    """Which language to reply in: Hinglish when the words are, English when they are; short replies keep the last one."""
     if re.search(r"[\u0900-\u097F]", text):
         return True
     words = [w.lower() for w in re.findall(r"[A-Za-z]+", text)]
     if any((w in lexicon.HINGLISH_MARKERS or w in _HINGLISH_TALK) and w not in _ALSO_ENGLISH for w in words):
         return True
-    if len(words) <= 3 and previous and not any(w in _ALSO_ENGLISH for w in words):
+    if len(words) <= 4 and previous and not any(w in _ALSO_ENGLISH and w not in _NOT_A_SWITCH for w in words):
         return previous.startswith("hi")
     return False if words else (hint or previous or "").startswith("hi")
 
@@ -212,13 +217,25 @@ def wants_logging(text: str, ctx: WorkspaceContext) -> bool:
     return kind != "unknown" and confidence >= 0.85
 
 
-def starts_new_entry(text: str, asked: str, ctx: WorkspaceContext) -> bool:
+_BACK = re.compile(r"^\W*(?:(?:haa*n|yes|no|nahi+n?|are|arre|हाँ|हां|नहीं|अरे|जी)[\s,.]+)*(?:ye+h?|wo+h?|vo+h?|wahi|yahi|isko|ise|isse|usko|use|usse|iska|uska|iske|uske|isme(?:in)?|usme(?:in)?|"
+                   r"that|this|it|ये|यह|वो|वह|वही|यही|इसे|इसको|उसे|उसको|इसका|उसका|इसके|उसके|इसमें|उसमें)(?=[\s,.]|$)", re.IGNORECASE)
+
+
+def points_back(text: str) -> bool:
+    """"Ye maine travel ke liye diye the", "isko cash mein daal do": about the payment being discussed."""
+    return bool(_BACK.match(text))
+
+
+def starts_new_entry(text: str, asked: str, ctx: WorkspaceContext, *, open_amount: int | None = None) -> bool:
     """While one entry is open: "paid 500 for chai, cash" is a second entry, not an answer to "which account?"."""
     clean = normalise_text(text)
-    if asked == "amount_minor" or is_question(clean) or len(clean.split()) < 3:
+    if asked == "amount_minor" or is_question(clean) or len(clean.split()) < 3 or points_back(clean):
         return False
-    if numbers.parse_amount(clean, today=ctx.today).minor is None or _is_correction(clean):
+    amount = numbers.parse_amount(clean, today=ctx.today)
+    if amount.minor is None or amount.minor == open_amount or _is_correction(clean):
         return False
+    if amount.confidence < 0.6:
+        return False        # "for 2 people" is not two rupees
     return nlu._detect_kind(fold(clean), True)[1] >= 0.75
 
 
@@ -288,9 +305,20 @@ def _pick(field_name: str, found: list[Account]) -> Reply | None:
     return None
 
 
+_DENIED = re.compile(r"(?:(?<!\w)(?:not|no|except)\s+(?:from\s+|the\s+)?[^\s,.]+(?:\s+card)?|[^\s,.।]+\s+(?:card\s+)?(?:se\s+|mein\s+|से\s+|में\s+)?(?:nahi+n?(?!\w)|नहीं))", re.IGNORECASE)
+
+
+def _without_denied(text: str) -> str:
+    """"Not cash, bank" -> "bank": what was ruled out is not the answer. Unchanged when nothing else was said."""
+    rest = _DENIED.sub(" ", text).strip(" ,.।")
+    return rest if _tokens(rest) - _CHOOSING - {"account", "the", "se", "from", "hai", "tha"} else text
+
+
 def match_answer(text: str, asked: str, options: list[dict[str, Any]], offered: list[dict[str, Any]], kind: str,
                  ctx: WorkspaceContext) -> Reply | None:
     """Read ``text`` as the answer to the question about ``asked``. ``offered`` is what was read out (for "the second one")."""
+    if asked in ("payment_account", "transfer_to_account", "category_account"):
+        text = _without_denied(text)
     low = fold(text)
     if asked in ("payment_account", "transfer_to_account", "category_account", "kind", "tax_rate_bps", "amount_minor"):
         pool = offered or options
@@ -359,13 +387,62 @@ def match_answer(text: str, asked: str, options: list[dict[str, Any]], offered: 
     return None
 
 
-def read_change(text: str, kind: str, ctx: WorkspaceContext, *, explicit_only: bool) -> Reply | None:
+_WRITE = _any(r"likh\w*", r"write", r"put", r"name", r"naam", r"rakh\w*", r"kar\s+do", r"bol\w*", r"meant")
+_WRITE_HI = _hindi("लिख", "नाम", "कर दो", "रखो", "रखिए", "बोल")
+_NOT_THIS = re.compile(r"(?<!\w)(?:not|nahi+n?|nhi)(?!\w)|नहीं", re.IGNORECASE)
+
+
+def new_party(text: str, current: str | None, kind: str = "expense") -> str | None:
+    """"Rajesh ko nahi, travel agent ko", "write it to Anita": the name that should be there instead."""
+    if not (_NOT_THIS.search(text) or _WRITE.search(text) or _WRITE_HI.search(text)):
+        return None
+    marks = [m.start() for m in re.finditer(r"(?<!\w)(?:ko|se|को|से)(?!\w)", text, re.IGNORECASE)]
+    names = [(at, name) for at in marks if (name := nlu._name_before(text, at))]
+    names += [(m.end(), name) for m in re.finditer(r"\b(?:to|from)\s+", text, re.IGNORECASE) if (name := nlu._name_after(text, m.end()))]
+    names += [(m.end(), name) for m in nlu._NAMED.finditer(text) if (name := nlu._name_after(text, m.end()))]
+    old = fold(current or "")
+    fresh = [(at, name) for at, name in sorted(names) if fold(name) not in old]
+    denied = _NOT_THIS.search(text)
+    after = [name for at, name in fresh if denied and at > denied.start()]
+    return (after or [name for _, name in fresh] or [None])[0]
+
+
+def also_said(text: str, missing: set[str], kind: str, ctx: WorkspaceContext, *, has_party: bool) -> dict[str, str]:
+    """Other details of the open entry that the same words give: only ones it still lacks, and only clear ones."""
+    out: dict[str, str] = {}
+    low = fold(text)
+    if "payment_account" in missing:
+        said = [m.account for m in nlu._payment_mentions(low, ctx) if m.account is not None and m.confidence >= 0.8]
+        if len(said) == 1:
+            out["payment_account"] = str(said[0].id)
+    if "category_account" in missing:
+        hits = nlu._lexicon_hits(low, kind, ctx)
+        if len(hits) == 1:
+            out["category_account"] = str(hits[0].id)
+    if not has_party and kind != "transfer" and len(text.split()) >= 4:
+        blocked = [(m.start, m.end) for m in nlu._payment_mentions(low, ctx)]
+        name, sure = nlu._find_counterparty(text, kind, ctx, blocked)
+        if name and sure >= 0.8:
+            out["counterparty"] = name
+    return out
+
+
+_RESUME = re.compile(r"(?<!\w)(?:pehl[ie]|pahl[ie]|pichh?l[ie]|purani|earlier|previous|first|old|parked)\s+(?:wal[ie]\s+)?(?:entry|draft|one|wal[ie])(?!\w)|(?:पहली|पिछली|पुरानी)\s+(?:वाली\s*)?(?:entry|एंट्री|draft|ड्राफ्ट|वाली)", re.IGNORECASE)
+
+
+def wants_earlier(text: str) -> bool:
+    """"Pehli wali entry poori karo": go back to the one that was put aside."""
+    return bool(_RESUME.search(text)) and len(text.split()) <= 10 and not is_question(text) and not asks_undo(text)
+
+
+def read_change(text: str, kind: str, ctx: WorkspaceContext, *, explicit_only: bool, party: str | None = None) -> Reply | None:
     """A correction to a field already filled: "amount 6000", "nahi, HDFC se", "date kal ki thi".
 
     With ``explicit_only`` a correcting word or the field's name must be present.
     """
     named = next((name for name, pattern in _FIELD_WORDS if pattern.search(text)), None)
-    if explicit_only and not (_is_correction(text) or named):
+    said_name = new_party(text, party, kind) if named in (None, "counterparty") else None
+    if explicit_only and not (_is_correction(text) or named or said_name):
         return None
     amounts = _amounts(text, ctx)
     if amounts and named in (None, "amount_minor", "payment_account", "category_account"):
@@ -374,6 +451,8 @@ def read_change(text: str, kind: str, ctx: WorkspaceContext, *, explicit_only: b
     when = dates.parse_date(text, today=ctx.today)
     if when.explicit:
         return Reply("change", "entry_date", when.value.isoformat())
+    if said_name and kind != "transfer":
+        return Reply("change", "counterparty", said_name)
     order = [named] if named in ("payment_account", "category_account", "counterparty") else ["payment_account", "category_account"]
     for target in order:
         assert target is not None
@@ -442,10 +521,11 @@ _REMIND = re.compile(r"(?<!\w)(?:remind\s+(?:me|us)(?:\s+again)?|(?:set|add|crea
 _REMIND_HI = re.compile(r"(?<!\w)(?:mujhe\s+)?yaad\s+(?:dil[aw]\w*|kar[wv]?a\w*)(?:\s+(?:dena|do|dijiye|dijiyega))?(?!\w)|(?:मुझे\s+)?याद\s+(?:दिला|करा)\S*(?:\s+(?:देना|दो|दीजिए))?", re.IGNORECASE)
 _LATER_DOC = re.compile(r"\b(?:(?:upload|attach|add|send|share|give|provide)\w*\b.{0,40}\b(?:invoice|bill|receipt|serial\s+number)\b.{0,20}\b(?:later|baad\s+me(?:in)?|afterwards|tomorrow|kal)|"
                         r"(?:invoice|bill|receipt|rasee?d|serial\s+number)\b.{0,20}\b(?:later|baad\s+me(?:in)?|kal)\b.{0,20}\b(?:upload|attach|add|send|dunga|dungi|doonga|doongi|de\s+dunga|karunga|karungi))\b", re.IGNORECASE)
-_MY_REMINDERS = re.compile(r"^\W*(?:(?:what|show|list|any|which|see|open|tell\s+me|do\s+i\s+have|mere|mera)\b.*\breminders?\b.*|reminders?\s*(?:dikhao|batao)?)\W*$", re.IGNORECASE)
+_MY_REMINDERS = re.compile(r"^\W*(?:(?:what|show|list|any|which|see|open|tell\s+me|do\s+i\s+have|mere|mera)\b.*\breminders?\b.*|reminders?\s*(?:dikhao|batao)?)\W*$"
+                           r"|^\W*(?:(?:मेरे|मेरा|सारे|सब)\s+)*(?:reminders?|रिमाइंडर\S*)\s*(?:दिखा\S*|बता\S*|dikha\w*|bata\w*)?\W*$", re.IGNORECASE)
 _JOIN = re.compile(r"(?:[\s,.;:-]|(?<!\w)(?:and|but|so|please|kindly|pls|plz|aur|par|lekin|phir|then|can\s+you|could\s+you|will\s+you|also|just|or|toh?|you)(?!\w))+$", re.IGNORECASE)
 _NOT_HANDY = re.compile(r"[,.;\s]*(?:(?:because\s+|as\s+|since\s+)?i\s+(?:don'?t|do\s+not|dont)\s+have\s+(?:it|that|them)\b.*|(?:abhi\s+)?(?:mere\s+paas\s+)?(?:nahi|nahin)\s+hai\b.*|it'?s\s+not\s+(?:handy|with\s+me)\b.*)$", re.IGNORECASE)
-_SUBJECT_LEAD = re.compile(r"^(?:[\s,.;:-]|(?:to|about|that|of|for|regarding|ki|ke|ka|ko|mujhe)(?!\w))+", re.IGNORECASE)
+_SUBJECT_LEAD = re.compile(r"^(?:[\s,.;:।-]|(?:to|about|that|of|for|regarding|ki|ke|ka|ko|mujhe|मुझे|कि|की|के|का|को)(?![\w\u0900-\u0963]))+", re.IGNORECASE)
 _SUBJECT_TAIL = re.compile(r"(?:[\s,.;:-]|(?<!\w)(?:later(?:\s+on)?|baad\s+me(?:in)?|afterwards|please|kindly|thanks?|again|then|ke\s+liye|ka|ki|ke|ko|hai)(?!\w))+$", re.IGNORECASE)
 _FIELDS: list[tuple[str, re.Pattern[str]]] = [
     ("serial", _any(r"serial(?:\s+(?:no|number))?", r"s\.?\s?no", r"imei")), ("brand", _any(r"brand", r"model")), ("warranty", _any(r"warranty", r"guarantee")),
@@ -463,10 +543,49 @@ _BRANDS = _any(r"dell", r"hp", r"lenovo", r"apple", r"mac\s?books?(?:\s+(?:air|p
 _VALUE_LEAD = re.compile(r"^\W*(?:(?:it'?s|it\s+is|its|the|that'?s|is|hai|yes|haa*n|brand|make|model|serial|imei|warranty|number|no\.?(?=\s*[:#\d])|s\.?no\.?|name|and\s+model)(?!\w)[\s:,.#-]*)+", re.IGNORECASE)
 
 
+# "Ek reminder set karna": what stands before the word is not an entry.
+_ONLY_WORDS = re.compile(r"^(?:[\s,.।]|(?:ek|a|an|one|mera|mere|mujhe|please|zara|haa*n|ok(?:ay)?|achha|aur|एक|मेरा|मुझे|ज़रा|प्लीज़|हाँ|हां|अच्छा|और)(?![\w\u0900-\u0963]))*$", re.IGNORECASE)
+_DUE = re.compile(r"(?<!\w)(?:pay|dena|dene|deni|bhejna|send|transfer|bharna|bharni|chukana)(?!\w)|देना|देने|देनी|भेजना|भरना|चुकाना", re.IGNORECASE)
+_WHAT_FOR = re.compile(r"((?:[^\s,.।]+\s+){0,1}[^\s,.।]+)\s+(?:ke\s+liye|के\s+लिए|के\s+लिये)", re.IGNORECASE)
+
+
+def payment_due(subject: str, ctx: WorkspaceContext) -> str | None:
+    """A short name for a reminder to pay someone, when a long spoken one gives the amount and the person."""
+    if not _DUE.search(subject) or len(subject.split()) < 6:
+        return None
+    amount = numbers.parse_amount(subject, today=ctx.today)
+    name, sure = nlu._find_counterparty(subject, "expense", ctx, [(m.start, m.end) for m in amount.candidates])
+    if not amount.minor or not name or sure < 0.8:
+        return None
+    purpose = _WHAT_FOR.search(subject)
+    words = [w for w in purpose[1].split() if nlu._is_name(w)] if purpose else []
+    return f"Pay {name} {format_inr(amount.minor, paise=amount.minor % 100 != 0)}" + (f" for {' '.join(words)}" if words else "")
+
+
+_DROP_REMINDER = re.compile(r"\b(?:cancel|remove|delete|drop|hata|hatao|cancel\s+kar)\b.{0,20}\b(?:reminder|it|that|usko|isko|use|ise)\b|"
+                            r"\b(?:reminder|usko|isko|use|ise)\b.{0,20}\b(?:cancel|hata|hatao|delete|remove)\b|\breminder\b.{0,12}\b(?:nahi+n?\s+chahiye|mat)\b|"
+                            r"(?:रिमाइंडर|उसे|इसे|उसको|इसको|reminder).{0,20}(?:हटा|कैंसल|cancel)", re.IGNORECASE)
+
+
+_PAST_REMINDER = re.compile(r"\b(?:tha|thi|lagaya|lagayi|did)\b|था|थी|थे|लगाया", re.IGNORECASE)
+
+
+def asks_about_reminder(text: str) -> bool:
+    """"Kiske liye reminder lagaya tha?" asks about one that exists; "can you remind me tomorrow?" makes one."""
+    return is_question(text) and bool(re.search(r"\breminders?\b|रिमाइंडर", text, re.IGNORECASE)) and bool(_PAST_REMINDER.search(text))
+
+
+def drops_reminder(text: str) -> bool:
+    """"Cancel that reminder", "usko hata do". (Call only right after one was set.)"""
+    return bool(_DROP_REMINDER.search(text)) and len(text.split()) <= 7
+
+
 def split_reminder(text: str, *, in_entry: bool) -> tuple[str, str] | None:
     """"log it for now, remind me to upload the invoice later" -> ("log it for now", "to upload the invoice later")."""
     if found := _REMIND.search(text):
         before, said = _JOIN.sub("", text[:found.start()]).strip(), text[found.end():].strip()
+        if _ONLY_WORDS.match(before):
+            before = ""
         if before:
             timed = when.parse_when(before)
             if timed.at and len(when.without(before, timed.spans).split()) <= 1:  # "tomorrow morning remind me to ..."
@@ -506,6 +625,21 @@ def reminder_subject(said: str, spans: list[tuple[int, int]]) -> str:
 
 _UNDO = re.compile(r"\b(?:delete|remove|undo|reverse|erase|hata\w*|mita\w*)\b.{0,30}\b(?:last|latest|previous|posted|recent|pichhl\w+|pichl\w+|aakhri|akhri|yesterday'?s?)\b.{0,30}"
                    r"\b(?:entr(?:y|ies)|transactions?|expenses?|payments?|receipts?|one)\b", re.IGNORECASE)
+# "Usko delete karo", said right after an entry was saved.
+_UNDO_IT = re.compile(r"^\W*(?:(?:please|haa*n|nahi+n?|arre|हाँ|नहीं|अरे)[\s,]+)*(?:(?:usko|use|isko|ise|wo+h?|ye+h?|उसको|उसे|इसको|इसे|वो|ये)(?:\s+(?:wali\s+|वाली\s+)?(?:entry|एंट्री))?\s+(?:delete|remove|cancel|undo|hata\w*|mita\w*|डिलीट|कैंसल|हटा\S*|मिटा\S*)"
+                      r"|(?:delete|remove|undo|cancel)\s+(?:it|that|this)(?:\s+entry)?)(?:\s+(?:kar\w*|do|dena|please|कर\S*|दो|देना))*\W*$", re.IGNORECASE)
+
+
+_PUT_DOWN = re.compile(r"(?:\b(?:account|entry|hisaab|note|log|record|save)|अकाउंट|हिसाब|नोट|सेव)\s+(?:kar(?:ke|o)?|कर(?:के|ो)?|mein|में)\s*(?:(?:rakh|daal|likh|रख|डाल|लिख)\w*\s*)?(?:do|dijiye|lo|दो|दीजिए|लो)(?!\w)", re.IGNORECASE)
+
+
+def save_it(text: str) -> bool:
+    """"Isko save karo": a request about an entry, wherever it is."""
+    return is_log_it(text) or (len(text.split()) <= 12 and bool(_PUT_DOWN.search(text)) and not re.search(r"\d|नहीं|\bnahi", text)) or (points_back(text) and len(text.split()) <= 5 and bool(_COMMAND.search(text)))
+
+
+def undo_it(text: str) -> bool:
+    return bool(_UNDO_IT.match(text))
 
 
 def asks_undo(text: str) -> bool:
