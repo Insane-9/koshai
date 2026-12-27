@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Bot, CalendarClock, Check, Inbox, ListChecks, Mic, PenLine, ShieldAlert, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { LookInto } from "@/components/assistant/look-into";
 import { CashPlanCard } from "@/components/commerce/cash-plan";
 import { Dashboard } from "@/components/dashboard/dashboard";
 import type { DashboardWidget } from "@/components/dashboard/grid";
@@ -156,6 +157,7 @@ export default function HomePage() {
         </div>
       </section>
     ) },
+    { id: "look", title: "Look into it", aliases: ["look into it", "agent", "what needs me today", "ask the agent"], size: "full", minSize: "half", render: ({ title }) => <LookInto title={title} solo={solo} /> },
     { id: "cash-plan", title: "Will your money last?", aliases: ["cash plan", "enough money", "what to do today"], size: "full", minSize: "half", render: ({ title }) => books && hasActivity && <CashPlanCard title={title} /> },
     { id: "revenue", title: "Revenue this month", aliases: ["revenue", "income this month", "sales", "kamai"], size: "quarter", render: ({ title }) => books && (
       <StatCard label={title} value={d ? inrCompact(d.month_to_date.revenue_minor) : "—"} hint={d ? `${inrCompact(d.fiscal_year_to_date.revenue_minor)} this financial year` : undefined} href="/reports/profit-loss" />
