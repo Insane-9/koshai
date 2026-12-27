@@ -199,6 +199,7 @@ node e2e/compliance.mjs
 node e2e/features.mjs   --api-log api.log   # tour of every area, incl. a second approver
 node e2e/kosh.mjs                           # the assistant: logging, asking, guardrails, "Hey Mira"
 node e2e/support.mjs                        # reporting a problem, and the admin page with the Sarvam switch
+node e2e/people.mjs                         # expense claims, one-time pay, and an empty workspace that claims nothing
 node e2e/settlement.mjs                     # an employee leaves: final pay worked out, approved and paid
 node e2e/reminders.mjs                      # late details, reminders coming due, speak to type
 node e2e/dashboard.mjs                      # customisable dashboards and their versions
@@ -217,7 +218,7 @@ KOSHAI_WEB_URL=http://localhost:3000 node e2e/responsive_matrix.mjs
 # Running many at once hits the sign-up limit; start the test API with KOSHAI_AUTH_RATE_LIMIT_PER_MINUTE=200.
 ```
 
-Status on 27 Dec 2026: 1,732 backend tests and 139 web tests pass; ruff, type-check, lint and the production build are clean.
+Status on 27 Dec 2026: 1,750 backend tests and 146 web tests pass; ruff, type-check, lint and the production build are clean.
 Every browser suite passes except `live.mjs`, which spends credits and was not re-run. `talk_live.mjs`, a real voice agent call, passes.
 
 ---
