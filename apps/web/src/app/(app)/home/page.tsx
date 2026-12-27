@@ -114,6 +114,7 @@ export default function HomePage() {
   const runwayMonths = d?.runway.months === null || d?.runway.months === undefined ? null : Number(d.runway.months);
   /** Books without one entry: a row of zeros, or "not burning", would read as news about the business. */
   const blank = d?.runway.status === "nothing_recorded";
+  const belowZero = Boolean(d && !blank && d.cash.total_minor < 0); // nearly always: nobody told the books what was there at the start
   const nothingYet = "Nothing recorded yet";
   const runwayText = !d ? "—" : d.runway.status === "out_of_cash" ? "Out of cash" : runwayMonths === null || !Number.isFinite(runwayMonths) ? "Not burning" : runwayMonths >= 36 ? "36+ months" : `${runwayMonths.toFixed(1)} months`;
   const runwayTone = !d ? "pos" : d.runway.status === "out_of_cash" ? "neg" : runwayMonths === null ? "pos" : runwayMonths < 6 ? "neg" : runwayMonths < 12 ? "warn" : "pos";
@@ -139,8 +140,9 @@ export default function HomePage() {
                   </>
                 ) : <div className="display num mt-1 text-[52px] leading-none text-ink sm:text-[64px]">{d ? inr(d.cash.total_minor, { paise: false }) : "—"}</div>
               )}
+              {belowZero && <p className="mt-2 max-w-md text-[13.5px] text-ink-2">Below zero, because more went out than KoshAI knows you had. <Link href="/ledger/close?tab=opening" className="font-medium text-accent hover:underline">Add the money you started with</Link>.</p>}
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                {d && !blank && <Badge tone={runwayTone} dot>Runway: {runwayText}</Badge>}
+                {d && !blank && !belowZero && <Badge tone={runwayTone} dot>Runway: {runwayText}</Badge>}
                 {d?.chain && !blank && (
                   <Tooltip content="Every ledger entry is sealed into a SHA-256 chain. This is the result of the latest verification.">
                     <span><Badge tone={d.chain.ok === false ? "neg" : "neutral"}>{d.chain.ok === false ? <ShieldAlert className="h-3 w-3" /> : <ShieldCheck className="h-3 w-3 text-pos" />} {d.chain.ok === false ? "Ledger integrity alert" : "Ledger verified"}</Badge></span>

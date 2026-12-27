@@ -52,8 +52,9 @@ export function PlanAnswer({ plan }: { plan: CashPlan }) {
           {short ? `Money runs short on ${fmtDate(plan.short_on!)}` : `You have enough until ${fmtDate(plan.until)}`}
         </p>
         <p className="mt-1 max-w-prose text-[14px] leading-relaxed text-ink-2">
-          {short ? <>You need {inr(plan.gap_minor, { paise: false })} more by {fmtDate(plan.lowest_on)}. {plan.gap_can_close ? "The steps marked “Closes the gap” are enough." : "The steps below help, but do not cover all of it."}</>
+          {short ? <>You need {inr(plan.gap_minor, { paise: false })} more by {fmtDate(plan.lowest_on)}. {plan.gap_can_close ? "The steps marked “Closes the gap” are enough." : plan.actions.length > 0 && "The steps below help, but do not cover all of it."}</>
             : <>The lowest your balance gets is {inr(plan.lowest_minor, { paise: false })}, on {fmtDate(plan.lowest_on)}.</>}
+          {plan.cash_minor < 0 && <> Your balance starts below zero. If you had money before your first entry, <Link href="/ledger/close?tab=opening" className="font-medium text-accent hover:underline">add it</Link> and this will change.</>}
           {!short && plan.in_minor > 0 && plan.cash_minor < plan.out_minor && <> This needs customers to pay {inr(plan.in_minor, { paise: false })} on the days shown below.</>}
           {plan.late_minor > 0 && <> {inr(plan.late_minor, { paise: false })} is late from customers and is not counted.</>}
         </p>
