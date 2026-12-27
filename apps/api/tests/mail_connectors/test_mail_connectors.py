@@ -392,3 +392,38 @@ async def test_a_message_date_is_read_but_a_broken_one_is_ignored() -> None:
     assert good.sent_at is not None and good.sent_at.day == 21
     for broken in ("", "Date: yesterday\r\n", "Date: Mon, 21 Dec 1970 10:00:00 +0530\r\n"):
         assert mime.parse(base.format(broken).encode()).sent_at is None
+
+
+async def test_emailed_document_draft_carries_email_source_and_confirms(world) -> None:
+    founder = await world.founder()
+    mb = await relay_mailbox(founder)
+    raw = build_mail(sender="billing@vendor.example", subject="Invoice EML-12",
+                     body="Attached invoice for hosting ₹2,500.",
+                     attachments=[("EML-12.pdf", "application/pdf", TINY_PDF)])
+    res = await send_relay(founder, mb, raw)
+    assert res.status_code == 200, res.text
+    detail = await founder.ok("get", f"/mail/messages/{res.json()['message_id']}")
+    draft_id = detail["capture_draft_id"]
+    assert draft_id is not None
+
+    draft = await founder.ok("get", f"/capture/drafts/{draft_id}")
+    assert draft["source"] == "email"
+    assert draft["document"] is not None and draft["document"]["object_id"]
+
+    listed = await founder.ok("get", "/capture/drafts", params={"source": "email"})
+    assert any(item["id"] == draft_id for item in listed["items"])
+
+    # Patch category/payment and confirm into the ledger like an uploaded document draft.
+    accounts = (await founder.ok("get", "/ledger/accounts"))["items"]
+    expense_acc = next(a for a in accounts if a["type"] == "expense" and not a["is_cash"])
+    bank_acc = next(a for a in accounts if a["system_key"] == "bank_primary")
+    await founder.ok("patch", f"/capture/drafts/{draft_id}", {
+        "kind": "expense", "amount_minor": 250_000,
+        "category_account_id": expense_acc["id"], "payment_account_id": bank_acc["id"],
+    })
+    confirmed = await founder.ok("post", f"/capture/drafts/{draft_id}/confirm", {"acknowledge_low_confidence": True})
+    assert confirmed["status"] == "posted" and confirmed["result"]["posted_entry_id"]
+
+    # Another workspace cannot view emailed capture drafts.
+    rival = await world.founder("Rival Co")
+    assert (await rival.get(f"/capture/drafts/{draft_id}")).status_code == 404

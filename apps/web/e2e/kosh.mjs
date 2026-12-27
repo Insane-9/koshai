@@ -180,7 +180,11 @@ try {
   console.log("hey mira and the question in one breath");
   await page.getByLabel("Message Mira").waitFor({ state: "detached" });
   await listening();
-  await hear("He Mera what is my cash balance");
+  await hear("He mera kaam ho gaya"); // sounds a little like her name, and is only talk
+  await page.waitForTimeout(3200);
+  if (await page.getByTestId("wake-flash").count() || await page.getByLabel("Message Mira").count()) problems.push("words that only resemble her name woke her");
+  await listening();
+  await hear("Hey Meera, what is my cash balance");
   await bubbles.filter({ hasText: "what is my cash balance" }).first().waitFor({ timeout: 8000 });
   await shot("one-breath");
 

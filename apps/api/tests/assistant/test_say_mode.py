@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import struct
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 
-from koshai.ai.audio import probe_duration, steady_clock
-from koshai.ai.gateway import AIUnavailable
+from koshai.ai.audio import pcm16_to_wav, probe_duration, steady_clock
+from koshai.ai.gateway import AIUnavailable, Transcript
 from koshai.core.clock import today_ist
+from koshai.modules.capture import ingest
 from koshai.modules.capture.nlu.dates import parse_date
 from tests.assistant.conftest import Chat
 
@@ -329,3 +331,29 @@ async def test_money_given_back_comes_in(world, text):
 async def test_rent_in_hindi_is_business(world):
     mira, _ = await _talk(world, "दुकान का किराया 12000 दिया कैश से", "हाँ", "किराया कितना हुआ?")
     assert "₹12,000" in mira.last["reply"], mira.last["reply"]
+
+
+@pytest.mark.parametrize(("hinted", "plain", "kept"), [
+    ("Yes, record it.", "", False), ("Kotak", "Shelingebum", False), ("Kotak", "Kotuk", True), ("Mira", "Meera", True), ("Yes", "हाँ", True)])
+def test_a_noise_is_not_an_answer(hinted, plain, kept):
+    assert ingest.only_hints(hinted, ["Mira", "Yes, record it", "Kotak"])
+    assert ingest.agrees(hinted, plain) is kept
+
+
+def test_real_words_are_heard_once():
+    assert not ingest.only_hints("Paid Kotak 500", ["Mira", "Kotak"]) and not ingest.only_hints("", ["Mira"])
+
+
+async def test_noise_while_mira_waits_does_not_record_and_her_name_is_never_a_hint(world, monkeypatch):
+    founder = await world.founder()
+    asked: list[list[str] | None] = []
+
+    async def noise(_audio, *, mime, language="unknown", mode="codemix", keyterms=None):
+        asked.append(keyterms)
+        return Transcript(keyterms[0] if keyterms else "", "en-IN")
+    monkeypatch.setattr(world.container, "ai", SimpleNamespace(available=True, transcribe=noise))
+    clip = {"audio": ("a.wav", pcm16_to_wav(b"\x00\x01" * 16_000), "audio/wav")}
+    for path, data in (("/assistant/turn/voice", {}), ("/assistant/transcribe", {"wake": "true"})):
+        res = await founder.client.post(f"/api/v1{path}", files=clip, data=data, headers=founder._headers())
+        assert res.status_code == 422 and res.json()["error"]["code"] == "empty_transcript", res.text
+    assert asked[0] and asked[1:] == [None, None]  # with hints, then without; the wake check never has any

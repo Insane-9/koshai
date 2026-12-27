@@ -108,3 +108,17 @@ async def test_capture_keyterms_and_usage(world) -> None:
 
     usage = await founder.ok("get", "/capture/usage")
     assert "items" in usage
+
+
+@pytest.mark.asyncio
+async def test_ingest_document_rejects_disallowed_source(world) -> None:
+    from koshai.core.deps import Principal
+    from koshai.core.errors import Invalid
+    from koshai.modules.capture import ingest
+
+    founder = await world.founder("src-cap@example.com")
+    assert founder.user_id is not None
+    p = Principal(user_id=founder.user_id, email=founder.email, full_name=founder.name, org_id=founder.org_id)
+    with pytest.raises(Invalid) as exc_info:
+        await ingest.ingest_document(world.container, p, b"%PDF-1.4\n", filename="a.pdf", source="voice")
+    assert exc_info.value.code == "invalid_source"

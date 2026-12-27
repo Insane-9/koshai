@@ -138,14 +138,14 @@ async def attach_invoice(file: UploadFile = File(...), session_id: uuid.UUID = F
 @router.post("/transcribe")
 async def transcribe(audio: UploadFile = File(...), wake: bool = Form(False), p: Principal = Depends(TALK), c: Container = Depends(container)) -> dict[str, str]:
     """Speak to type: the words, for the person to check and send themselves. Nothing is logged.
-    ``wake`` is the check for "Hey Mira": her name is given as a hint, so it is not written down as "mera"."""
+    ``wake`` is the check for "Hey Mira". No hints go with it: given her name, the model wrote "Hey Mira" for silence, a fan and babble."""
     allowed, retry = await c.limiter.hit(f"transcribe:{p.user_id}", 20, 60)
     if not allowed:
         raise AppError("You're going a little fast. Try again in a moment.", code="rate_limited", status=429, details={"retry_after": retry})
     data = await audio.read(config.MAX_AUDIO_BYTES + 1)
     if len(data) > config.MAX_AUDIO_BYTES:
         raise Invalid(f"Recordings are limited to {config.MAX_AUDIO_BYTES // (1024 * 1024)} MB.", code="payload_too_large", status=413)
-    heard, _ = await ingest.transcribe_clip(c, p, data, extra_terms=["Hey Mira", "Mira"] if wake else None)
+    heard, _ = await ingest.transcribe_clip(c, p, data, hints=not wake)
     assert heard is not None
     async with capture.scope(c, p) as tx:
         await capture.record_usage(tx, p, heard.used, module="assistant")

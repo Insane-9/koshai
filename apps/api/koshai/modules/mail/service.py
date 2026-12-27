@@ -479,7 +479,7 @@ async def deliver(c: Container, org_id: uuid.UUID, mailbox_id: uuid.UUID, raw: b
     for position, att in pending_docs:
         try:
             draft, _ = await ingest.ingest_document(c, principal, att.data, filename=att.filename,
-                                                    client_id=f"{stem}-a{position}")
+                                                    client_id=f"{stem}-a{position}", source="email")
         except storage.UnsafeUpload as exc:
             reasons = list((exc.details or {}).get("reasons") or [exc.message])
             outcomes.append((position, att, "quarantined", None, None, reasons))

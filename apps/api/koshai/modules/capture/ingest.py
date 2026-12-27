@@ -8,8 +8,10 @@ and journal line is derived deterministically by ``nlu`` / ``documents`` / ``ser
 from __future__ import annotations
 
 import base64
+import difflib
 import hashlib
 import io
+import re
 import time
 import uuid
 from dataclasses import dataclass
@@ -219,9 +221,29 @@ class Heard:
     ctx: WorkspaceContext
 
 
+def _words(text: str) -> list[str]:
+    return re.findall(r"[^\W_]+", text.casefold())
+
+
+def only_hints(text: str, hints: list[str]) -> bool:
+    """Given hints, the speech model writes them down for silence, a fan or babble. A noise must never answer "Yes, record it"."""
+    said = _words(text)
+    return bool(said) and set(said) <= {w for hint in hints for w in _words(hint)}
+
+
+def agrees(hinted: str, plain: str) -> bool:
+    """The same clip without hints: a name may be spelt differently ("Kotuk" for "Kotak"), but it must be the same sound."""
+    a, b = " ".join(_words(hinted)), " ".join(_words(plain))
+    if not b:
+        return False
+    if a.isascii() != b.isascii():  # one of them in an Indian script: letters cannot be compared, and words were said
+        return True
+    return difflib.SequenceMatcher(None, a, b).ratio() >= 0.5
+
+
 async def transcribe_clip(c: Container, p: Principal, audio_bytes: bytes, *, language: str | None = None,
                           client_id: str | None = None, today: date | None = None,
-                          extra_terms: list[str] | None = None) -> tuple[Heard | None, dict[str, Any] | None]:
+                          extra_terms: list[str] | None = None, hints: bool = True) -> tuple[Heard | None, dict[str, Any] | None]:
     """Check and transcribe one recording (≤ 30 s). Returns ``(heard, None)`` or ``(None, existing draft)``.
 
     The client's filename and Content-Type are ignored: the type is sniffed from the bytes.
@@ -250,12 +272,17 @@ async def transcribe_clip(c: Container, p: Principal, audio_bytes: bytes, *, lan
         return None, existing
     assert ctx is not None
     need_ai(c, "Speech recognition is not configured. Type the entry instead.")
-    keyterms = list(dict.fromkeys([*(extra_terms or []), *ctx.keyterms]))[:50]
+    keyterms = list(dict.fromkeys([*(extra_terms or []), *ctx.keyterms]))[:50] if hints else []
     started = time.perf_counter()
     with collect_usage() as used:
         try:
             transcript = await c.ai.transcribe(audio_bytes, mime=verdict.mime, language=language or "unknown",
                                                mode="codemix", keyterms=keyterms or None)
+            if only_hints(transcript.text, keyterms):
+                plain = await c.ai.transcribe(audio_bytes, mime=verdict.mime, language=language or "unknown",
+                                              mode="codemix", keyterms=None)
+                if not agrees(transcript.text, plain.text):
+                    transcript = plain
         except AIError as exc:
             await _usage_only(c, p, used)
             raise _ai_error(exc, "Speech recognition") from exc
@@ -304,12 +331,14 @@ def _pdf_is_encrypted(data: bytes) -> bool:
 
 async def ingest_document(c: Container, p: Principal, data: bytes, *, filename: str | None = None,
                           client_id: str | None = None, captured_at: datetime | None = None,
-                          language: str = "en-IN") -> tuple[dict[str, Any], bool]:
+                          language: str = "en-IN", source: str = "document") -> tuple[dict[str, Any], bool]:
     """Image / PDF -> safe storage -> Document AI extraction -> deterministic re-validation -> bill / receipt draft.
 
     The file is stored and a draft exists before the model is called, so a slow or failed
     extraction never loses the document: the reviewer can always enter the details by hand.
     """
+    if source not in ("document", "email"):
+        raise Invalid("Document source must be 'document' or 'email'.", code="invalid_source")
     if not data:
         raise Invalid("The uploaded file is empty.", code="empty_file")
     cid = _client_id(client_id)
@@ -348,7 +377,7 @@ async def ingest_document(c: Container, p: Principal, data: bytes, *, filename: 
                 warnings.append({"code": "encrypted_document", "message": reason})
             placeholder = service.Finalised(CaptureIntent(kind="bill", entry_date=today), {"kind": 0.5},
                                             "needs_attention", reason, [], warnings, None, 0.0)
-            await _insert(tx, p, draft_id=draft_id, source="document", final=placeholder, transcript=None,
+            await _insert(tx, p, draft_id=draft_id, source=source, final=placeholder, transcript=None,
                           language=language, client_id=cid, captured_at=stamp, document_object_id=obj["id"],
                           document_sha256=digest.digest())
             if encrypted:
@@ -401,7 +430,7 @@ async def ingest_document(c: Container, p: Principal, data: bytes, *, filename: 
                 attention = "This document contains instruction-like text. Check every field against the original."
         else:
             warnings.append({"code": "extraction_unavailable", "message": problem or "The document was not read."})
-        final = await service.finalise(tx, p, ctx, intent, confidences, warnings, draft_id=draft_id, source="document",
+        final = await service.finalise(tx, p, ctx, intent, confidences, warnings, draft_id=draft_id, source=source,
                                        hints=hints, attention=attention)
         await tx.execute(
             service._UPDATE + ", extracted = %(ext)s, sensitive_enc = %(sens)s, latency = %(lat)s "
