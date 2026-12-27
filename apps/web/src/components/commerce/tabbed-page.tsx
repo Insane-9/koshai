@@ -40,7 +40,7 @@ export function WorkingCapitalStrip({ side }: { side: "ar" | "ap" }) {
   return (
     <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
       <Card className="p-4"><div className="eyebrow">{side === "ar" ? "Customers owe you" : "You owe vendors"}</div><div className="num mt-1 text-xl text-ink"><Money value={side === "ar" ? w.receivables_minor : w.payables_minor} /></div></Card>
-      <Card className="p-4"><div className="eyebrow">{side === "ar" ? "Days to get paid (DSO)" : "Days to pay (DPO)"}</div><div className="num mt-1 text-xl text-ink">{days ? Number(days).toFixed(0) : "—"}</div><div className="text-xs text-ink-3">Last {w.window_days} days</div></Card>
+      <Card className="p-4"><div className="eyebrow">{side === "ar" ? "Days to get paid (DSO)" : "Days to pay (DPO)"}</div><div className="num mt-1 text-xl text-ink">{days ? Number(days).toFixed(0) : "—"}</div><div className="text-xs text-ink-3">{days ? `Last ${w.window_days} days` : side === "ar" ? "Shows once your first invoice is 30 days old" : "Shows once your first bill is 30 days old"}</div></Card>
     </div>
   );
 }

@@ -69,7 +69,7 @@ function Onboarding() {
       </header>
       <main id="main" className="mx-auto max-w-2xl px-6 pb-20 pt-6">
         <div className="animate-rise">
-          <p className="eyebrow mb-2">{creatingAnother ? "New workspace" : "Step 2 of 2"}</p>
+          <p className="eyebrow mb-2">{creatingAnother ? "New workspace" : "Last step"}</p>
           <h1 className="display text-[40px] leading-[1.05] text-ink">{creatingAnother ? "Open another set of books" : `Welcome, ${firstName}. Let’s open your books.`}</h1>
           <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-ink-3">
             Four answers. We create your legal entity, a chart of accounts and the current financial year — you can change any of it later.

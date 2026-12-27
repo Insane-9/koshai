@@ -149,8 +149,8 @@ function CaptureInbox() {
   return (
     <Page>
       <PageHeader
-        eyebrow="Inbox"
-        title="Capture"
+        eyebrow="Drafts"
+        title="Tell Mira"
         description="Everything you have said, typed, photographed or forwarded — waiting as drafts until you confirm. Nothing reaches the ledger on its own."
         actions={can("capture.create") ? <>
           {session?.ai_provider === "sarvam" && <Button icon={<Mic className="h-4 w-4" />} onClick={() => setDay(true)}>Tell your whole day</Button>}
@@ -185,7 +185,7 @@ function CaptureInbox() {
               <Card>
                 <EmptyState icon={<Inbox className="h-5 w-5" />}
                   title={b.key === "review" ? "Nothing waiting for you" : b.key === "waiting" ? "Nothing waiting for approval" : `No ${b.label.toLowerCase()} captures`}
-                  description={b.key === "review" ? "Hold Space anywhere and say what happened — “Paid AWS dedh lakh from HDFC card”. It will appear here as a draft to confirm." : undefined}
+                  description={b.key === "review" ? "Hold Space anywhere and say what happened — “Paid 2,000 cash for petrol”. It will appear here as a draft to confirm." : undefined}
                   action={b.key === "review" && can("capture.create") ? <Button variant="accent" icon={<Mic className="h-4 w-4" />} onClick={() => capture.open()}>Capture something</Button> : undefined} />
               </Card>
             ) : (

@@ -159,7 +159,7 @@ export default function HomePage() {
               </span>
               <span>
                 <span className="block text-[15px] font-semibold text-ink">Say what happened</span>
-                <span className="block text-[13px] text-ink-2">“Paid AWS dedh lakh from HDFC card”</span>
+                <span className="block text-[13px] text-ink-2">“Paid 2,000 cash for petrol”</span>
                 <span className="mt-1 block text-xs text-ink-3"><span className="pointer-coarse:hidden">Hold Space anywhere to talk</span><span className="pointer-fine:hidden">Or say “Hey Mira”</span></span>
               </span>
             </button>

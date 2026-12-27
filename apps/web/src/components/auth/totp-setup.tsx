@@ -133,7 +133,7 @@ export function TotpSetup({ onEnrolled, onLater, signedIn = false }: {
                 {qr ? <img src={qr} width={148} height={148} alt="QR code to add KoshAI to your authenticator app" /> : <Skeleton className="h-[148px] w-[148px]" />}
               </div>
               {!cannotScan ? (
-                <Button className="mt-3" onClick={() => setCannotScan(true)}>I can’t scan right now</Button>
+                <Button className="mt-3" onClick={() => setCannotScan(true)}>I can’t scan right now, show other ways</Button>
               ) : (
                 <div className="mt-3">
                   <p className="text-[13px] text-ink-3">Type this key into the app instead: tap +, then “Enter a setup key”.</p>

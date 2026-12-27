@@ -50,7 +50,7 @@ export function StatCard({
             {Math.abs(delta).toFixed(1)}%
           </span>
         )}
-        {hint && <span className="truncate">{hint}</span>}
+        {hint && <span className="line-clamp-2">{hint}</span>}
       </div>
       {children && <div className="mt-3">{children}</div>}
     </Card>
