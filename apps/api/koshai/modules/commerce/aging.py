@@ -151,9 +151,14 @@ async def working_capital_days(tx: Tx, *, as_of: date | None = None, days: int =
         "AND (status = 'posted' OR (status = 'reversed' AND reversed_on > %(e)s)) AND bill_date BETWEEN %(s)s AND %(e)s",
         {"s": start, "e": on}) or 0)
 
-    def ratio(balance: int, flow: int) -> str | None:
-        return None if flow <= 0 else str((Decimal(balance) * days / Decimal(flow)).quantize(Decimal("0.1")))
+    old = on - timedelta(days=30)
+    old_sales = await tx.fetch_val("SELECT EXISTS (SELECT 1 FROM invoices WHERE org_id = app.current_org() AND status = 'posted' AND invoice_date <= %s)", (old,))
+    old_bills = await tx.fetch_val("SELECT EXISTS (SELECT 1 FROM bills WHERE org_id = app.current_org() AND status = 'posted' AND bill_date <= %s)", (old,))
+
+    def ratio(balance: int, flow: int, known: bool) -> str | None:
+        """Nothing until there is a month to go by: one invoice made today would read as "90 days to get paid"."""
+        return None if flow <= 0 or not known else str((Decimal(balance) * days / Decimal(flow)).quantize(Decimal("0.1")))
 
     return {"as_of": on, "window_days": days, "window_start": start,
-            "receivables_minor": receivables, "credit_sales_minor": sales, "dso_days": ratio(receivables, sales),
-            "payables_minor": payables, "credit_purchases_minor": purchases, "dpo_days": ratio(payables, purchases)}
+            "receivables_minor": receivables, "credit_sales_minor": sales, "dso_days": ratio(receivables, sales, bool(old_sales)),
+            "payables_minor": payables, "credit_purchases_minor": purchases, "dpo_days": ratio(payables, purchases, bool(old_bills))}

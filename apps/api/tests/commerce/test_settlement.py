@@ -128,7 +128,9 @@ async def test_partial_receipts_across_documents_over_allocation_and_advances(wo
     statement = await founder.ok("get", f"/commerce/parties/{cust['id']}/statement?date_from={TODAY}&date_to={TODAY}")
     assert statement["closing_balance_minor"] == 5_000_00 and statement["opening_balance_minor"] == 0
     wc = await founder.ok("get", "/commerce/working-capital")
-    assert wc["receivables_minor"] == 5_000_00 and wc["credit_sales_minor"] == 95_000_00 and wc["dso_days"] is not None
+    assert wc["receivables_minor"] == 5_000_00 and wc["credit_sales_minor"] == 95_000_00 and wc["dso_days"] is None  # too early to say
+    wc = await founder.ok("get", f"/commerce/working-capital?as_of={TODAY + timedelta(days=40)}")
+    assert wc["dso_days"] == "4.7"
 
 
 def tied_total(report):
