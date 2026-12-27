@@ -107,6 +107,11 @@ class SpendMeter:
             self._counted = int(await tx.fetch_val("SELECT app.ai_spend_total()"))
             await self._read_choices(tx)
 
+    async def refresh(self) -> None:
+        """The switch and the limits as they are now, for a process that did not set them itself."""
+        async with self._db.system() as tx:
+            await self._read_choices(tx)
+
     async def _read_choices(self, tx: Any) -> None:
         self._typed = await tx.fetch_one("SELECT balance_micro, counted_micro, set_at FROM app.ai_balance_get(%(k)s)", {"k": self._key_mark})
         self.off = bool(await tx.fetch_val("SELECT app.ai_switch_off()"))

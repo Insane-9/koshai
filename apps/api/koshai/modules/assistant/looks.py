@@ -165,6 +165,7 @@ async def work(c: Container, p: Principal, look_id: uuid.UUID, question: str) ->
     answer: dict[str, Any] | None = None
     problem: str | None = "agent_failed"
     try:
+        c.spend.check()
         run = await managed_agent.run(c.settings, agent(), await _message(c, p, question), lambda calls: _facts(c, p, look_id, calls, facts, steps))
         for used in run.used:
             await c.spend.record(used)

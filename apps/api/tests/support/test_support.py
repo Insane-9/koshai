@@ -115,3 +115,12 @@ async def test_the_app_role_cannot_touch_the_tables(world):
     for verb in ("SELECT", "INSERT", "UPDATE", "DELETE"):
         for table in ("ai_switch", "problem_reports"):
             assert world.sql("SELECT has_table_privilege('koshai_app', %s, %s)", (f"public.{table}", verb))[0][0] is False
+
+
+async def test_a_worker_of_its_own_hears_the_switch(world):
+    apart = SpendMeter(_settings(), world.container.db)
+    await apart.load()
+    await world.container.spend.set_off(True)
+    assert apart.off is False
+    await apart.refresh()
+    assert apart.off is True

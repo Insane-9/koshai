@@ -57,6 +57,8 @@ async def operator(p: Principal = Depends(current_principal), c: Container = Dep
 async def report(body: ReportIn, request: Request, p: Principal | None = Depends(optional_principal), c: Container = Depends(container)) -> dict[str, int]:
     who, limit = (f"user:{p.user_id}", 20) if p else (f"ip:{client_ip(request) or 'unknown'}", 6)
     allowed, retry = await c.limiter.hit(f"report:{who}", limit, 3600)
+    if allowed and p is None:       # many addresses at once: what strangers can store is limited as a whole too
+        allowed, retry = await c.limiter.hit("report:strangers", 100, 3600)
     if not allowed:
         raise RateLimited("Thank you, we have your reports. Please send more in an hour.", details={"retry_after": retry})
     number = await add_report(c, body.model_dump(), browser=request.headers.get("user-agent"), user_id=p.user_id if p else None,

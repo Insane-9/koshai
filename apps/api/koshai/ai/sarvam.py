@@ -860,6 +860,9 @@ class SarvamGateway:
             "breakers": {name: b.snapshot() for name, b in self._breakers.items()},
             "note": "Speech (saaras, bulbul) and Document AI models are not listed by /v2/models.",
         }
+        if self._spend is not None and self._spend.off:
+            report["error"] = "switched_off"
+            return report
         started = self._clock()
         try:
             response = await self._http().get("/v2/models", timeout=self._timeouts["health"])

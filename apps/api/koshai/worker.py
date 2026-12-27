@@ -137,6 +137,7 @@ async def run_worker(c: Container) -> None:
         try:
             if time.monotonic() - last_schedule > SCHEDULE_SECONDS:
                 last_schedule = time.monotonic()
+                await c.spend.refresh()     # a worker of its own must also hear that an operator switched Sarvam off
                 await schedule_recurring(c)
             busy = await drain(c, max_rounds=5)
             await asyncio.sleep(0.05 if busy else POLL_SECONDS)
