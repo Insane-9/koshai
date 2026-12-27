@@ -13,7 +13,7 @@ import { useSession } from "@/lib/session";
 import { speakAloud, stopSpeaking } from "@/lib/speech";
 import { useMicTaken } from "@/lib/microphone";
 import { useStored } from "@/lib/use-stored";
-import { SWITCHED_OFF } from "@/lib/report";
+import { chatText, openReport, SWITCHED_OFF } from "@/lib/report";
 import { KoshContext, type KoshController, type Message } from "./kosh-context";
 import { KoshWindow } from "./kosh-window";
 import { WakeFlash } from "./wake-flash";
@@ -44,6 +44,8 @@ export function KoshProvider({ children }: { children: ReactNode }) {
   const [isOpen, setOpen] = useState(false);
   const [inline, setInline] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
+  const latest = useRef<Message[]>([]);
+  useEffect(() => { latest.current = messages; }, [messages]);
   const [turn, setTurn] = useState<TurnState>(NO_TURN);
   const [phase, setPhase] = useState<KoshController["phase"]>("idle");
   const [workingLabel, setWorkingLabel] = useState("Thinking…");
@@ -103,6 +105,11 @@ export function KoshProvider({ children }: { children: ReactNode }) {
     setSession(result.session_id);
     void queryClient.invalidateQueries({ queryKey: ["mira-past"] });
     if (result.transcript) say({ role: "user", text: result.transcript, spoken: true });
+    if (result.report) {    // "report this": about the reply before these words
+      const at = latest.current.findLastIndex((m) => m.role === "kosh");
+      const about = latest.current[at];
+      openReport(about ? { source: "mira", shown: about.text, said: latest.current[at - 1]?.text, chat: chatText(latest.current) } : { source: "other", shown: "Reported by asking Mira" });
+    }
     say({ role: "kosh", text: result.reply, kind: result.kind, answer: result.answer, card: result.card });
     setTurn({ options: result.options, quick: result.quick_replies, draft: result.draft, progress: result.progress, wantsFile: result.wants_file ?? false });
     if (result.kind === "done") void queryClient.invalidateQueries(); // it may have changed any screen: show the new figures everywhere

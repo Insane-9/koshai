@@ -23,7 +23,7 @@ const dialog = page.getByRole("dialog", { name: "Report a problem" });
 const sent = async (note) => {
   if (note) await dialog.getByLabel(/What went wrong/).fill(note);
   await dialog.getByRole("button", { name: "Send report" }).click();
-  await page.getByText("Thank you. We have your report.").last().waitFor();
+  await page.getByText("Report sent. Thank you!").last().waitFor();
   await dialog.waitFor({ state: "detached" });
 };
 
@@ -63,6 +63,15 @@ try {
   await shot("mira-reply");
   await sent("It should have asked who I paid");
   if (!await page.getByLabel("Message Mira").count()) problems.push("sending a report closed Mira");
+
+  console.log("saying it opens the form, for this reply or the whole chat");
+  await page.getByLabel("Message Mira").fill("Report this issue");
+  await page.getByLabel("Message Mira").press("Enter");
+  await dialog.getByText(/Which account was this paid from/).waitFor(); // the reply before, not "I've opened the form"
+  await dialog.getByRole("radio", { name: "The whole chat" }).click();
+  await dialog.getByText(/Me: paid 700 for lunch/).waitFor();
+  await shot("whole-chat");
+  await sent("Three things went wrong in this chat");
   await page.keyboard.press("Escape");
 
   console.log("a problem without a message, from the account menu");

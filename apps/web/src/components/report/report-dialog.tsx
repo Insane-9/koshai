@@ -15,11 +15,12 @@ export function ReportDialog() {
   const [note, setNote] = useState("");
   const [withWords, setWithWords] = useState(true);
   const [withMessage, setWithMessage] = useState(true);
+  const [whole, setWhole] = useState(false);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
-    onReport((next) => { setReport(next); setNote(""); setWithWords(true); setWithMessage(true); setProblem(null); setOpen(true); });
+    onReport((next) => { setReport(next); setNote(""); setWithWords(true); setWithMessage(true); setWhole(false); setProblem(null); setOpen(true); });
     return () => onReport(null);
   }, []);
 
@@ -29,9 +30,10 @@ export function ReportDialog() {
     setSending(true);
     setProblem(null);
     try {
-      const { id } = await sendReport({ ...report, shown: withMessage ? report.shown : "(The person kept the message private.)", said: withWords ? report.said : undefined }, note);
+      const { id } = await sendReport(whole && report.chat ? { ...report, shown: report.chat, said: undefined }
+        : { ...report, shown: withMessage ? report.shown : "(The person kept the message private.)", said: withWords ? report.said : undefined }, note);
       setOpen(false);
-      toast.success("Thank you. We have your report.", { description: `Report ${id}` });
+      toast.success("Report sent. Thank you!", { description: `We will look into it soon. Your report number is ${id}.`, duration: 8000, cancel: undefined });
     } catch (err) {
       setProblem(errorMessage(err));
     } finally {
@@ -45,9 +47,17 @@ export function ReportDialog() {
       <div className="space-y-4">
         {report && !general && (
           <div>
-            <p className="text-[13px] font-medium text-ink">The message</p>
-            <p className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap break-words rounded-[10px] border border-line bg-surface-2/50 px-3 py-2 text-[13px] text-ink-2">{report.shown}</p>
-            {report.source === "mira" && (
+            {report.chat && (
+              <div role="radiogroup" aria-label="What to report" className="mb-3 flex flex-wrap gap-2">
+                {([[false, "Only this reply"], [true, "The whole chat"]] as const).map(([value, label]) => (
+                  <button key={label} type="button" role="radio" aria-checked={whole === value} onClick={() => setWhole(value)}
+                    className={`rounded-full border px-3 py-1.5 text-[13px] ${whole === value ? "border-accent bg-accent-soft font-medium text-ink" : "border-line text-ink-2 hover:border-line-strong"}`}>{label}</button>
+                ))}
+              </div>
+            )}
+            <p className="text-[13px] font-medium text-ink">{whole ? "The chat" : "The message"}</p>
+            <p className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap break-words rounded-[10px] border border-line bg-surface-2/50 px-3 py-2 text-[13px] text-ink-2">{whole ? report.chat : report.shown}</p>
+            {report.source === "mira" && !whole && (
               <label className="mt-2 flex items-start gap-2 text-[13px] text-ink-2">
                 <Checkbox className="mt-0.5" checked={withMessage} onChange={(e) => setWithMessage(e.target.checked)} />
                 <span>Send this message too. Untick it if it holds figures you want to keep private.</span>
@@ -55,7 +65,7 @@ export function ReportDialog() {
             )}
           </div>
         )}
-        {report?.said && (
+        {report?.said && !whole && (
           <label className="flex items-start gap-2 text-[13px] text-ink-2">
             <Checkbox className="mt-0.5" checked={withWords} onChange={(e) => setWithWords(e.target.checked)} />
             <span className="min-w-0 break-words">Include what I said: “{report.said}”</span>

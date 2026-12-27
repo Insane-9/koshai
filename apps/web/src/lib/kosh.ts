@@ -39,6 +39,8 @@ export interface KoshTurn {
   flagged: boolean;
   /** Mira asked for an invoice: a file attached now belongs to that entry. */
   wants_file?: boolean;
+  /** They asked to report something: open the form. */
+  report?: boolean;
   card?: KoshCard | null;
 }
 export interface KoshLine { role: "user" | "kosh"; text: string; kind?: KoshKind | null; spoken?: boolean; answer?: KoshAnswer | null }

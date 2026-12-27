@@ -14,10 +14,10 @@ import { fmtDate, titleCase } from "@/lib/format";
 import { koshApi, type KoshAnswer, type KoshCard } from "@/lib/kosh";
 import { useSession } from "@/lib/session";
 import { ReportLink } from "@/components/report/problem";
-import { SWITCHED_OFF } from "@/lib/report";
+import { chatText, SWITCHED_OFF } from "@/lib/report";
 import { useKosh, type Message } from "./kosh-context";
 
-const STARTERS = ["Paid AWS dedh lakh from HDFC card", "What is my cash balance?", "Create an invoice", "Which bills are due?", "Run payroll for this month", "Do you know the TDS rule for rent?"];
+const STARTERS = ["Paid 2,000 cash for petrol", "Rohan Traders owes me 12,000", "What is my cash balance?", "Create an invoice", "Which bills are due?", "Run payroll for this month", "Do you know the TDS rule for rent?"];
 const GROUNDING: Record<string, string> = {
   verified_corpus: "Verified corpus", unverified_or_stale: "Unverified / stale law", general_principle: "General principle", no_grounding: "No legal grounding",
 };
@@ -60,6 +60,7 @@ function AnswerNotes({ answer }: { answer: KoshAnswer }) {
 
 /** The rows behind a reply: what is being filled in, or what was found. */
 function TaskCard({ card, open }: { card: KoshCard; open: boolean }) {
+  const kosh = useKosh();
   if (card.rows.length === 0 && !card.href) return null;
   return (
     <div className="mt-2 overflow-hidden rounded-[12px] border border-line bg-surface text-[13px]" role="group" aria-label={card.title}>
@@ -76,7 +77,7 @@ function TaskCard({ card, open }: { card: KoshCard; open: boolean }) {
         </ul>
       )}
       {card.href && (
-        <Link href={card.href} className="flex items-center justify-between border-t border-line bg-surface-2/50 px-3 py-2 font-medium text-accent first:border-t-0 hover:bg-surface-2">
+        <Link href={card.href} onClick={() => kosh.close()} className="flex items-center justify-between border-t border-line bg-surface-2/50 px-3 py-2 font-medium text-accent first:border-t-0 hover:bg-surface-2">
           {card.link ?? "Open"} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Link>
       )}
@@ -86,6 +87,7 @@ function TaskCard({ card, open }: { card: KoshCard; open: boolean }) {
 
 function Bubble({ message, before }: { message: Message; before?: string }) {
   const mine = message.role === "user";
+  const { messages } = useKosh();
   return (
     <li className={cn("flex animate-rise flex-col", mine ? "items-end" : "items-start")}>
       <div className={cn("max-w-[88%] rounded-[16px] border px-3.5 py-2.5 text-[14px] leading-relaxed text-ink",
@@ -99,7 +101,7 @@ function Bubble({ message, before }: { message: Message; before?: string }) {
         {message.answer && <AnswerNotes answer={message.answer} />}
         {message.card && <TaskCard card={message.card} open={message.kind === "ask" || message.kind === "confirm"} />}
       </div>
-      {!mine && <ReportLink report={{ source: message.kind === "error" ? "error" : "mira", shown: message.text, said: before }} label="Report this reply" className="ml-2 mt-0.5" />}
+      {!mine && <ReportLink report={{ source: message.kind === "error" ? "error" : "mira", shown: message.text, said: before, chat: chatText(messages) }} label="Report this reply" className="ml-2 mt-0.5" />}
     </li>
   );
 }
@@ -255,7 +257,17 @@ export function KoshConversation({ className, autoFocus = false }: { className?:
   const { session } = useSession();
   const end = useRef<HTMLDivElement>(null);
   const { draft, phase } = kosh;
-  useEffect(() => { if (kosh.messages.length > 0) end.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [kosh.messages.length, phase, draft?.status, kosh.options.length]);
+  const list = useRef<HTMLUListElement>(null);
+  const asked = kosh.messages.findLastIndex((m) => m.role === "user");
+  const entry = draft !== null || kosh.options.length > 0;
+  useEffect(() => {
+    if (kosh.messages.length === 0 || !end.current) return;
+    const question = list.current?.children[asked], log = end.current.parentElement;
+    // An answer taller than the window is read from its first line; an entry is answered at its last one.
+    const tall = question && log && end.current.getBoundingClientRect().bottom - question.getBoundingClientRect().top > log.clientHeight;
+    if (tall && !entry && phase !== "working") question.scrollIntoView({ block: "start", behavior: "smooth" });
+    else end.current.scrollIntoView({ block: "end", behavior: "smooth" });
+  }, [kosh.messages.length, asked, entry, phase, draft?.status, kosh.options.length]);
   const showCard = draft !== null && draft.status !== "needs_clarification" && draft.status !== "discarded" && draft.status !== "rejected";
 
   return (
@@ -275,7 +287,7 @@ export function KoshConversation({ className, autoFocus = false }: { className?:
             <CanDo />
           </div>
         ) : (
-          <ul className="space-y-2.5 pt-1">{kosh.messages.map((m, i) => <Bubble key={m.id} message={m} before={kosh.messages.slice(0, i).findLast((x) => x.role === "user")?.text} />)}</ul>
+          <ul ref={list} className="space-y-2.5 pt-1">{kosh.messages.map((m, i) => <Bubble key={m.id} message={m} before={kosh.messages.slice(0, i).findLast((x) => x.role === "user")?.text} />)}</ul>
         )}
 
         <div className="mt-2.5 space-y-2.5">

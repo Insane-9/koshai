@@ -13,7 +13,13 @@ export interface Report {
   /** What the person had said to Mira just before. */
   said?: string;
   code?: string;
+  /** The conversation it belongs to, when the person may send all of it. */
+  chat?: string;
 }
+
+/** The end of a conversation, as much as a report can hold. */
+export const chatText = (messages: { role: string; text: string }[]): string =>
+  messages.map((m) => `${m.role === "user" ? "Me" : "Mira"}: ${m.text}`).join("\n").slice(-2000);
 
 let listener: ((report: Report) => void) | null = null;
 export function onReport(next: ((report: Report) => void) | null): void { listener = next; }
