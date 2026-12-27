@@ -293,6 +293,9 @@ _GAP = r"\s+(?:[^\s]+\s+){0,5}?"
 # "<someone> ko ... diya" = we paid them; "<someone> ne ... diya" / "<someone> se ... mila" = they paid us.
 _GAVE_TO = re.compile(rf"(?<![{_W}])(?:ko|को){_GAP}{_GIVE}(?![{_W}])")
 _GOT_FROM = re.compile(rf"(?<![{_W}])(?:ne|ने){_GAP}{_GIVE}(?![{_W}])|(?<![{_W}])(?:se|से){_GAP}{_GOT}(?![{_W}])")
+# "Usne 200 wapas kiye": money that came back.
+_GAVE_BACK = re.compile(rf"(?<![{_W}])(?:(?:us|un|is|in)(?:ne|hone)|ne|ने|उसने|उन्होंने|इसने){_GAP}(?:(?:wapas|vapas|वापस)\s+(?:kiy[ae]|kar\s+di(?:y[ae]|a)|di(?:y[ae]|a)|किया|किए|किये|कर\s+दि(?:या|ए|ये)|दि(?:या|ए|ये))"
+                        rf"|lauta(?:ya|ye|\s+diy[ae])|लौटा(?:या|ए|ये|\s+दि(?:या|ए|ये)))(?![{_W}])")
 _GAVE = re.compile(rf"(?<![{_W}])(?:diya|diye|dia|de\s+diya|de\s+diye|दिया|दिए)(?![{_W}])")
 
 
@@ -309,6 +312,8 @@ def _detect_kind(low: str, has_amount: bool) -> tuple[Kind, float]:
         cues["expense"] = False
     if cues["claim"]:
         return "claim", 0.9
+    if _GAVE_BACK.search(low) and not re.search(rf"(?<![{_W}])(?:ko|को|maine|मैंने|humne|हमने)(?![{_W}])", low):
+        return "income", 0.9
     if cues["transfer"]:
         cash_words = sum(bool(p.search(low)) for p in (lexicon.CASH_WORDS, lexicon.BANK_WORDS))
         if cash_words == 2 or lexicon.WITHDRAW_CUES.search(low) or lexicon.DEPOSIT_CUES.search(low) or not (
@@ -365,6 +370,8 @@ _STOP = frozenset(
     "को का की के से ने में पर तक है हैं हूं हूँ था थे थी हो होगा किया किए किये कर करना करने करके करो करें कीजिए दिया दिए दिये दी देना देने दो लिया लिए लिये ली लेना "
     "गया गए गये गई गयी आया आए आये आई हुआ हुए हुई मैं मैंने हम हमने मुझे मुझको हमें मेरा मेरे मेरी हमारा हमारे अपना अपने अपनी उस उसे उसको उसका उसके उसकी उन उन्हें उनको "
     "इस इसे इसको इसका इसके इसकी इन इन्हें इनको यह ये वह वो वही यही जो जिस किस किसी कोई कुछ सब आज कल परसों अभी फिर और या भी ही तो ना नहीं हां हाँ जी मतलब अह उम्म "
+    "dukaan dukan dukaanon shop store godown godaam warehouse factory ghar house "
+    "दुकान दूकान ऑफिस ऑफ़िस आफिस दफ्तर दफ़्तर गोदाम घर फैक्ट्री "
     "आदमी बंदा बंदे बंदी व्यक्ति इंसान लोग लोगों पैसा पैसे रुपये रुपए खर्च खर्चा पेमेंट भुगतान बिल लिखो लिखिए लिखना लिख रखो रख डालो डाल नाम चीज़ चीज काम बारी बार एक भेजा भेजे भेजना "
     "नकद कैश बैंक अकाउंट खाता खाते एंट्री ड्राफ्ट महीने महीना साल दिन हफ्ते सुबह शाम रिमाइंडर".split())
 _STOP |= {fold(w) for w in _STOP}

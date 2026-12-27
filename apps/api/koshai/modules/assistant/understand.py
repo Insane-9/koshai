@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from koshai.ai.gateway import AIError, AIGateway, ChatMessage, wrap_untrusted
 from koshai.core.money import format_inr
+from koshai.modules.assistant import dialogue
 from koshai.modules.capture.nlu import dates, guard, numbers
 from koshai.modules.capture.nlu import intent as nlu
 from koshai.modules.capture.nlu.intent import Account, WorkspaceContext
@@ -93,7 +94,7 @@ async def read(ai: AIGateway, text: str, *, kind: str, fields: dict[str, Any], t
     """What this reply says, or None when it could not be read (the rules then decide)."""
     if not ai.available:
         return None
-    paying = ctx.payment_accounts if kind not in ("bill", "invoice", "claim") else []
+    paying = dialogue.pays_from(kind, ctx) if kind not in ("bill", "invoice", "claim") else []
     purposes = ctx.category_accounts(kind)[:MAX_ACCOUNTS] if kind != "transfer" else []
     lines = "\n".join(f"{'Owner' if t.get('role') == 'user' else 'Mira'}: {str(t.get('text', ''))[:200]}" for t in turns[-RECENT_LINES:])
     user = (f"Entry so far: {wrap_untrusted('entry', _known(fields, kind), limit=600)}\nCodes for paid_from: {_accounts(paying) or 'none'}\n"

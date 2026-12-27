@@ -43,10 +43,11 @@ CLAIM_CUES = _phrases(
 BILL_CUES = _phrases(
     "bill aaya|bill aayi|bill mila|bill received|invoice received|invoice aaya|invoice aayi|payable|udhaar liya|udhar liya|"
     "udhaar par|udhar par|udhaar pe|credit par|credit pe|on credit|to be paid|baaki hai|baki hai|dena hai|dene hain|dena baaki|"
-    "बिल आया|उधार लिया|देना है|देने हैं|देने है|देनी है|बाकी है")
+    "udhaar hai|udhar hai|"
+    "बिल आया|उधार लिया|उधार है|देना बाकी|देना है|देने हैं|देने है|देनी है|बाकी है")
 INVOICE_CUES = _phrases(
     "raise invoice|raise an invoice|invoice bhejo|invoice bheja|invoice bhej|invoice banao|invoice banaya|bill banao|bill banaya|"
-    "invoiced|billed|bill kiya|invoice to|invoice for|receivable|lena hai|lene hain|lena baaki|इनवॉइस भेजो|बिल बनाओ|लेना है")
+    "invoiced|billed|bill kiya|invoice to|invoice for|receivable|lena hai|lene hain|lena baaki|इनवॉइस भेजो|बिल बनाओ|लेना है|लेने हैं|लेना बाकी|लेने बाकी")
 NOTE_CUES = _phrases(
     "note|remind|reminder|remember|yaad|yaad rakhna|yaad dilana|promise|promised|vaada|wada|follow up|followup|bola|kaha|"
     "baat karni|baat karna|call karna|नोट|याद|वादा")

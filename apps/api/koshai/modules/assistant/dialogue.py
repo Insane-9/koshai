@@ -56,9 +56,10 @@ _OPTIONS_SHORT = _any(r"show\s+me", r"list", r"more", r"others?", r"batao", r"ba
 _OPTIONS_HI = _hindi("विकल्प", "ऑप्शन", "बताओ", "बताइए")
 _YES = re.compile(
     r"^\W*(?:yes+|yeah|yep|yup|ya|ok(?:ay)?|sure|confirm(?:ed)?|correct|right|go\s+ahead|do\s+it|post(?:\s+it)?|save(?:\s+it)?|"
+    r"(?:लिख|डाल|सेव|save|likh)\s*(?:कर\s+)?(?:दो|do|दीजिए|dijiye)|"
     r"please(?:\s+do)?|haa*n(?:\s*ji)?|han|haa|ji(?:\s+haa*n)?|sahi(?:\s+hai)?|bilkul|thee?k(?:\s+hai)?|kar\s+do|kardo|"
     r"daal\s+do|post\s+kar\s+do|confirm\s+kar(?:o|\s+do)|हाँ|हां|जी|ठीक है|सही है|कर दो|बिल्कुल)"
-    r"(?:[\s,.!]+(?:yes|please|ji|haa*n|confirm|post|post\s+it|save|save\s+it|do\s+it|kar\s+do|kardo|sure|mira|meera|hai|it|that|go\s+ahead|sahi(?:\s+hai)?|thee?k(?:\s+hai)?|bilkul|kar\s+dijiye|हाँ|हां|जी|कर दो|कर दीजिए|ठीक है|सही है|बिल्कुल|save|सेव))*\W*$",
+    r"(?:[\s,.!]+(?:yes|please|ji|haa*n|confirm|post|post\s+it|save|save\s+it|do\s+it|kar\s+do|kardo|sure|mira|meera|hai|it|that|go\s+ahead|sahi(?:\s+hai)?|thee?k(?:\s+hai)?|bilkul|kar\s+dijiye|हाँ|हां|जी|कर दो|कर दीजिए|ठीक है|सही है|बिल्कुल|(?:लिख|डाल|likh|daal)\s*(?:दो|do|दीजिए|dijiye)|save|सेव))*\W*$",
     re.IGNORECASE)
 _NO = re.compile(
     r"^\W*(?:no+|nope|nah|not\s+now|don'?t(?:\s+(?:post|save|do)(?:\s+it)?)?|nahi+n?|nhi|na|mat\s+karo|galat(?:\s+hai)?|wrong|"
@@ -68,8 +69,8 @@ _SKIP = _any(r"skip(?:\s+it|\s+this)?", r"later", r"baad\s+(?:mein|me)", r"not\s
              r"save\s+(?:it\s+)?as\s+(?:a\s+)?draft", r"finish\s+(?:it\s+)?later")
 _SKIP_HI = _hindi("बाद में", "अभी नहीं")
 _CANCEL = _any(r"cancel(?:\s+(?:it|this|that|karo|kar\s+do))?", r"discard(?:\s+it)?", r"never\s*mind", r"forget\s+(?:it|about\s+it)", r"delete\s+(?:it|this)",
-               r"rehne\s+do", r"chhod(?:o|\s+do)", r"chod(?:o|\s+do)", r"hata\s+do", r"stop", r"abort", r"scrap\s+(?:it|this)")
-_CANCEL_HI = _hindi("रहने दो", "छोड़ो", "छोड़ दो", "रद्द", "हटा दो")
+               r"rehne\s+do", r"chhod(?:o|\s+do)", r"chod(?:o|\s+do)", r"mat\s+(?:save|record|log|post|likh\w*|daal\w*|rakh\w*)(?:\s+kar\w*)?", r"(?:save|record|log|post)\s+mat\s+kar\w*", r"hata\s+do", r"stop", r"abort", r"scrap\s+(?:it|this)")
+_CANCEL_HI = _hindi("रहने दो", "छोड़ो", "छोड़ दो", "रद्द", "हटा दो", r"मत\s+(?:लिख|डाल|रख|सेव|रिकॉर्ड)", r"(?:सेव|रिकॉर्ड)\s+मत")
 _REPEAT = _any(r"repeat(?:\s+(?:it|that))?", r"say\s+(?:it\s+|that\s+)?again", r"what\s+did\s+you\s+(?:say|ask)", r"pardon", r"phir\s+se\s+(?:bolo|batao)",
                r"dobara(?:\s+(?:bolo|batao))?", r"kya\s+(?:bola|kaha|poocha)", r"come\s+again")
 _CORRECT = _any(r"change", r"correct(?:ion)?", r"actually", r"instead", r"wrong", r"galat", r"badlo", r"badal\s+do", r"sorry", r"no", r"nahi+n?",
@@ -117,7 +118,8 @@ _PUSHBACK = _any(
     r"(?:is|was)\s+(?:related|relevant)", r"it'?s\s+(?:related|relevant)", r"not\s+(?:off|out\s+of)[\s-]*topic", r"related\s+to\s+(?:my|our|the)\s+(?:business|company|work|books)",
     r"(?:it'?s|this\s+is|it\s+is|that'?s)\s+(?:for|about)\s+(?:my|our|the)\s+(?:business|company|work|office|client|startup)", r"topic\s+(?:se|ka|mein|me)\s+(?:hi\s+)?hai",
     r"business\s+(?:se|ka|ke)\s+(?:hi\s+)?(?:related|liye|hai)", r"in\s+topic", r"on\s+topic")
-_FOLLOW_UP = re.compile(r"^\W*(?:and|what\s+about|how\s+about|aur|same\s+for|और)\b", re.IGNORECASE)
+_FOLLOW_UP = re.compile(r"^\W*(?:and|what\s+about|how\s+about|aur|same\s+for|और)\b"
+                        r"|^\W*(?:(?:last|this|previous|pichh?l[ea]|iss?)\s+(?:month|week|year|quarter|mahin[ae]|haft[ae]|saal)|(?:पिछले|इस)\s+(?:महीने|हफ्ते|साल))\W*$", re.IGNORECASE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -253,7 +255,7 @@ def _tokens(text: str) -> set[str]:
 
 
 _NOISE = {"account", "bank", "the", "wala", "wali", "wale", "se", "from", "it", "was", "is", "my", "of", "and", "expense", "expenses", "to",
-          "ka", "ki", "ke", "mein", "me", "for", "hai", "tha", "thi", "one"}
+          "ka", "ki", "ke", "mein", "me", "for", "hai", "tha", "thi", "one", "on", "in", "at", "please"}
 
 
 # "the second one please" picks an option; "delete my last entry" does not.
@@ -305,7 +307,7 @@ def _pick(field_name: str, found: list[Account]) -> Reply | None:
     return None
 
 
-_DENIED = re.compile(r"(?:(?<!\w)(?:not|no|except)\s+(?:from\s+|the\s+)?[^\s,.]+(?:\s+card)?|[^\s,.।]+\s+(?:card\s+)?(?:se\s+|mein\s+|से\s+|में\s+)?(?:nahi+n?(?!\w)|नहीं))", re.IGNORECASE)
+_DENIED = re.compile(r"(?:(?<!\w)(?:not|no|except)\s+(?:from\s+|the\s+)?[^\s,.]+(?:\s+card)?|[^\s,.।]+\s+(?:(?:card|bank|account)\s+)?(?:se\s+|mein\s+|से\s+|में\s+)?(?:nahi+n?(?!\w)|नहीं))", re.IGNORECASE)
 
 
 def _without_denied(text: str) -> str:
@@ -392,6 +394,9 @@ _WRITE_HI = _hindi("लिख", "नाम", "कर दो", "रखो", "र�
 _NOT_THIS = re.compile(r"(?<!\w)(?:not|nahi+n?|nhi)(?!\w)|नहीं", re.IGNORECASE)
 
 
+_SWAP = re.compile(r"^\W*([^\W\d_][^\s,]*)\s+(?:nahi+n?|nhi|नहीं)[\s,]+([^\W\d_][^\s,]*(?:\s+[^\W\d_][^\s,]*)?)\W*$", re.IGNORECASE)
+
+
 def new_party(text: str, current: str | None, kind: str = "expense") -> str | None:
     """"Rajesh ko nahi, travel agent ko", "write it to Anita": the name that should be there instead."""
     if not (_NOT_THIS.search(text) or _WRITE.search(text) or _WRITE_HI.search(text)):
@@ -399,6 +404,8 @@ def new_party(text: str, current: str | None, kind: str = "expense") -> str | No
     marks = [m.start() for m in re.finditer(r"(?<!\w)(?:ko|se|को|से)(?!\w)", text, re.IGNORECASE)]
     names = [(at, name) for at in marks if (name := nlu._name_before(text, at))]
     names += [(m.end(), name) for m in re.finditer(r"\b(?:to|from)\s+", text, re.IGNORECASE) if (name := nlu._name_after(text, m.end()))]
+    if (swap := _SWAP.match(text)) and all(nlu._is_name(w) for part in swap.groups() for w in part.split()) and current and fold(swap[1]) in fold(current):
+        return swap[2]
     names += [(m.end(), name) for m in nlu._NAMED.finditer(text) if (name := nlu._name_after(text, m.end()))]
     old = fold(current or "")
     fresh = [(at, name) for at, name in sorted(names) if fold(name) not in old]
@@ -407,12 +414,17 @@ def new_party(text: str, current: str | None, kind: str = "expense") -> str | No
     return (after or [name for _, name in fresh] or [None])[0]
 
 
+def pays_from(kind: str, ctx: WorkspaceContext) -> list[Account]:
+    """Where the money can come from. Money cannot arrive on a credit card."""
+    return [a for a in ctx.payment_accounts if a.is_cash or kind not in ("income", "transfer")]
+
+
 def also_said(text: str, missing: set[str], kind: str, ctx: WorkspaceContext, *, has_party: bool) -> dict[str, str]:
     """Other details of the open entry that the same words give: only ones it still lacks, and only clear ones."""
     out: dict[str, str] = {}
     low = fold(text)
     if "payment_account" in missing:
-        said = [m.account for m in nlu._payment_mentions(low, ctx) if m.account is not None and m.confidence >= 0.8]
+        said = [m.account for m in nlu._payment_mentions(low, ctx) if m.account in pays_from(kind, ctx) and m.confidence >= 0.8]
         if len(said) == 1:
             out["payment_account"] = str(said[0].id)
     if "category_account" in missing:
@@ -463,7 +475,7 @@ def read_change(text: str, kind: str, ctx: WorkspaceContext, *, explicit_only: b
             if found:
                 return Reply("change", "counterparty", found[1].strip(" .!,"))
             continue
-        options = [_account_option(a) for a in (ctx.payment_accounts if target == "payment_account" else ctx.category_accounts(kind))]
+        options = [_account_option(a) for a in (pays_from(kind, ctx) if target == "payment_account" else ctx.category_accounts(kind))]
         hit = match_answer(text, target, options, [], kind, ctx)
         if hit is not None and hit.act == "answer":
             return Reply("change", target, hit.value)
@@ -519,6 +531,8 @@ def interpret(text: str, asked: str, options: list[dict[str, Any]], offered: lis
 _REMIND = re.compile(r"(?<!\w)(?:remind\s+(?:me|us)(?:\s+again)?|(?:set|add|create|put|keep|make)\s+(?:me\s+)?(?:a\s+|the\s+)?reminder|reminder\s+(?:set|laga|daal)\w*(?:\s+(?:karo|kar\s+do|do|dena))?|"
                      r"reminder\s+(?=for|to|in|at|about|after)|ask\s+me\s+(?:again|later))(?!\w)", re.IGNORECASE)
 _REMIND_HI = re.compile(r"(?<!\w)(?:mujhe\s+)?yaad\s+(?:dil[aw]\w*|kar[wv]?a\w*)(?:\s+(?:dena|do|dijiye|dijiyega))?(?!\w)|(?:मुझे\s+)?याद\s+(?:दिला|करा)\S*(?:\s+(?:देना|दो|दीजिए))?", re.IGNORECASE)
+# "Kal Ramesh ko 5000 dene ka reminder lagao": everything before the word is what to remind about, not an entry.
+_REMIND_LAST = re.compile(r"\s+(?:ka|ki|ke\s+liye|का|की|के\s+(?:लिए|लिये))\s+(?:ek\s+|एक\s+)?(?:reminder|रिमाइंडर)\s+(?:set|laga|daal|bana|rakh|kar|सेट|लगा|डाल|बना|रख|कर)\S*(?:\s+(?:karo|kar|do|dena|dijiye|कर\S*|दो|देना|दीजिए))*\W*$", re.IGNORECASE)
 _LATER_DOC = re.compile(r"\b(?:(?:upload|attach|add|send|share|give|provide)\w*\b.{0,40}\b(?:invoice|bill|receipt|serial\s+number)\b.{0,20}\b(?:later|baad\s+me(?:in)?|afterwards|tomorrow|kal)|"
                         r"(?:invoice|bill|receipt|rasee?d|serial\s+number)\b.{0,20}\b(?:later|baad\s+me(?:in)?|kal)\b.{0,20}\b(?:upload|attach|add|send|dunga|dungi|doonga|doongi|de\s+dunga|karunga|karungi))\b", re.IGNORECASE)
 _MY_REMINDERS = re.compile(r"^\W*(?:(?:what|show|list|any|which|see|open|tell\s+me|do\s+i\s+have|mere|mera)\b.*\breminders?\b.*|reminders?\s*(?:dikhao|batao)?)\W*$"
@@ -582,7 +596,7 @@ def drops_reminder(text: str) -> bool:
 
 def split_reminder(text: str, *, in_entry: bool) -> tuple[str, str] | None:
     """"log it for now, remind me to upload the invoice later" -> ("log it for now", "to upload the invoice later")."""
-    if found := _REMIND.search(text):
+    if (found := _REMIND.search(text)) and not _REMIND_LAST.search(text):
         before, said = _JOIN.sub("", text[:found.start()]).strip(), text[found.end():].strip()
         if _ONLY_WORDS.match(before):
             before = ""
@@ -591,10 +605,10 @@ def split_reminder(text: str, *, in_entry: bool) -> tuple[str, str] | None:
             if timed.at and len(when.without(before, timed.spans).split()) <= 1:  # "tomorrow morning remind me to ..."
                 return "", f"{said} {before}"
         return before, said
-    marker = _REMIND_HI.search(text) or _LATER_DOC.search(text)
+    marker = _REMIND_HI.search(text) or _REMIND_LAST.search(text) or _LATER_DOC.search(text)
     if marker is None:
         return None
-    spoken = _REMIND_HI.search(text)
+    spoken = _REMIND_HI.search(text) or _REMIND_LAST.search(text)
     if spoken is None and not (in_entry or re.search(r"\d|lakh|hazaar|thousand|crore", text, re.IGNORECASE)):
         return None                                            # "send the invoice later" on its own is not addressed to Mira
     clauses = re.split(r"(?<=[,;।.])\s+", text)
@@ -606,7 +620,7 @@ def split_reminder(text: str, *, in_entry: bool) -> tuple[str, str] | None:
     before, said = " ".join(clauses[:index]), " ".join(clauses[index:])
     if not before and (cut := re.search(r"\s+(?:aur|and|but|par|lekin)\s+", said, re.IGNORECASE)) and len(said[:cut.start()].split()) >= 3:
         before, said = said[:cut.start()], said[cut.end():]
-    said = _REMIND_HI.sub(" ", said)
+    said = _REMIND_LAST.sub(" ", _REMIND_HI.sub(" ", said))
     if spoken is not None and not before and is_dont_know(said):
         return "", ""
     return _JOIN.sub("", before).strip(), " ".join(said.split())
@@ -630,11 +644,30 @@ _UNDO_IT = re.compile(r"^\W*(?:(?:please|haa*n|nahi+n?|arre|हाँ|नही�
                       r"|(?:delete|remove|undo|cancel)\s+(?:it|that|this)(?:\s+entry)?)(?:\s+(?:kar\w*|do|dena|please|कर\S*|दो|देना))*\W*$", re.IGNORECASE)
 
 
+_DO_NOT = re.compile(r"\b(?:mat|don'?t|do\s+not|never)\b|(?<![\u0900-\u097f])मत(?![\u0900-\u097f])", re.IGNORECASE)
+_WRONG = re.compile(r"\b(?:galti|ghalti|galat|ghalat|mistake|wrong|incorrect|not\s+right)\b|गलती|गलत|ग़लत", re.IGNORECASE)
+_MONEY_BACK = re.compile(r"\b(?:returned|refund(?:ed)?|(?:gave|paid|sent|given)\s+(?:me\s+|us\s+)?(?:it\s+)?back|(?:wapas|vapas|waapas|vaapas|wapis)(?!\s+(?:kar(?:ega|egi|enge|na)|dega|degi|denge|aayega|milega))|lauta(?:ya|ye|yi|\s+di\w+))\b"
+                         r"|वापस(?!\s+(?:करेग|करेंग|देग|देंग|आएग|मिलेग|करना))|लौटा(?!एग|ना)", re.IGNORECASE)
+
+
+def corrects_saved(text: str) -> bool:
+    """"Isme galti hai, 22000 tha", said when nothing is open: about the entry just saved, never a second one."""
+    return bool(_WRONG.search(text)) and len(text.split()) <= 16
+
+
+def money_back(text: str, ctx: WorkspaceContext, open_amount: int | None) -> bool:
+    """"He returned 500 in cash" is money of its own, not a new amount for the open entry."""
+    amount = numbers.parse_amount(normalise_text(text), today=ctx.today)
+    return bool(_MONEY_BACK.search(text)) and not is_question(text) and amount.minor is not None and amount.minor != open_amount
+
+
 _PUT_DOWN = re.compile(r"(?:\b(?:account|entry|hisaab|note|log|record|save)|अकाउंट|हिसाब|नोट|सेव)\s+(?:kar(?:ke|o)?|कर(?:के|ो)?|mein|में)\s*(?:(?:rakh|daal|likh|रख|डाल|लिख)\w*\s*)?(?:do|dijiye|lo|दो|दीजिए|लो)(?!\w)", re.IGNORECASE)
 
 
 def save_it(text: str) -> bool:
     """"Isko save karo": a request about an entry, wherever it is."""
+    if _NOT_THIS.search(text) or _DO_NOT.search(text):
+        return False
     return is_log_it(text) or (len(text.split()) <= 12 and bool(_PUT_DOWN.search(text)) and not re.search(r"\d|नहीं|\bnahi", text)) or (points_back(text) and len(text.split()) <= 5 and bool(_COMMAND.search(text)))
 
 

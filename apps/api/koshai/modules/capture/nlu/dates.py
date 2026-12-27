@@ -68,8 +68,8 @@ _PAST = frozenset(
     "था थी थे किया दिया दिए लिया गया गई हुआ हुई मिला मिले आया आए भेजा खरीदा बेचा भरा चुकाया निकाला".split())
 _FUTURE = frozenset(
     "will shall due karunga karungi karenge karega karegi karna karni dena denge dunga dungi doonga hoga hogi "
-    "aayega aayegi milega milenge jayega bhejunga bharna chukana tak baad "
-    "करूंगा करूँगा करेंगे करेगा करना देना देंगे दूंगा दूँगा होगा होगी आएगा मिलेगा तक बाद".split())
+    "aayega aayegi milega milenge jayega bhejunga bharna chukana tak baad dene deni "
+    "करूंगा करूँगा करेंगे करेगा करना देना देने देनी देंगे दूंगा दूँगा होगा होगी आएगा मिलेगा तक बाद".split())
 
 _TODAY = frozenset("today aaj aj आज".split())
 _YESTERDAY = frozenset({"yesterday"})
@@ -90,6 +90,9 @@ _MONTH_DAY = re.compile(
     rf"(?:[\s,]+(\d{{4}})(?![\d,.]))?")
 _TARIKH_RE = re.compile(rf"(?<![\d{_W}])(?:(\d{{1,2}})(?:st|nd|rd|th)?|([{_W}]+))\s+{_TARIKH}(?![{_W}])")
 _ORDINAL = re.compile(rf"(?<![\d{_W}])(?:on\s+(?:the\s+)?)?(\d{{1,2}})(?:st|nd|rd|th)(?![{_W}])(?:\s+ko(?![{_W}]))?")
+# "Paid the same last month". "Last month's rent" and "pichle mahine ka kiraya" only say what was paid for.
+_LAST_PERIOD = re.compile(rf"(?<![{_W}])(?<!for )(?<!of ){_LAST}\s+(?:(month|mahin[ae]|mahiney|महीने|महीना)|(week|hafte?a?|हफ्ते|हफ़्ते|सप्ताह)|(year|saal|साल))"
+                          rf"(?![{_W}'’])(?!\s+(?:ka|ki|ke|का|की|के)(?![{_W}]))")
 _AGO = re.compile(rf"(?<![\d{_W}])(?:(\d{{1,3}})|([{_W}]+))\s+(?:days?|din|दिन)\s+(ago|back|pehle|pahle|pehele|पहले|baad|later|बाद)(?![{_W}])")
 _DAY_BEFORE = re.compile(r"day\s+before\s+yesterday")
 _DAY_AFTER = re.compile(r"day\s+after\s+tomorrow")
@@ -196,6 +199,14 @@ def find_dates(text: str, *, today: date | None = None) -> list[DateMatch]:
             continue
         forward = fold(m[3]) in ("baad", "later", "बाद")
         add(m, today + timedelta(days=count if forward else -count), 0.93)
+    for m in _LAST_PERIOD.finditer(low):
+        if m[2]:
+            add(m, today - timedelta(days=7), 0.7, "day_assumed")
+            continue
+        year, month = (today.year - 1, today.month) if m[3] or today.month == 1 else (today.year, today.month - 1)
+        if m[1] and today.month == 1:
+            month = 12
+        add(m, date(year, month, min(today.day, calendar.monthrange(year, month)[1])), 0.7, "day_assumed")
     for m in _DAY_BEFORE.finditer(low):
         add(m, today - timedelta(days=2), 0.97)
     for m in _DAY_AFTER.finditer(low):

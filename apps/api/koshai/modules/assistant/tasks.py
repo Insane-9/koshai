@@ -44,7 +44,7 @@ if TYPE_CHECKING:
 
 log = structlog.get_logger("assistant.tasks")
 PICK_TIMEOUT_SECONDS = 8.0
-OPTIONS_SHOWN = 8
+OPTIONS_SHOWN = 24
 SPOKEN_OPTIONS = 4
 _CHANGE = re.compile(r"\b(?:change|make\s+it|actually|instead|not|sorry|badal\w*|galat|should\s+be|update)\b", re.IGNORECASE)
 

@@ -59,15 +59,15 @@ _IN = [
     r"business|company|companies|llp|opc|pvt|private\s+limited|startup|firm|proprietor\w*|partnership|director|"
     r"shareholders?|shares?|esops?|valuation|fundrais\w*|funding|investors?|angel|seed|series\s+[a-d]|term\s+sheet|"
     r"convertible|contracts?|agreements?|nda|mou|vendor\s+agreement|lease|rent|insurance|kosh|koshai|approvals?|workflows?|"
-    r"reports?|dashboard|capture|draft|entity|entities|department|cost\s+center",
+    r"reports?|dashboard|capture|draft|entity|entities|department|cost\s+center|kiray[ae]|dukaan|dukan",
     # Devanagari
     r"पैसे|पैसा|रुपये|रुपए|लाख|करोड़|खर्च|खर्चा|आमदनी|कमाई|मुनाफा|नुकसान|बिक्री|बैंक|हिसाब|खाता|बिल|भुगतान|वेतन|तनख्वाह|"
-    r"कर|जीएसटी|टीडीएस|उधार|कर्ज|ब्याज|कंपनी|व्यापार|कर्मचारी",
+    r"कर|जीएसटी|टीडीएस|उधार|कर्ज|किराया|किराये|किराए|दुकान|ग्राहक|सप्लायर|ब्याज|कंपनी|व्यापार|कर्मचारी",
 ]
 _OUT = [
     r"weather|mausam|temperature\s+(?:today|outside)|rain(?:ing)?\s+today|cricket|ipl|world\s+cup|football|match\s+score|"
     r"movies?|films?|web\s*series|netflix|songs?|gaana|gane|lyrics|music|singer|actor|actress|celebrit\w*|bollywood|"
-    r"recipes?|cook(?:ing)?|khana\s+banana|jokes?|chutkula|poems?|poetry|kavita|shayari|stor(?:y|ies)\s+(?:for|about)|"
+    r"recipes?|cook(?:ing)?|khana\s+banana|jokes?|chutkula|poems?|poetry|kavita\s+(?:suna\w*|likh\w*|bol\w*)|shayari|stor(?:y|ies)\s+(?:for|about)|"
     r"kahani|fairy\s+tale|horoscope|rashifal|astrology|zodiac|kundli|religio\w*|god|bhagwan|politic\w*|elections?|"
     r"prime\s+minister|president\s+of|dating|girlfriend|boyfriend|crush|love\s+letter|relationship\s+advice|"
     r"video\s+games?|gaming|pubg|homework|essay\s+on|physics|chemistry|biology|photosynthesis|capital\s+of|"

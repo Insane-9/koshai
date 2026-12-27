@@ -15,6 +15,12 @@ _P: dict[str, tuple[str, str]] = {
     "undo_posted": ("I can't delete an entry that is already in your books, and neither can anyone else. To cancel it, open it in Journal and press Reverse entry: "
                     "that posts the opposite entry, so both stay on record.",
                     "Jo entry books mein aa chuki hai use delete nahi kiya ja sakta. Journal mein us entry ko kholkar Reverse entry dabaiye: ulti entry ban jayegi aur dono record mein rahenge."),
+    "fix_posted": ("That entry is already in your books, so it can't be changed, and I haven't added a second one. Open it in Journal and press Reverse entry, "
+                   "then tell me the right one and I'll write it down.",
+                   "Woh entry books mein aa chuki hai, isliye badli nahi ja sakti, aur maine doosri entry nahi banayi. Journal mein use kholkar Reverse entry dabaiye, "
+                   "phir mujhe sahi entry bataiye, main likh dungi."),
+    "fix_waiting": ("That entry has already gone for approval, so I can't change it, and I haven't added a second one. Ask for it to be rejected, then tell me the right one.",
+                    "Woh entry approval ke liye ja chuki hai, isliye main use badal nahi sakti, aur maine doosri entry nahi banayi. Use reject karwaiye, phir mujhe sahi entry bataiye."),
     "salary_advance": ("A salary advance is recovered from later payslips, so it isn't booked as an expense. "
                        "Open Claims & advances, press New advance and choose the employee: payroll will then take it back each month.",
                        "Salary advance baad ki payslips se vaapas katta hai, isliye ise kharche mein nahi daalte. "

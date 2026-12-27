@@ -42,7 +42,7 @@ _SYSTEM = (
     "- kind \"about_chat\": it asks what was said, done or saved in this chat. text = Mira's short, friendly answer, in the owner's language and script, only from the chat. "
     "Say an entry was saved only if Mira said so.\n"
     "- A question about totals, spending, income, balances, dues, tax or law is NOT about the chat, even if the chat mentions a figure: the books answer it. "
-    "What was paid to or received from a person may be told from the chat: start with \"In this chat\" (\"Is chat mein\"). For the rest use \"complete\", or \"needs_chat\" if a word in it needs the chat.\n"
+    "The same for how much was paid to or received from a person. Use \"complete\", or \"needs_chat\" if a word in it needs the chat.\n"
     "- When the owner asks for another entry like an earlier one, write it all out: who, how much, what for and from which account.\n"
     "- kind \"complete\": it is clear without the chat, or it is about something new. text = \"\".\n"
     "He, she, him, usko and the like mean the person spoken of most recently. "
@@ -56,6 +56,8 @@ _SYSTEM = (
     "kisko paise diye the? -> about_chat: Aapne Sunita ko 800 diye the, cleaning ke liye.\n"
     "same for Dev, 500 -> needs_chat: Dev ko 500 diye cash, cleaning ke liye\n"
     "how much did I spend on cleaning this month? -> complete\n"
+    "usse total kitna mila? -> needs_chat: Sunita se total kitna mila?\n"
+    "aur parso GST bhi (just after a reminder was set) -> needs_chat: parso GST bharne ka yaad dilana\n"
     "remind me to call her tomorrow -> needs_chat: remind me to call Sunita tomorrow\n"
     "paid Dev 90 for tea -> complete")
 
@@ -157,6 +159,8 @@ async def read(ai: AIGateway, text: str, turns: list[dict[str, Any]]) -> Recalle
         log.info("assistant.recall_skipped", reason=getattr(exc, "code", None) or type(exc).__name__)
         return None
     said = " ".join(out.text.rpartition("->")[2].split())       # it sometimes shows "before -> after"
+    if not dialogue.is_question(text):          # nor does a statement become a question: "..., wahi wahi?"
+        said = re.sub(r"(?:[\s,]+(?:wahi|वही))*[\s,?]*$", "", said)
     if out.kind == "complete" or not said or guard.scan(said) or not faithful(said, text, chat):
         return None
     if out.kind == "about_chat" and _BOOKS.search(text) and not _CHAT_WORDS.search(text):

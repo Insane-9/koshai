@@ -7,11 +7,14 @@ when Sarvam is slow or switched off. The second part checks what is taken from t
 from __future__ import annotations
 
 import struct
+from datetime import date
 
 import pytest
 
 from koshai.ai.audio import probe_duration, steady_clock
 from koshai.ai.gateway import AIUnavailable
+from koshai.core.clock import today_ist
+from koshai.modules.capture.nlu.dates import parse_date
 from tests.assistant.conftest import Chat
 
 
@@ -197,3 +200,132 @@ async def test_totals_come_from_the_books_not_from_the_chat(world, fake_ai):
     fake_ai.chat_output = {"kind": "about_chat", "text": "Aapne ₹5,000 kharch kiye."}
     r = await mira("aur petrol par kitna kharcha hua")
     assert r["reply"] != "Aapne ₹5,000 kharch kiye." and r["answer"] is not None
+
+
+# -- Found by replaying longer conversations ------------------------------------------------------
+
+
+@pytest.mark.parametrize("no", ["Isko mat record karo", "isko save mat karo", "इसे मत लिखो"])
+async def test_do_not_save_never_saves(world, no):
+    mira, _ = await _talk(world, "Paid 1200 to Uber for taxi, cash")
+    assert (await mira(no))["kind"] != "done" and _saved(world, mira.actor) == 0
+
+
+async def test_put_it_in_another_account_is_a_change_first(world):
+    mira, draft = await _talk(world, "Ramesh ko 5000 diye petrol ke liye, bank se")
+    assert "Bank" in draft["fields"]["payment_account"]["name"]
+    r = await mira("Isko cash mein daal do")
+    assert r["kind"] == "confirm" and "Cash" in r["draft"]["fields"]["payment_account"]["name"] and _saved(world, mira.actor) == 0
+    assert (await mira("हाँ, लिख दो"))["kind"] == "done"
+
+
+@pytest.mark.parametrize("wrong", ["isme galti hai, 22000 tha", "that was wrong, it was 22000", "ये गलत है, 22000 था"])
+async def test_a_mistake_in_a_saved_entry_is_not_a_second_entry(world, wrong):
+    mira, _ = await _talk(world, "Paid 20000 for rent, bank", "yes")
+    assert mira.last["kind"] == "done", mira.last["reply"]
+    r = await mira(wrong)
+    assert r["draft"] is None and "Reverse entry" in r["reply"] and _saved(world, mira.actor) == 1
+
+
+async def test_money_that_came_back_is_its_own_entry(world):
+    mira, first = await _talk(world, "paid 3000 to Anil for petrol, bank")
+    r = await mira("actually he returned 500 in cash")
+    assert r["draft"]["id"] != first["id"] and r["draft"]["fields"]["amount_minor"] == 50_000
+    kept = world.sql("SELECT amount_minor FROM capture_drafts WHERE id = %s", (first["id"],))
+    assert kept[0][0] == 300_000
+
+
+async def test_what_was_paid_to_someone_comes_from_the_saved_entries(world):
+    mira, _ = await _talk(world, "Anil ko 3000 cash diya petrol ke liye", "haan", "Anil ko 1500 cash diya petrol ke liye", "haan", "Suresh ko 900 cash diya petrol ke liye", "haan")
+    assert _saved(world, mira.actor) == 3
+    assert "₹4,500" in (await mira("what did I pay Anil?"))["reply"]
+    assert "₹4,500" in (await mira("अनिल को कुल कितना दिया?"))["reply"]
+    assert "₹900" in (await mira("Suresh ko is mahine kitna diya?"))["reply"]
+    last = (await mira("how much did I pay Anil last month?"))["reply"]
+    assert "no saved entry" in last and "₹" not in last
+    other = Chat(await world.founder("Bravo"))       # another workspace sees none of it
+    assert "4,500" not in (await other("what did I pay Anil?"))["reply"]
+
+
+async def test_a_reversed_entry_is_not_counted(world):
+    mira, _ = await _talk(world, "Anil ko 3000 cash diya petrol ke liye", "haan")
+    [(entry,)] = world.sql("SELECT id FROM journal_entries WHERE org_id = %s", (mira.actor.org_id,))
+    r = await mira.actor.post(f"/ledger/journals/{entry}/reverse", json={"reason": "Wrong amount", "on": today_ist().isoformat()})
+    assert r.status_code < 300, r.text
+    assert "3,000" not in (await mira("what did I pay Anil?"))["reply"]
+
+
+@pytest.mark.parametrize("text", ["Kal 10 baje Ramesh ko 5000 dene ka reminder lagao", "कल 10 बजे रमेश को 5000 देने का रिमाइंडर लगा दो"])
+async def test_a_reminder_said_last_makes_no_entry(world, text):
+    mira, _ = await _talk(world, text)
+    assert mira.last["kind"] == "reminder" and "5000" in mira.last["reply"].replace(",", ""), mira.last["reply"]
+    assert world.sql("SELECT count(*) FROM capture_drafts WHERE org_id = %s", (mira.actor.org_id,))[0][0] == 0
+
+
+async def test_money_cannot_arrive_on_a_credit_card(world):
+    mira, _ = await _talk(world, "Received 20000 from Amit")
+    r = await mira("put it on my credit card please")
+    assert r["draft"]["fields"]["amount_minor"] == 2_000_000 and not r["draft"]["fields"]["payment_account"]
+
+
+async def test_an_off_topic_question_is_forgotten_once_work_goes_on(world, fake_ai):
+    mira, _ = await _talk(world, "Paid 500 for petrol", "what is the weather today?", "cash", "yes")
+    assert mira.last["kind"] == "done", mira.last["reply"]
+    r = await mira("paid 200 for petrol, cash")
+    assert r["kind"] == "confirm" and r["draft"]["fields"]["amount_minor"] == 20_000
+
+
+async def test_one_name_for_another(world):
+    mira, _ = await _talk(world, "Paid 800 to Rajesh for petrol, cash")
+    assert (await mira("Rajesh nahi Suresh"))["draft"]["fields"]["counterparty"] == "Suresh"
+    mira, _ = await _talk(world, "Paid 1000 for petrol")
+    assert "Cash" in (await mira("HDFC Bank se nahi, cash se"))["draft"]["fields"]["payment_account"]["name"]
+
+
+@pytest.mark.parametrize(("text", "kind"), [("राजेश से 10000 लेना बाकी है", "invoice"), ("सुरेश का 5000 उधार है", "bill")])
+async def test_owed_is_not_paid(world, text, kind):
+    assert (await _talk(world, text))[1]["kind"] == kind
+
+
+async def test_the_shop_is_not_a_person(world):
+    _, draft = await _talk(world, "दुकान का किराया 12000 दिया कैश से")
+    assert draft["fields"]["counterparty"] is None and draft["fields"]["amount_minor"] == 1_200_000
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    ("paid 500 last month", date(2026, 2, 28)), ("पिछले महीने 500 दिया", date(2026, 2, 28)), ("pichle hafte 500 diya", date(2026, 3, 24)),
+    ("paid 500 today for last month's rent", date(2026, 3, 31)), ("pichle mahine ka kiraya 500 diya", None), ("paid 500 rent for last month", None),
+])
+def test_last_month_is_a_date_only_when_it_says_when(text, expected):
+    found = parse_date(text, today=date(2026, 3, 31))
+    assert (found.value if found.explicit else None) == expected
+
+
+def test_last_year_from_a_leap_day():
+    assert parse_date("paid 500 last year", today=date(2028, 2, 29)).value == date(2027, 2, 28)
+    assert parse_date("paid 500 last month", today=date(2027, 1, 15)).value == date(2026, 12, 15)
+
+
+async def test_a_draft_is_not_money_paid(world):
+    mira, _ = await _talk(world, "paid 3000 to Anil", "bank", "later")
+    r = (await mira("what did I pay Anil?"))["reply"]
+    assert "no saved entry for Anil" in r and "1 draft" in r
+
+
+async def test_the_same_again_last_month_is_an_entry_not_a_question(world, fake_ai):
+    mira, _ = await _talk(world, "दुकान का किराया 12000 दिया कैश से", "हाँ")
+    fake_ai.chat_output = {"kind": "needs_chat", "text": "पिछले महीने भी ₹12,000 का दुकान का किराया कैश से दिया था, wahi wahi?"}
+    r = await mira("पिछले महीने भी यही दिया था")
+    fields = r["draft"]["fields"]
+    assert r["kind"] == "confirm" and fields["amount_minor"] == 1_200_000 and fields["entry_date"][:7] < today_ist().isoformat()[:7]
+
+
+@pytest.mark.parametrize("text", ["usne 200 wapas kiye", "उसने 200 वापस किए", "Kavita ne 200 lauta diye"])
+async def test_money_given_back_comes_in(world, text):
+    mira, _ = await _talk(world, "Kavita ko 2500 diye petrol ke liye, cash", text)
+    assert mira.last["draft"]["kind"] == "income" and mira.last["draft"]["fields"]["amount_minor"] == 20_000
+
+
+async def test_rent_in_hindi_is_business(world):
+    mira, _ = await _talk(world, "दुकान का किराया 12000 दिया कैश से", "हाँ", "किराया कितना हुआ?")
+    assert "₹12,000" in mira.last["reply"], mira.last["reply"]

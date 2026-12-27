@@ -35,13 +35,14 @@ from pydantic import ValidationError
 
 from koshai.ai import cache, models
 from koshai.ai.gateway import AIError, Question, wrap_untrusted
+from koshai.ai.spend import SWITCHED_OFF
 from koshai.ai.usage import Usage, collect_usage
 from koshai.core.container import Container
 from koshai.core.db import J, Tx
 from koshai.core.deps import Principal
 from koshai.core.errors import AppError, Conflict, NotFound
 from koshai.core.money import format_inr
-from koshai.modules.assistant import dialogue, history, recall, tasks, topic, understand
+from koshai.modules.assistant import dialogue, history, people, recall, tasks, topic, understand
 from koshai.modules.assistant.caller import Caller
 from koshai.modules.assistant.phrases import field_name, join, question, say, thing
 from koshai.modules.capture import ingest, languages, readback, readback_words
@@ -422,6 +423,11 @@ async def _in_entry(t: Turn, row: dict[str, Any]) -> bool:
     if dialogue.wants_earlier(t.text) and await _go_back(t):
         return True
     another = dialogue.starts_new_entry(t.text, asked or "confirm", t.ctx, open_amount=draft["fields"]["amount_minor"]) and offer != "change"
+    if dialogue.money_back(t.text, t.ctx, draft["fields"]["amount_minor"]):
+        await _recall(t)        # "he returned 500": who is in the chat
+        _clear_draft(state)
+        await _log(t, prefix=t.say("parked_new"))
+        return True
     if not yes and not no and not steer and not dialogue.save_it(t.text) and not (clar and dialogue.wants_options(t.text)) \
             and await _in_context(t, draft, new_entry=another):
         return True
@@ -505,10 +511,16 @@ async def _go_back(t: Turn) -> bool:
     return True
 
 
+def _names_account(t: Turn, draft: dict[str, Any]) -> bool:
+    """"Isko cash mein daal do" is about the account, even when it sounds like "save it": read it back again."""
+    low = nlu.fold(t.text)
+    return bool(nlu._payment_mentions(low, t.ctx) or nlu._lexicon_hits(low, draft["kind"], t.ctx) or dialogue.names_account(t.text, t.ctx.category_accounts(draft["kind"])))
+
+
 async def _at_confirm(t: Turn, row: dict[str, Any], draft: dict[str, Any], *, yes: bool, no: bool) -> bool:
     """Everything is known: waiting for yes, or for what to change."""
     state = t.state
-    if state["offer"] == "confirm" and (yes or dialogue.save_it(t.text)):
+    if state["offer"] == "confirm" and (yes or (dialogue.save_it(t.text) and not _names_account(t, draft))):
         await _confirm(t, row)
         return True
     changing = state["offer"] == "change"
@@ -540,7 +552,7 @@ async def _at_confirm(t: Turn, row: dict[str, Any], draft: dict[str, Any], *, ye
             return True
     else:
         return False
-    for target, accounts in (("category_account", t.ctx.category_accounts(draft["kind"])), ("payment_account", t.ctx.payment_accounts)):
+    for target, accounts in (("category_account", t.ctx.category_accounts(draft["kind"])), ("payment_account", dialogue.pays_from(draft["kind"], t.ctx))):
         if target == "payment_account" and draft["kind"] in ("bill", "invoice", "claim", "transfer"):
             continue
         account = dialogue.names_account(t.text, accounts)
@@ -1120,6 +1132,12 @@ def _instruction(text: str) -> capture_guard.Finding | None:
     return None
 
 
+def _appealing(t: Turn) -> bool:
+    """Something was just called off topic and this is about that. Anything else is a fresh message."""
+    pending = t.state["topic"]
+    return pending is not None and (pending["stage"] == "explain" or dialogue.is_pushback(t.text))
+
+
 async def _route(t: Turn) -> None:
     refusal = guard.screen(t.text)
     order = _instruction(t.text) if refusal is None else None
@@ -1158,7 +1176,9 @@ async def _route(t: Turn) -> None:
     if refusal is None and t.choice is None and row is None and not t.state["remind"] and not t.state["followup"]:
         if await _move_reminder(t):
             return
-        if t.state["topic"] is None and await _recall(t):
+        if t.state["last_entry"] and dialogue.corrects_saved(t.text) and not dialogue.is_question(t.text) and await _fix_saved(t):
+            return
+        if not _appealing(t) and (await _person(t) or await _recall(t) or (t.complete and await _person(t))):
             return
     if refusal is None and t.choice is None:
         if t.state["remind"] and await _reminder_time(t, row):
@@ -1175,10 +1195,11 @@ async def _route(t: Turn) -> None:
         return
     listing = refusal is None and (dialogue.asks_reminders(t.text) or dialogue.asks_about_reminder(t.text))
     undo = refusal is None and (dialogue.asks_undo(t.text) or (row is None and bool(t.state["last_entry"]) and dialogue.undo_it(t.text)))
-    if refusal is None and not listing and not undo and row is None and t.state["topic"] is None and await tasks.start(t):
+    if refusal is None and not listing and not undo and row is None and not _appealing(t) and await tasks.start(t):
         return
     advance = refusal is None and row is None and dialogue.gives_salary_advance(t.text)
     if refusal is None and not listing and not undo and row is not None and await _in_entry(t, row):
+        t.state["topic"] = None     # back at work: what was off topic is over
         return
 
     if refusal is not None:  # evasion, backdating, fake documents, certificates: refused with lawful alternatives
@@ -1202,6 +1223,32 @@ async def _route(t: Turn) -> None:
         back = t.say("back_to", question=t.reply)
         t.respond(kind, f"{reply}\n\n{back}", speech=f"{speech or _spoken(reply)} {t.say('back_to', question=t.speech or t.reply)}")
         t.answer = answer
+
+
+async def _fix_saved(t: Turn) -> bool:
+    """"Isme galti hai, 22000 tha", after the entry was saved. A second entry would count the money twice."""
+    async with capture.scope(t.c, t.p) as tx:
+        try:
+            row = await capture.get_draft(tx, t.p, uuid.UUID(t.state["last_entry"]))
+        except NotFound:
+            return False
+    status = row["effective_status"]
+    if status not in ("confirmed", "posted"):
+        return False
+    t.respond("help", t.say("fix_posted" if status == "posted" else "fix_waiting"))
+    return True
+
+
+async def _person(t: Turn) -> bool:
+    """"What did I pay Anil?": from the saved entries."""
+    if not people.asks(t.text):
+        return False
+    async with capture.scope(t.c, t.p) as tx:
+        found = await people.find(tx, t.p, t.text)
+    if found is None:
+        return False
+    t.respond("answer", people.answer(found, hinglish=t.hinglish))
+    return True
 
 
 async def _recall(t: Turn) -> bool:
@@ -1248,7 +1295,7 @@ async def _fresh(t: Turn, *, in_entry: bool) -> None:
             t.state["topic"] = None
             await _log(t)
             return
-    if in_entry and await _recall(t):      # a question in the middle may be about what was said before
+    if in_entry and (await _person(t) or await _recall(t) or (t.complete and await _person(t))):      # a question in the middle may be about what was said before
         return
     if not in_entry and (not dialogue.is_question(t.text) or topic.by_words(t.text).verdict == "unclear") and await tasks.start(t, guess=True):
         return
@@ -1330,7 +1377,10 @@ async def turn(c: Container, p: Principal, text: str, *, session_id: uuid.UUID |
     elif attached is not None:
         await _attached(t, *attached)
     elif problem and written:   # nothing in the conversation moves until the person says it again
-        t.respond("ask", languages.LANGUAGES[written].says[problem])
+        if c.spend.off and problem == "offline":
+            t.respond("ask", SWITCHED_OFF)
+        else:
+            t.respond("ask", languages.LANGUAGES[written].says[problem])
     else:
         await _route(t)
 
