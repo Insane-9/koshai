@@ -41,7 +41,7 @@ _NUMBERS = {
     "quarter": 0.25, "a quarter": 0.25, "quarter of an": 0.25, "a quarter of an": 0.25, "paun": 0.75, "paune": 0.75, "पौन": 0.75, "पौने": 0.75, "sava": 1.25, "सवा": 1.25,
     "dedh": 1.5, "derh": 1.5, "डेढ़": 1.5, "डेढ": 1.5, "dhai": 2.5, "adhai": 2.5, "ढाई": 2.5, "अढ़ाई": 2.5,
 }
-_W = r"A-Za-z0-9\u0900-\u097f"
+_W = r"A-Za-z0-9\u0900-\u0963\u0966-\u097f"
 _L, _R = rf"(?<![{_W}.])", rf"(?![{_W}])"
 _NUM = r"(?:\d{1,9}(?:\.\d+)?|" + "|".join(sorted((re.escape(w).replace(r"\ ", r"[\s-]+") for w in _NUMBERS), key=len, reverse=True)) + ")"
 _SHIFT = r"(?:(sava|sadhe|saadhe|sarhe|paune|सवा|साढ़े|साढे|पौने)\s+)?"
@@ -280,6 +280,34 @@ def parse_when(text: str, now: datetime | None = None) -> When:
         return _pad(out, text)
     out.at = at
     return _pad(out, text)
+
+
+_MOVE_WORDS = re.compile(rf"{_L}(?:is|us|ise|use|isko|usko|it|that|this|the|a|bit|reminder|wala|wali|kar|karo|kardo|do|de|dena|dijiye|kijiye|make|change|move|shift|push|set|to|for|"
+                         r"instead|nahi+n?|no|not|actually|sorry|please|ko|ka|ke|pe|par|ab|rakho|rakh|badal|badlo|time|at|on|by|haan|ok(?:ay)?|"
+                         rf"इसे|इसको|उसे|उसको|को|का|के|पर|कर|करो|दो|दीजिए|रखो|रख|बदल|नहीं|समय|रिमाइंडर|वाला){_R}", re.IGNORECASE)
+
+
+def move_when(text: str, before: datetime, now: datetime | None = None) -> datetime | None:
+    """The new time of a reminder that was at ``before``: "11 baje kar do" keeps its day, "make it Monday" keeps its hour.
+    None when the words say anything besides a time."""
+    now = (now or datetime.now(IST)).astimezone(IST)
+    before = before.astimezone(IST)
+    got = parse_when(text, now)
+    if got.at is None or re.search(r"\w", _MOVE_WORDS.sub(" ", without(text, got.spans))):
+        return None
+    if _DURATION.search(text) or _SHORT.search(text) or _CLOCKED.search(text):
+        return got.at
+    a_day = any(p.search(text) for p in (_TODAY, _TOMORROW, _AFTER, _NEXT_WEEK, _NEXT_MONTH, _MONTH_END, *_WEEKDAY)) or bool(re.search(r"\d{4}-\d{2}|\d/\d", text))
+    a_clock = any(p.search(text) for p in (_CLOCK, _CLOCK_24, _AT, *(p for _, _, p in _PARTS)))
+    if a_day and not a_clock:
+        at = datetime.combine(got.at.astimezone(IST).date(), before.time(), IST)
+    elif a_clock and not a_day and got.at.astimezone(IST).date() in (now.date(), now.date() + timedelta(days=1)):
+        midnight = datetime.combine(before.date(), time(0, 0), IST)
+        same_day = parse_when(text, midnight).at
+        at = same_day if same_day is not None else got.at
+    else:
+        return got.at
+    return at if at > now else got.at
 
 
 def _on_the_clock(now: datetime, day: date | None, hour: int | None, minute: int, *, sure: bool, late: bool) -> datetime:

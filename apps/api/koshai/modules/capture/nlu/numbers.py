@@ -42,7 +42,7 @@ from koshai.modules.capture.nlu.words import (
     lower_same_length,
 )
 
-_W = r"A-Za-z\u0900-\u097f"
+_W = r"A-Za-z\u0900-\u0963\u0966-\u097f"
 _TOKEN = re.compile(rf"(?P<num>\d+(?:,\d+)*(?:\.\d+)?)|(?P<word>[{_W}]+)|(?P<sym>₹|/-|\S)")
 _INDIAN_GROUPS = re.compile(r"\d{1,2}(?:,\d{2})*,\d{3}")
 _WESTERN_GROUPS = re.compile(r"\d{1,3}(?:,\d{3})+")

@@ -56,7 +56,7 @@ _SYSTEM = (
     "- amount_text: the exact piece of the note that states the main amount, copied verbatim; null if none.\n"
     "Never calculate, convert or invent anything."
 )
-_WORD = re.compile(r"[A-Za-z\u0900-\u097f]{4,}")
+_WORD = re.compile(r"[A-Za-z\u0900-\u0963\u0966-\u097f]{4,}")
 
 
 class _AssistOutput(BaseModel):

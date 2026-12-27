@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 from koshai.modules.capture.nlu.words import fold, lower_same_length, small_number
 
 IST = ZoneInfo("Asia/Kolkata")
-_W = r"A-Za-z\u0900-\u097f"  # word characters we tokenise on (Latin + Devanagari incl. matras)
+_W = r"A-Za-z\u0900-\u0963\u0966-\u097f"  # word characters we tokenise on (Latin + Devanagari incl. matras)
 
 
 def today_ist(now: datetime | None = None) -> date:

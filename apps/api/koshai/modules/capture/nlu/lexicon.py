@@ -11,7 +11,7 @@ import re
 
 from koshai.modules.capture.nlu.words import fold
 
-_W = r"A-Za-z\u0900-\u097f"
+_W = r"A-Za-z\u0900-\u0963\u0966-\u097f"
 
 
 def _phrases(words: str) -> re.Pattern[str]:
@@ -43,7 +43,7 @@ CLAIM_CUES = _phrases(
 BILL_CUES = _phrases(
     "bill aaya|bill aayi|bill mila|bill received|invoice received|invoice aaya|invoice aayi|payable|udhaar liya|udhar liya|"
     "udhaar par|udhar par|udhaar pe|credit par|credit pe|on credit|to be paid|baaki hai|baki hai|dena hai|dene hain|dena baaki|"
-    "बिल आया|उधार लिया|देना है|बाकी है")
+    "बिल आया|उधार लिया|देना है|देने हैं|देने है|देनी है|बाकी है")
 INVOICE_CUES = _phrases(
     "raise invoice|raise an invoice|invoice bhejo|invoice bheja|invoice bhej|invoice banao|invoice banaya|bill banao|bill banaya|"
     "invoiced|billed|bill kiya|invoice to|invoice for|receivable|lena hai|lene hain|lena baaki|इनवॉइस भेजो|बिल बनाओ|लेना है")
@@ -74,24 +74,24 @@ EXPENSE_LEXICON: list[tuple[str, re.Pattern[str]]] = [
                                   "slack|notion|zoom|figma|jira|atlassian|canva|adobe|microsoft 365|office 365|google workspace|"
                                   "gsuite|g suite|zoho|tally|chatgpt|openai|app store|play store")),
     ("rent_expense", _phrases("rent|kiraya|kiraaya|lease|coworking|co-working|wework|किराया")),
-    ("salaries_expense", _phrases("salary|salaries|tankhwah|tankha|tankhah|vetan|wages|payroll|stipend|तनख्वाह|वेतन|सैलरी")),
+    ("salaries_expense", _phrases("salary|salaries|tankhwah|tankha|tankhah|vetan|wages|payroll|stipend|तनख्वाह|वेतन|सैलरी|पगार|मजदूरी")),
     ("travel_expense", _phrases("uber|ola|rapido|taxi|cab|auto|rickshaw|flight|flights|airfare|train|irctc|bus|metro|petrol|"
                                 "diesel|fuel|cng|toll|fastag|parking|travel|yatra|hotel|stay|oyo|makemytrip|indigo|vistara|"
-                                "air india|conveyance|kiraya bhada|पेट्रोल|डीजल|टैक्सी|यात्रा")),
+                                "air india|conveyance|kiraya bhada|पेट्रोल|डीजल|टैक्सी|यात्रा|फ्लाइट|ट्रेन|बस का किराया|होटल|कैब|ऑटो|ओला|उबर|टिकट")),
     ("meals_expense", _phrases("lunch|dinner|breakfast|chai|tea|coffee|khana|khaana|food|restaurant|swiggy|zomato|nashta|"
-                               "nasta|snacks|meal|meals|canteen|cafe|starbucks|pizza|biryani|team lunch|party|चाय|खाना|नाश्ता")),
+                               "nasta|snacks|meal|meals|canteen|cafe|starbucks|pizza|biryani|team lunch|party|चाय|कॉफी|खाना|नाश्ता|लंच|डिनर|खाने")),
     ("utilities_expense", _phrases("bijli|electricity|light bill|power bill|internet|wifi|wi-fi|broadband|pani|water bill|"
                                    "gas bill|utility|utilities|act fibernet|jiofiber|airtel fiber|बिजली|पानी|इंटरनेट")),
     ("telephone_expense", _phrases("phone bill|mobile bill|mobile recharge|recharge|airtel|jio|vodafone|vi postpaid|bsnl|"
                                    "telephone|sim|talktime|रिचार्ज|फोन बिल")),
     ("office_expense", _phrases("stationery|stationary|office supplies|printer|cartridge|toner|paper|pens|courier|"
-                                "housekeeping|cleaning|pantry|furniture|chair|chairs|desk|whiteboard|office saman|स्टेशनरी")),
+                                "housekeeping|cleaning|pantry|furniture|chair|chairs|desk|whiteboard|office saman|kursi|mez|office ka saman|office ka saaman|office ka samaan|office ke saman|office ke saaman|office ke samaan|office का सामान|office के सामान|ऑफिस का सामान|ऑफिस के सामान|स्टेशनरी|कुर्सी|मेज|मेज़|फर्नीचर|प्रिंटर|कागज़|कागज|कूरियर|सफाई")),
     ("professional_fees", _phrases("lawyer|advocate|vakil|ca fees|chartered accountant|auditor|audit fees|consultant|"
                                    "consulting fees|consultancy|legal|professional fees|notary|retainer fees|company secretary|"
                                    "वकील|सीए फीस")),
     ("marketing_expense", _phrases("ads|ad spend|advertising|advertisement|marketing|facebook ads|meta ads|google ads|"
                                    "instagram ads|linkedin ads|promotion|promo|banner|flex|pamphlet|influencer|seo|"
-                                   "vigyapan|विज्ञापन")),
+                                   "vigyapan|विज्ञापन|मार्केटिंग|प्रचार")),
     ("insurance_expense", _phrases("insurance|bima|beema|premium|policy premium|बीमा")),
     ("repairs_expense", _phrases("repair|repairs|maintenance|marammat|servicing|service charge|amc|plumber|electrician|"
                                  "mechanic|मरम्मत")),

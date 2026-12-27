@@ -28,7 +28,7 @@ MONEY_KINDS = frozenset({"expense", "income", "transfer", "bill", "invoice", "cl
 EXPENSE_LIKE = frozenset({"expense", "bill", "claim"})
 INCOME_LIKE = frozenset({"income", "invoice"})
 AUTO_CONFIRM_THRESHOLD = 0.75  # below this a draft is never auto-confirmed and is flagged for review
-_W = r"A-Za-z\u0900-\u097f"
+_W = r"A-Za-z\u0900-\u0963\u0966-\u097f"
 
 
 # ---------------------------------------------------------------------------------------
@@ -357,7 +357,19 @@ _STOP = frozenset(
     "bijli electricity internet wifi kiraya petrol diesel fuel khana khaana nashta phone mobile stationery insurance "
     "bima repair maintenance tax taxes interest byaj pani water gas travel food groceries grocery sabzi doodh milk "
     "alag upar milake milakar samet sahit shamil extra separately online "
-    "बिजली किराया पेट्रोल खाना पानी चाय".split())
+    "maine mene main hum humne mujhe mujhko hamne usko isko use ise unko inko uske iske uska iska jisko kisi kisiko sab sabko woh vo yeh ye wahi yahi "
+    "aadmi admi banda bande person someone somebody vyakti log logon karna karne karke kardo likho likhiye likhna rakho rakh daalo naam name "
+    "nahi nahin nahn haan tha thaa gaya gayi gaye hua hui hue abhi phir fir bas toh to matlab wahan yahan cheez kaam "
+    "बिजली किराया पेट्रोल खाना पानी चाय "
+    # Saaras writes Hindi in Devanagari: the same small words, so that none of them is taken for a person.
+    "को का की के से ने में पर तक है हैं हूं हूँ था थे थी हो होगा किया किए किये कर करना करने करके करो करें कीजिए दिया दिए दिये दी देना देने दो लिया लिए लिये ली लेना "
+    "गया गए गये गई गयी आया आए आये आई हुआ हुए हुई मैं मैंने हम हमने मुझे मुझको हमें मेरा मेरे मेरी हमारा हमारे अपना अपने अपनी उस उसे उसको उसका उसके उसकी उन उन्हें उनको "
+    "इस इसे इसको इसका इसके इसकी इन इन्हें इनको यह ये वह वो वही यही जो जिस किस किसी कोई कुछ सब आज कल परसों अभी फिर और या भी ही तो ना नहीं हां हाँ जी मतलब अह उम्म "
+    "आदमी बंदा बंदे बंदी व्यक्ति इंसान लोग लोगों पैसा पैसे रुपये रुपए खर्च खर्चा पेमेंट भुगतान बिल लिखो लिखिए लिखना लिख रखो रख डालो डाल नाम चीज़ चीज काम बारी बार एक भेजा भेजे भेजना "
+    "नकद कैश बैंक अकाउंट खाता खाते एंट्री ड्राफ्ट महीने महीना साल दिन हफ्ते सुबह शाम रिमाइंडर".split())
+_STOP |= {fold(w) for w in _STOP}
+# "उस आदमी का नाम है Ramesh", "his name is Ramesh": said outright, so it beats every other reading.
+_NAMED = re.compile(rf"(?<![{_W}])(?:(?:नाम|naam)(?:\s+(?:है|hai|था|tha))?|(?:name\s+is|named|called))\s+", re.IGNORECASE)
 
 
 def counterparty_key(name: str) -> str:
@@ -373,12 +385,19 @@ def _is_name(token: str) -> bool:
             and dates.MONTHS.get(key) is None)
 
 
+# "Travel agent", "office boy": the first word is a purpose on its own, but part of the name here.
+_ROLES = frozenset("agent agency supplier company boy shop store driver contractor consultant technician mechanic electrician plumber guy एजेंट एजेंसी कंपनी दुकान ड्राइवर".split())
+_BEFORE_ROLE = frozenset("travel office phone mobile internet wifi electricity water gas food petrol fuel diesel stationery insurance repair maintenance tax rent project".split())
+
+
 def _name_before(text: str, end: int, limit: int = 3) -> str | None:
     tokens = list(re.finditer(_NAME_TOKEN, text[:end]))
     picked: list[str] = []
     cursor = end
     for match in reversed(tokens):
-        if len(picked) >= limit or text[match.end():cursor].strip() or not _is_name(match.group(0)):
+        word = match.group(0)
+        of_role = bool(picked) and fold(picked[0]) in _ROLES and fold(word) in _BEFORE_ROLE
+        if len(picked) >= limit or text[match.end():cursor].strip() or not (_is_name(word) or of_role):
             break
         picked.insert(0, match.group(0))
         cursor = match.start()
@@ -418,8 +437,14 @@ def _find_counterparty(text: str, kind: str, ctx: WorkspaceContext, blocked: lis
         if match and free(match.start(), match.end()):
             return name, 0.93
     candidates: list[tuple[str, float]] = []
+    for match in _NAMED.finditer(text):
+        name = trimmed(_name_after(text, match.end()), match.end())
+        if name:
+            candidates.append((name, 0.9))
     # 2. Hindi case markers: "<Name> ko" (to), "<Name> ne" (by), "<Name> se" (from), "<Name> ka bill".
     for match in re.finditer(rf"(?<![{_W}])(ko|ne|se|ka|ki|ke|को|ने|से|का|की|के)(?![{_W}])", low):
+        if match.group(1) in ("ke", "के") and re.match(r"\s+(?:liye|liy[ae]|लिए|लिये)", low[match.end():]):
+            continue  # "flight travels ke liye" is what it was for, not who
         name = _name_before(text, match.start())
         if name and free(match.start() - len(name) - 1, match.start()):
             weight = 0.8 if match.group(1) in ("ko", "ne", "को", "ने") else 0.7

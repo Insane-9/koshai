@@ -138,7 +138,9 @@ ENGLISH_NUMBER_WORDS = frozenset(_ENGLISH_UNITS) | ENGLISH_TENS
 # their own they are NOT read as numbers; they count only inside a phrase with a scale word, a
 # fraction word, a currency marker or another number word.
 WEAK_WORDS = frozenset("ek do das dus tera saath sath saat char tin teen bees bis bara sola chauda che chah ath "
-                       "tees tis asi one".split())
+                       "tees tis asi one "
+                       # Speech recognition writes "an agent" as "एक agent" and "give" as "दो"; it writes money in digits.
+                       "एक दो तीन चार छह".split())
 
 # Scale words. `k`, `l`, `cr`, `m` only count directly after digits ("2.5k", "5 L", "1.2 cr").
 SCALES: dict[str, int] = {}
