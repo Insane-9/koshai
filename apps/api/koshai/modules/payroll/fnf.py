@@ -212,6 +212,8 @@ async def create(tx: Tx, p: Principal, body: FnfIn) -> dict[str, Any]:
                        code="paid_beyond_exit")
     settlement_id = uuid.uuid4()
     result = await _compute(tx, p, employee, body, settlement_id)
+    result["meta"]["exit_before"] = {"date": employee["exit_date"].isoformat() if employee["exit_date"] else None,
+                                     "reason": employee["exit_reason"]}
     await tx.execute(
         "UPDATE employees SET exit_date = %(d)s, exit_reason = %(r)s WHERE org_id = app.current_org() AND id = %(e)s",
         {"d": body.last_working_day, "r": body.exit_reason, "e": employee["id"]})
@@ -240,6 +242,7 @@ async def recompute(tx: Tx, p: Principal, settlement_id: uuid.UUID, body: FnfIn)
         raise Invalid("A settlement cannot be moved to another employee.")
     employee = await common.get_employee(tx, p, row["employee_id"], for_update=True)
     result = await _compute(tx, p, employee, body, settlement_id)
+    result["meta"]["exit_before"] = row["result"]["meta"].get("exit_before")
     await tx.execute(
         "UPDATE employees SET exit_date = %(d)s, exit_reason = %(r)s WHERE org_id = app.current_org() AND id = %(e)s",
         {"d": body.last_working_day, "r": body.exit_reason, "e": employee["id"]})
@@ -413,5 +416,10 @@ async def cancel(tx: Tx, p: Principal, settlement_id: uuid.UUID, reason: str) ->
     await tx.execute(
         "UPDATE fnf_settlements SET status = 'cancelled', cancelled_at = now() WHERE org_id = app.current_org() AND id = %(i)s",
         {"i": settlement_id})
+    # The leaving date came from this settlement. Left behind, it would drop the employee from later payroll runs.
+    before = row["result"]["meta"].get("exit_before") or {"date": None, "reason": None}
+    await tx.execute(
+        "UPDATE employees SET exit_date = %(d)s, exit_reason = %(r)s WHERE org_id = app.current_org() AND id = %(e)s",
+        {"d": before["date"], "r": before["reason"], "e": row["employee_id"]})
     await tx.audit("payroll.fnf_cancelled", "fnf_settlement", settlement_id, {"reason": reason, "was": row["status"]})
     return await detail(tx, p, settlement_id)
