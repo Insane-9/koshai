@@ -199,6 +199,7 @@ node e2e/compliance.mjs
 node e2e/features.mjs   --api-log api.log   # tour of every area, incl. a second approver
 node e2e/kosh.mjs                           # the assistant: logging, asking, guardrails, "Hey Mira"
 node e2e/support.mjs                        # reporting a problem, and the admin page with the Sarvam switch
+node e2e/settlement.mjs                     # an employee leaves: final pay worked out, approved and paid
 node e2e/reminders.mjs                      # late details, reminders coming due, speak to type
 node e2e/dashboard.mjs                      # customisable dashboards and their versions
 node e2e/connect.mjs                        # connecting accounts: needs the API started with --practice-logins

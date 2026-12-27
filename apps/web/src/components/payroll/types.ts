@@ -211,6 +211,141 @@ export interface PayComponent { code: string; name: string; kind: "earning" | "d
 
 export interface StatutoryRule extends RuleRef { params?: unknown }
 
+export type SettlementStatus = "computed" | "submitted" | "approved" | "paid" | "cancelled";
+
+export const SETTLEMENT_STATUS_LABEL: Record<SettlementStatus, string> = {
+  computed: "Computed",
+  submitted: "Awaiting approval",
+  approved: "Approved",
+  paid: "Paid",
+  cancelled: "Cancelled",
+};
+
+export type ExitReason = "resignation" | "termination" | "retirement" | "death" | "disablement" | "contract_end";
+
+export const EXIT_REASON_LABEL: Record<ExitReason, string> = {
+  resignation: "Resignation",
+  termination: "Termination",
+  retirement: "Retirement",
+  death: "Death",
+  disablement: "Disablement",
+  contract_end: "Contract ended",
+};
+
+export interface FnfOneTimeInput {
+  component_code: string;
+  amount_minor: number;
+  note?: string | null;
+}
+
+export interface FnfInput {
+  employee_id: string;
+  last_working_day: string;
+  exit_reason: ExitReason;
+  lop_days: string | number;
+  leave_encashment_days: string | number;
+  leave_exempt_minor?: number;
+  notice_pay_days: string | number;
+  notice_recovery_days: string | number;
+  gratuity_forfeited: boolean;
+  forfeiture_reason: string | null;
+  one_time: FnfOneTimeInput[];
+}
+
+export interface SettlementGratuity {
+  eligible: boolean;
+  basis: string | null;
+  amount_minor: number;
+  computed_minor: number;
+  capped_at_ceiling?: boolean;
+  ceiling_minor?: number;
+  forfeited?: boolean;
+  monthly_wages_minor?: number;
+  years_for_amount?: string;
+  required_years?: number;
+  required_months?: number;
+  final_year_min_days?: number | null;
+  service?: {
+    completed_years: number;
+    completed_months: number;
+    days_in_final_year: number;
+    total_days: number;
+  };
+}
+
+export interface MinimumWageCheck {
+  ok: boolean;
+  monthly_gross_rate_minor: number;
+  reference_monthly_minor: number;
+  shortfall_minor: number;
+  binding: boolean;
+  rule: RuleRef;
+}
+
+export interface SettlementPreview {
+  kind: string;
+  attendance: { lop_days: string; paid_days: string; days_in_month: number; active_days: number };
+  rates: { gross_rate_minor: number; taxable_rate_minor: number; wage_rate_minor: number; statutory_wage_rate_minor: number };
+  earnings: PayslipLine[];
+  deductions: PayslipLine[];
+  employer_contributions: PayslipLine[];
+  totals: RunTotals;
+  adjustments: PayslipAdjustment[];
+  carry_forwards: { code: string; label: string; amount_minor: number }[];
+  citations: RuleRef[];
+  unverified_rules: boolean;
+  warnings: (string | PayrollWarning)[];
+  gratuity: SettlementGratuity;
+  minimum_wage_check: MinimumWageCheck;
+  recoverable_from_employee_minor: number;
+  fingerprint: string;
+}
+
+export interface Settlement {
+  id: string;
+  entity_id: string;
+  employee_id: string;
+  employee_code?: string;
+  full_name?: string;
+  last_working_day: string;
+  exit_reason: ExitReason;
+  period_start: string;
+  status: SettlementStatus;
+  on_hold: boolean;
+  hold_reason: string | null;
+  held_at: string | null;
+  gross_minor: number;
+  total_earnings_minor: number;
+  total_deductions_minor: number;
+  net_minor: number;
+  gratuity_minor: number;
+  recoverable_minor: number;
+  unverified_rules: boolean;
+  approval_request_id: string | null;
+  journal_entry_id: string | null;
+  payment_entry_id: string | null;
+  computed_at: string | null;
+  submitted_at: string | null;
+  approved_at: string | null;
+  paid_at: string | null;
+  cancelled_at: string | null;
+  created_at: string;
+  /** Detail only. */
+  inputs?: FnfInput;
+  earnings?: PayslipLine[] | null;
+  deductions?: PayslipLine[] | null;
+  employer_contributions?: PayslipLine[] | null;
+  totals?: RunTotals | null;
+  gratuity?: SettlementGratuity | null;
+  minimum_wage_check?: MinimumWageCheck | null;
+  adjustments?: PayslipAdjustment[] | null;
+  warnings?: (string | PayrollWarning)[] | null;
+  citations?: RuleRef[] | null;
+  attendance?: { lop_days: string; paid_days: string; days_in_month: number; active_days: number } | null;
+  employee?: { employee_code: string; full_name: string; employment_type: string; joining_date: string } | null;
+  payslip_id?: string | null;
+}
+
 export const payrollKeys = {
   all: ["payroll"] as const,
   runs: (status: string, offset: number) => ["payroll", "runs", status, offset] as const,
@@ -223,6 +358,8 @@ export const payrollKeys = {
   employees: (q: string, status: string, offset: number) => ["payroll", "employees", q, status, offset] as const,
   employee: (id: string | null) => ["payroll", "employee", id] as const,
   salary: (id: string | null) => ["payroll", "employee", id, "salary"] as const,
+  settlements: (status: string, offset: number) => ["payroll", "settlements", status, offset] as const,
+  settlement: (id: string | null) => ["payroll", "settlement", id] as const,
   components: ["payroll", "components"] as const,
   rules: ["payroll", "rules"] as const,
 };
