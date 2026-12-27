@@ -11,14 +11,14 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Query, Request, Response, UploadFile
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from koshai.ai import models
 from koshai.core.container import Container
 from koshai.core.deps import Principal, container, org_principal, require, require_any
 from koshai.core.errors import AppError, Forbidden, Invalid
-from koshai.modules.assistant import fill, history, layout, service, tasks
+from koshai.modules.assistant import fill, history, layout, looks, service, tasks
 from koshai.modules.assistant.caller import Caller
 from koshai.modules.capture import config, ingest
 from koshai.modules.capture import service as capture
@@ -208,4 +208,34 @@ async def open_conversation(session_id: uuid.UUID, p: Principal = Depends(TALK),
 async def delete_conversation(session_id: uuid.UUID, p: Principal = Depends(TALK), c: Container = Depends(container)) -> Response:
     async with capture.scope(c, p) as tx:
         await history.delete(tx, p, session_id)
+    return Response(status_code=204)
+
+
+class LookIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    question: str = Field(min_length=3, max_length=looks.LONGEST_QUESTION)
+
+
+@router.get("/looks")
+async def my_looks(p: Principal = Depends(org_principal), c: Container = Depends(container)) -> dict[str, Any]:
+    """Your own last questions to the agent, and whether you can ask another."""
+    return await looks.listing(c, p)
+
+
+@router.post("/looks", status_code=202)
+async def look_into(body: LookIn, after: BackgroundTasks, p: Principal = Depends(org_principal), c: Container = Depends(container)) -> dict[str, Any]:
+    """A Sarvam Managed Agent works on it. Ask for the result with GET, which also shows what it has read so far."""
+    row = await looks.ask(c, p, body.question)
+    after.add_task(looks.work, c, p, row["id"], body.question)
+    return row
+
+
+@router.get("/looks/{look_id}")
+async def one_look(look_id: uuid.UUID, p: Principal = Depends(org_principal), c: Container = Depends(container)) -> dict[str, Any]:
+    return await looks.get(c, p, look_id)
+
+
+@router.delete("/looks/{look_id}", status_code=204)
+async def delete_look(look_id: uuid.UUID, p: Principal = Depends(org_principal), c: Container = Depends(container)) -> Response:
+    await looks.remove(c, p, look_id)
     return Response(status_code=204)
