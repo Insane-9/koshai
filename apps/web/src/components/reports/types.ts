@@ -123,7 +123,7 @@ export interface Ratios { as_of: string; period: { date_from: string; date_to: s
 
 export interface Burn {
   as_of: string; cash_minor: number; gross_burn_minor: number; cash_in_minor: number; net_burn_minor: number;
-  runway_months: string | null; runway_status: "not_burning_cash" | "out_of_cash" | "burning";
+  runway_months: string | null; runway_status: "nothing_recorded" | "not_burning_cash" | "out_of_cash" | "burning";
   method: Record<string, string | number | boolean>;
 }
 export interface ForecastMonth {

@@ -98,6 +98,8 @@ async def test_young_books_fall_back_to_month_to_date_and_profitable_books_have_
     founder = await world.founder()
     empty = await founder.ok("get", "/reports/burn")
     assert empty["net_burn_minor"] == 0 and empty["runway_months"] is None and empty["method"]["window_months"] == 0
+    assert empty["runway_status"] == empty["runway"]["reason"] == "nothing_recorded"  # not the same as "not burning cash"
+    assert (await founder.ok("get", "/reports/dashboard"))["runway"]["status"] == "nothing_recorded"
     await founder.journal([dr("bank_primary", 100_000), cr("owner_capital", 100_000)])
     await founder.journal([dr("rent_expense", 25_000), cr("bank_primary", 25_000)])
     young = await founder.ok("get", "/reports/burn")

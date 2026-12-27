@@ -146,6 +146,7 @@ function Stat({ label, children, sub }: { label: string; children: ReactNode; su
 }
 
 function runwayText(side: RunwaySide) {
+  if (side.runway_status === "nothing_recorded") return "Nothing recorded yet";
   if (side.runway_status === "not_burning_cash") return "Not burning cash";
   if (side.runway_status === "out_of_cash") return "Out of cash";
   return side.runway_months ? `${Number(side.runway_months).toFixed(1)} months` : "—";

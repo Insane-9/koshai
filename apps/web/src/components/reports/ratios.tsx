@@ -18,6 +18,7 @@ const REASON: Record<string, string> = {
   denominator_is_negative: "Not meaningful: the figure it divides by is below zero.",
   insufficient_history: "Needs more months of history.",
   revenue_did_not_grow: "Not meaningful: revenue did not grow in the window.",
+  nothing_recorded: "Nothing is recorded in your books yet.",
   not_burning_cash: "Not burning cash — there is no runway to measure.",
 };
 

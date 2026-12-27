@@ -91,6 +91,7 @@ async def test_spending_is_answered_from_the_books(world, said):
 async def test_runway_answers_runway_in_plain_words(world):
     _, mira = await _mira(world)
     r = await mira("what is my runway")
+    assert "nothing is recorded in your books yet" in r["reply"] and "not burning" not in r["reply"], r["reply"]
     assert "Runway" in r["reply"] and "Quick ratio" not in r["reply"] and "_" not in r["reply"].split("Decision support")[0], r["reply"]
 
 

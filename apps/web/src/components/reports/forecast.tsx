@@ -31,7 +31,7 @@ export function ForecastReport() {
   const f = forecast.data;
   const stale = forecast.isPlaceholderData || burn.isPlaceholderData;
   const rows = f?.months ?? [];
-  const runway = !b ? "—" : b.runway_status === "not_burning_cash" ? "Not burning" : b.runway_status === "out_of_cash" ? "Out of cash" : `${b.runway_months} mo`;
+  const runway = !b || b.runway_status === "nothing_recorded" ? "—" : b.runway_status === "not_burning_cash" ? "Not burning" : b.runway_status === "out_of_cash" ? "Out of cash" : `${b.runway_months} mo`;
 
   return (
     <ReportPage
@@ -62,7 +62,7 @@ export function ForecastReport() {
             { id: "cash", title: "Cash and bank", aliases: ["cash", "bank balance"], size: "quarter", render: ({ title }) => <StatCard label={title} value={<span title={inr(b?.cash_minor)}>{b ? inrCompact(b.cash_minor) : "—"}</span>} hint={`as of ${fmtDate(asOfState.asOf)}`} /> },
             { id: "gross-burn", title: "Gross burn / month", aliases: ["gross burn"], size: "quarter", render: ({ title }) => <StatCard label={title} value={<span title={inr(b?.gross_burn_minor)}>{b ? inrCompact(b.gross_burn_minor) : "—"}</span>} hint="average cash paid out" /> },
             { id: "net-burn", title: "Net burn / month", aliases: ["net burn", "burn"], size: "quarter", render: ({ title }) => <StatCard label={title} value={<span title={inr(b?.net_burn_minor)}>{b ? inrCompact(b.net_burn_minor) : "—"}</span>} hint="after cash received" /> },
-            { id: "runway", title: "Runway", aliases: ["months left"], size: "quarter", render: ({ title }) => <StatCard label={title} value={<span className={cn(b?.runway_status === "out_of_cash" && "text-neg")}>{runway}</span>} hint={b ? `${b.method.window_months}-month average${b.method.partial_month ? ", month to date" : ""}` : undefined} /> },
+            { id: "runway", title: "Runway", aliases: ["months left"], size: "quarter", render: ({ title }) => <StatCard label={title} value={<span className={cn(b?.runway_status === "out_of_cash" && "text-neg")}>{runway}</span>} hint={b?.runway_status === "nothing_recorded" ? "Nothing recorded yet" : b ? `${b.method.window_months}-month average${b.method.partial_month ? ", month to date" : ""}` : undefined} /> },
           ] satisfies DashboardWidget[]} />
         </div>
       )}

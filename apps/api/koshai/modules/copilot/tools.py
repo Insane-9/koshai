@@ -253,7 +253,8 @@ _ONE_RATIO: list[tuple[str, re.Pattern[str]]] = [
     ("runway", re.compile(r"\brunway\b", re.I)), ("burn", re.compile(r"\bburn", re.I)), ("margin", re.compile(r"\bmargins?\b", re.I)),
     ("current", re.compile(r"\bcurrent\s+ratio", re.I)), ("quick", re.compile(r"\bquick\s+ratio", re.I)), ("debt", re.compile(r"\bdebt", re.I)),
     ("dso", re.compile(r"\bdso\b|\bdays\s+sales", re.I)), ("dpo", re.compile(r"\bdpo\b|\bdays\s+payable", re.I))]
-_REASONS = {"not_burning_cash": "you are not burning cash, so there is no end date", "insufficient_history": "needs a longer history to work out",
+_REASONS = {"nothing_recorded": "nothing is recorded in your books yet, so I cannot work it out",
+            "not_burning_cash": "you are not burning cash, so there is no end date", "insufficient_history": "needs a longer history to work out",
             "denominator_is_zero": "not meaningful yet, there is nothing to divide by", "denominator_is_negative": "not meaningful, the figure it divides by is below zero",
             "revenue_did_not_grow": "not meaningful, revenue did not grow"}
 

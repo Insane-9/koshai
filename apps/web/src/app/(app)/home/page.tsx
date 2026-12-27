@@ -112,6 +112,9 @@ export default function HomePage() {
   const upcoming = (calendar.data?.items ?? []).filter((i) => i.due_date >= today).sort((a, b) => a.due_date.localeCompare(b.due_date)).slice(0, 8);
   const serious = (flags.data?.items ?? []).filter((f) => ["critical", "high", "medium"].includes(f.severity)).slice(0, 8);
   const runwayMonths = d?.runway.months === null || d?.runway.months === undefined ? null : Number(d.runway.months);
+  /** Books without one entry: a row of zeros, or "not burning", would read as news about the business. */
+  const blank = d?.runway.status === "nothing_recorded";
+  const nothingYet = "Nothing recorded yet";
   const runwayText = !d ? "—" : d.runway.status === "out_of_cash" ? "Out of cash" : runwayMonths === null || !Number.isFinite(runwayMonths) ? "Not burning" : runwayMonths >= 36 ? "36+ months" : `${runwayMonths.toFixed(1)} months`;
   const runwayTone = !d ? "pos" : d.runway.status === "out_of_cash" ? "neg" : runwayMonths === null ? "pos" : runwayMonths < 6 ? "neg" : runwayMonths < 12 ? "warn" : "pos";
 
@@ -129,11 +132,16 @@ export default function HomePage() {
             <div className="mt-5">
               <div className="text-[13px] text-ink-3">{title}</div>
               {dash.isPending && can("ledger.read") ? <Skeleton className="mt-2 h-12 w-64" /> : (
-                <div className="display num mt-1 text-[52px] leading-none text-ink sm:text-[64px]">{d ? inr(d.cash.total_minor, { paise: false }) : "—"}</div>
+                blank ? (
+                  <>
+                    <div className="display mt-1 text-[30px] leading-tight text-ink sm:text-[36px]">{nothingYet}</div>
+                    <p className="mt-1.5 max-w-md text-[13.5px] text-ink-3">Tell Mira what you spent or earned, or bring in your opening balances. Your figures will appear here.</p>
+                  </>
+                ) : <div className="display num mt-1 text-[52px] leading-none text-ink sm:text-[64px]">{d ? inr(d.cash.total_minor, { paise: false }) : "—"}</div>
               )}
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                {d && <Badge tone={runwayTone} dot>Runway: {runwayText}</Badge>}
-                {d?.chain && (
+                {d && !blank && <Badge tone={runwayTone} dot>Runway: {runwayText}</Badge>}
+                {d?.chain && !blank && (
                   <Tooltip content="Every ledger entry is sealed into a SHA-256 chain. This is the result of the latest verification.">
                     <span><Badge tone={d.chain.ok === false ? "neg" : "neutral"}>{d.chain.ok === false ? <ShieldAlert className="h-3 w-3" /> : <ShieldCheck className="h-3 w-3 text-pos" />} {d.chain.ok === false ? "Ledger integrity alert" : "Ledger verified"}</Badge></span>
                   </Tooltip>
@@ -160,16 +168,16 @@ export default function HomePage() {
     { id: "look", title: "Look into it", aliases: ["look into it", "agent", "what needs me today", "ask the agent"], size: "full", minSize: "half", render: ({ title }) => <LookInto title={title} solo={solo} /> },
     { id: "cash-plan", title: "Will your money last?", aliases: ["cash plan", "enough money", "what to do today"], size: "full", minSize: "half", render: ({ title }) => books && hasActivity && <CashPlanCard title={title} /> },
     { id: "revenue", title: "Revenue this month", aliases: ["revenue", "income this month", "sales", "kamai"], size: "quarter", render: ({ title }) => books && (
-      <StatCard label={title} value={d ? inrCompact(d.month_to_date.revenue_minor) : "—"} hint={d ? `${inrCompact(d.fiscal_year_to_date.revenue_minor)} this financial year` : undefined} href="/reports/profit-loss" />
+      <StatCard label={title} value={d && !blank ? inrCompact(d.month_to_date.revenue_minor) : "—"} hint={blank ? nothingYet : d ? `${inrCompact(d.fiscal_year_to_date.revenue_minor)} this financial year` : undefined} href="/reports/profit-loss" />
     ) },
     { id: "spend", title: "Spend this month", aliases: ["spend", "spending", "monthly spend", "kharcha"], size: "quarter", render: ({ title }) => books && (
-      <StatCard label={title} value={d ? inrCompact(d.month_to_date.expense_minor) : "—"} hint={d ? `${inrCompact(d.fiscal_year_to_date.expense_minor)} this financial year` : undefined} href="/reports/profit-loss" />
+      <StatCard label={title} value={d && !blank ? inrCompact(d.month_to_date.expense_minor) : "—"} hint={blank ? nothingYet : d ? `${inrCompact(d.fiscal_year_to_date.expense_minor)} this financial year` : undefined} href="/reports/profit-loss" />
     ) },
     { id: "burn", title: "Net burn / month", aliases: ["net burn", "burn", "burn rate"], size: "quarter", render: ({ title }) => books && (
-      <StatCard label={title} value={d ? (d.burn.net_burn_minor > 0 ? inrCompact(d.burn.net_burn_minor) : "Cash positive") : "—"} hint="Trailing average of cash out less cash in" href="/reports" />
+      <StatCard label={title} value={d && !blank ? (d.burn.net_burn_minor > 0 ? inrCompact(d.burn.net_burn_minor) : d.burn.net_burn_minor < 0 ? "Cash positive" : inrCompact(0)) : "—"} hint={blank ? nothingYet : "Trailing average of cash out less cash in"} href="/reports" />
     ) },
     { id: "owed", title: "Owed to you / by you", aliases: ["receivables and payables", "receivables", "payables", "dues", "owed", "udhaar"], size: "quarter", render: ({ title }) => books && (
-      <StatCard label={title} value={d ? `${inrCompact(d.receivables.total_minor)} / ${inrCompact(d.payables.total_minor)}` : "—"} hint="Receivables and payables in the ledger" href="/receivables" />
+      <StatCard label={title} value={d && !blank ? `${inrCompact(d.receivables.total_minor)} / ${inrCompact(d.payables.total_minor)}` : "—"} hint={blank ? nothingYet : "Receivables and payables in the ledger"} href="/receivables" />
     ) },
     { id: "trend", title: "Money in, money out", aliases: ["money in money out", "money in and money out", "cash flow chart", "cash flow", "trend", "income and spend", "big chart", "chart", "graph"], size: "wide", minSize: "half", views: ["bars", "lines", "table"], render: ({ title, view }) => !books ? null : starting ? (
       <GettingStarted steps={[

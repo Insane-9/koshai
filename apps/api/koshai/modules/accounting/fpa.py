@@ -167,9 +167,15 @@ def baseline_window(series: list[dict[str, Any]], as_of: date, first_month: date
     return [m for m in series if m["month"] == current], True
 
 
-def runway_figure(cash: int, net_burn: int) -> dict[str, Any]:
-    """Months of cash left at the average net burn. ``None`` when the business is not burning cash."""
+def runway_figure(cash: int, net_burn: int, *, recorded: bool = True) -> dict[str, Any]:
+    """Months of cash left at the average net burn. ``None`` when the business is not burning cash.
+
+    ``recorded`` is False for books without a single entry: no burn there means nothing is known, not that all is well.
+    """
     formula = "cash and bank balance ÷ average monthly net burn"
+    if not recorded:
+        return {**ratio("runway", "Runway", "months", cash, net_burn, formula, undefined=True,
+                        reason="nothing_recorded"), "status": "nothing_recorded"}
     if net_burn <= 0:
         return {**ratio("runway", "Runway", "months", cash, net_burn, formula, undefined=True,
                         reason="not_burning_cash"), "status": "not_burning_cash"}
@@ -185,7 +191,7 @@ def burn_summary(series: list[dict[str, Any]], as_of: date, first_month: date | 
     gross = _avg(sum(m["gross_burn_minor"] for m in window), n)
     cash_in = _avg(sum(m["cash_in_minor"] for m in window), n)
     net = gross - cash_in
-    runway = runway_figure(cash, net)
+    runway = runway_figure(cash, net, recorded=first_month is not None)
     return {
         "as_of": as_of, "cash_minor": cash, "gross_burn_minor": gross, "cash_in_minor": cash_in, "net_burn_minor": net,
         "runway_months": runway["value"], "runway_months_x100": runway["value_x100"], "runway_status": runway["status"],
@@ -470,10 +476,11 @@ async def scenario(tx: Tx, p: Principal, *, change: Scenario, months: int, as_of
     inputs = await _forecast_inputs(tx, p, as_of=as_of, entity_id=entity_id)
     items = await _active_items(tx)
     cash, net_burn = inputs["cash_now"], inputs["baseline"]["net_burn_minor"]
-    base_runway = runway_figure(cash, net_burn)
+    recorded = inputs["first_month"] is not None
+    base_runway = runway_figure(cash, net_burn, recorded=recorded)
     new_cash = cash + change.one_off_cash_minor
     new_burn = net_burn + change.extra_monthly_cost_minor - change.extra_monthly_revenue_minor
-    new_runway = runway_figure(new_cash, new_burn)
+    new_runway = runway_figure(new_cash, new_burn, recorded=recorded or new_cash != cash or new_burn != net_burn)
     delta = None
     if base_runway["value_x100"] is not None and new_runway["value_x100"] is not None:
         delta = new_runway["value_x100"] - base_runway["value_x100"]
