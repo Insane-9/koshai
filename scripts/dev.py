@@ -32,6 +32,8 @@ def main() -> None:
     parser.add_argument("--data-dir", type=Path, default=DATA,
                         help="where the dev database, credentials and files live (default: .data/ in the repo)")
     parser.add_argument("--no-ai", action="store_true", help="ignore the Sarvam key, so testing costs nothing")
+    parser.add_argument("--send-email", action="store_true",
+                        help="really send verification codes from the Gmail account in .env (otherwise none are asked for)")
     parser.add_argument("--practice-logins", action="store_true",
                         help="use the practice Google, Microsoft and Razorpay (port 9400) instead of the real ones")
     args = parser.parse_args()
@@ -42,6 +44,8 @@ def main() -> None:
     load_dotenv(ROOT / ".env")
     if args.no_ai:
         os.environ["KOSHAI_AI_PROVIDER"] = "offline"
+    if not args.send_email:  # tests sign up with made-up addresses
+        os.environ["KOSHAI_GMAIL_SENDER_TOKEN"] = ""
 
     practice = None
     if args.practice_logins:

@@ -22,7 +22,7 @@ stranger can never make your Gmail write to people of their choice.
    ```
 
    Sign in on Google's page and allow "Send email on your behalf". The permission cannot read mail.
-5. The script writes `KOSHAI_GMAIL_SENDER` and `KOSHAI_GMAIL_SENDER_TOKEN` to `.env`. Put the same two on your host.
+5. The script writes `KOSHAI_GMAIL_SENDER` and `KOSHAI_GMAIL_SENDER_TOKEN` to `.env`. Put the same two on your host. On your own computer `scripts/dev.py` ignores them unless you add `--send-email`, so tests never send real mail.
 
 While the Google app is in **Testing**, Google ends the permission after 7 days: run step 4 again, or
 publish the app in **Audience**. If it ends, nobody new can verify. To go back to no codes, remove the two values.
