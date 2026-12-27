@@ -33,7 +33,7 @@ Report a vulnerability: `/.well-known/security.txt` (served by the API).
 | Control | Detail | Where | Verified by |
 |---|---|---|---|
 | Password hashing | argon2id (64 MiB, t=3, p=2); a dummy hash is burned for unknown users so timing does not reveal accounts | `core/security.py` | `tests/test_auth.py` |
-| Password policy | ≥ 12 characters, length-first (NIST 800-63B); rejects decorated common words, sequences, repeats, email/name-derived | `core/security.py` | `test_weak_passwords_are_refused` |
+| Password policy | ≥ 12 characters, length-first (NIST 800-63B); rejects decorated common words, sequences, repeats, email/name-derived, and passwords found in known leaks | `core/security.py` | `test_weak_passwords_are_refused`, `tests/test_leaked_passwords.py` |
 | **Mandatory TOTP** | Every sign-in is password **then** authenticator code. Enrolment is forced at sign-up; the password step yields only a single-purpose, 10-minute *challenge*, never a session. No "remember this device" | `modules/identity/service.py` | `test_signup_forces_totp…`, `test_login_requires_password_then_totp` |
 | TOTP replay protection | The accepted time-step is stored; that code and older ones are refused | `verify_totp`, `user_secrets.totp_last_step` | `test_totp_code_cannot_be_replayed` |
 | TOTP secrets at rest | AES-256-GCM under the platform key, bound to the user id | `core/crypto.py` | — |
@@ -197,7 +197,8 @@ These are stated plainly so nobody assumes more than exists.
    Configure SMTP and turn sign-up off (`KOSHAI_SIGNUP_ENABLED=false`) or add verification.
 6. **TOTP only.** Passkeys / hardware keys (WebAuthn) are not implemented. An owner can
    reset a member's authenticator only when that member belongs to no other workspace.
-7. **No breached-password check** (k-anonymity lookup) — length and pattern rules only.
+7. **The leaked-password check fails open.** New passwords are looked up at Have I Been Pwned by the first five characters
+   of their hash; if that service cannot be reached within two seconds, the length and pattern rules decide alone.
 8. **Aadhaar eSign, NBFC lending partner, bank and card-issuer feeds and Neon forensic
    branching are adapter boundaries** that need credentials and vendor agreements; they fail
    closed until configured. Sign-in with Google, Microsoft and Razorpay is built but has been

@@ -99,6 +99,7 @@ class Settings(BaseSettings):
     max_failed_logins: int = 5
     lockout_minutes: int = 15
     password_min_length: int = 12
+    check_leaked_passwords: bool = True
     totp_issuer: str = "KoshAI"
     signup_enabled: bool = True
 
@@ -227,6 +228,8 @@ class Settings(BaseSettings):
             raise ValueError("KOSHAI_KEK_B64 must be valid base64") from exc
         if len(kek) != 32:
             raise ValueError("KOSHAI_KEK_B64 must decode to exactly 32 bytes")
+        if self.env == "test" and "check_leaked_passwords" not in self.model_fields_set:
+            self.check_leaked_passwords = False
         if self.is_prod_like:
             problems = []
             if self.kek_b64.get_secret_value() == _DEV_KEK_B64:

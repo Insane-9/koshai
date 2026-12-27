@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from koshai.core import security
+from koshai.core import leaked, security
 from koshai.core.container import Container
 from koshai.core.db import J, Tx
 from koshai.core.deps import Principal
@@ -106,13 +106,24 @@ async def _issue_challenge(c: Container, tx: Tx, user_id: uuid.UUID, purpose: st
     return ChallengeIssued(token, purpose, expires)
 
 
-async def _load_challenge(tx: Tx, token: str | None, purposes: tuple[str, ...]) -> dict[str, Any]:
+async def _check_password(c: Container, password: str, *, email: str | None, name: str | None) -> None:
+    """Validate strength rules and (when enabled) leaked-password range lookup. Runs outside any DB tx."""
+    try:
+        security.validate_password(password, min_length=c.settings.password_min_length, email=email, name=name)
+    except security.WeakPassword as exc:
+        raise Invalid(str(exc), code="weak_password") from exc
+    if c.settings.check_leaked_passwords and await leaked.is_leaked(password):
+        raise Invalid("This password has appeared in a known data leak. Choose another.", code="weak_password")
+
+
+async def _load_challenge(tx: Tx, token: str | None, purposes: tuple[str, ...], *, lock: bool = True) -> dict[str, Any]:
     if not token:
         raise Unauthenticated("Your sign-in attempt expired. Start again.", code="challenge_expired")
+    suffix = " FOR UPDATE OF c" if lock else ""
     row = await tx.fetch_one(
-        "SELECT c.*, u.email, u.full_name, u.status AS user_status, u.mfa_enrolled_at "
+        "SELECT c.*, u.email, u.full_name, u.status AS user_status, u.mfa_enrolled_at "  # noqa: S608 - fixed text only
         "FROM auth_challenges c JOIN users u ON u.id = c.user_id "
-        "WHERE c.token_hash = %(h)s FOR UPDATE OF c",
+        f"WHERE c.token_hash = %(h)s{suffix}",
         {"h": security.token_digest(token)},
     )
     if (row is None or row["consumed_at"] is not None or row["expires_at"] <= _now()
@@ -174,10 +185,7 @@ async def signup(c: Container, *, email: str, password: str, full_name: str, ip:
     if not s.signup_enabled:
         raise Forbidden("Sign-ups are closed. Ask a workspace owner for an invitation.", code="signup_disabled")
     normalized = normalize_email(email)
-    try:
-        security.validate_password(password, min_length=s.password_min_length, email=normalized, name=full_name)
-    except security.WeakPassword as exc:
-        raise Invalid(str(exc), code="weak_password") from exc
+    await _check_password(c, password, email=normalized, name=full_name)
     password_hash = security.hash_password(password)
     async with c.db.auth() as tx:
         if await tx.fetch_val("SELECT 1 FROM users WHERE email_normalized = %(e)s", {"e": normalized}):
@@ -542,11 +550,7 @@ async def create_workspace(c: Container, principal: Principal, *, name: str, ent
 
 
 async def change_password(c: Container, principal: Principal, *, current: str, new: str) -> None:
-    try:
-        security.validate_password(new, min_length=c.settings.password_min_length, email=principal.email,
-                                   name=principal.full_name)
-    except security.WeakPassword as exc:
-        raise Invalid(str(exc), code="weak_password") from exc
+    await _check_password(c, new, email=principal.email, name=principal.full_name)
     async with c.db.auth() as tx:
         row = await tx.fetch_one("SELECT password_hash FROM user_secrets WHERE user_id = %(u)s FOR UPDATE",
                                  {"u": principal.user_id})
@@ -600,12 +604,10 @@ async def forgot_password(c: Container, email: str, *, ip: str | None, ua: str |
 
 async def reset_password(c: Container, token: str, new: str, *, ip: str | None, ua: str | None) -> None:
     async with c.db.auth() as tx:
+        ch = await _load_challenge(tx, token, ("password_reset",), lock=False)
+    await _check_password(c, new, email=ch["email"], name=ch["full_name"])
+    async with c.db.auth() as tx:
         ch = await _load_challenge(tx, token, ("password_reset",))
-        try:
-            security.validate_password(new, min_length=c.settings.password_min_length, email=ch["email"],
-                                       name=ch["full_name"])
-        except security.WeakPassword as exc:
-            raise Invalid(str(exc), code="weak_password") from exc
         await tx.execute(
             "UPDATE user_secrets SET password_hash = %(h)s, password_changed_at = now(), failed_attempts = 0, "
             "locked_until = NULL, updated_at = now() WHERE user_id = %(u)s",
