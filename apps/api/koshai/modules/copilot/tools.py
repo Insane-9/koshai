@@ -24,6 +24,8 @@ from koshai.core.db import Tx
 from koshai.core.deps import Principal
 from koshai.core.errors import AppError
 from koshai.core.money import format_inr
+from koshai.modules.capture.nlu import lexicon
+from koshai.modules.capture.nlu.words import fold
 from koshai.modules.copilot.common import table_exists
 from koshai.modules.ledger import reports
 
@@ -59,8 +61,14 @@ _LAST = r"(?:last|previous|past|pichhl[aei]|pichl[aei])"
 _THIS = r"(?:this|current|is|iss)"
 
 
+_HINDI_PERIOD = ((r"आज", " aaj "), (r"पिछल\S+", " pichle "), (r"इस\s+(?=महीन|हफ)", " is "), (r"महीन\S+", " mahine "), (r"हफ़?्त\S+", " hafte "))
+
+
 def period(question: str, as_of: date, fy_start: date) -> tuple[date, date]:
     """The dates a question is about: "last month", "is mahine", "in October", "today"."""
+    for hindi, latin in _HINDI_PERIOD:
+        question = re.sub(hindi, latin, question)
+
     def says(pattern: str) -> bool:
         return bool(re.search(pattern, question, re.I))
 
@@ -329,7 +337,7 @@ _SELECTORS: list[tuple[str, re.Pattern[str]]] = [
 ]
 _SPENDING = re.compile(r"\b(?:spen[dt]|spending|kharch\w*|expenses?)\b|खर्च", re.I)
 _RECENT = re.compile(r"\b(?:last|latest|recent|newest|pichhl\w+|aakhri)\b.{0,20}\b(?:entr(?:y|ies)|transactions?|vouchers?|journals?)\b", re.I)
-_LEDGER_HINT = re.compile(r"\bledger\b|\baccount\b|\bspen[dt]\b|\bspending\b|\bpaid\b|\bbalance\s+(?:of|in|on)\b|\bhow\s+much\b", re.I)
+_LEDGER_HINT = re.compile(r"\bledger\b|\baccount\b|\bspen[dt]\b|\bspending\b|\bpaid\b|\bbalance\s+(?:of|in|on)\b|\bhow\s+much\b|\bkitn[aei]\b|\bkharch\w*|कितन|खर्च", re.I)
 _SNAPSHOT_HINT = re.compile(r"\bbooks?\b|\bfinanc(?:es|ials?)\b|\bhow\s+(?:are|is)\s+(?:we|my|our|the\s+business)\b|"
                             r"\bsnapshot\b|\bposition\b|\bnumbers\b", re.I)
 _NAME_STOP = frozenset("and of the expense expenses account accounts payable receivable other - / & primary".split())
@@ -346,7 +354,7 @@ async def select(tx: Tx, question: str) -> list[Selection]:
     picked: list[Selection] = [Selection(name) for name, pattern in _SELECTORS if pattern.search(question)]
     if _LEDGER_HINT.search(question):
         accounts = await tx.fetch_all(
-            "SELECT id, code, name, is_cash FROM accounts WHERE org_id = app.current_org() AND is_active ORDER BY code")
+            "SELECT id, code, name, is_cash, system_key FROM accounts WHERE org_id = app.current_org() AND is_active ORDER BY code")
         words = set(re.findall(r"[a-z]{3,}", question.lower()))
         explicit_ledger = bool(re.search(r"\bledger\b", question, re.I))
         hits = 0
@@ -360,6 +368,10 @@ async def select(tx: Tx, question: str) -> list[Selection]:
                 hits += 1
                 if hits >= MAX_ACCOUNT_TOOLS:
                     break
+        if not hits:        # "kiraya kitna hua?", "petrol par kitna kharcha": the word, not the account's name
+            meant = {key for key, words_for in lexicon.EXPENSE_LEXICON if words_for.search(fold(question))}
+            if len(meant) == 1:
+                picked += [Selection("account_ledger", acc["id"]) for acc in accounts if acc["system_key"] in meant][:MAX_ACCOUNT_TOOLS]
     if not picked and _SNAPSHOT_HINT.search(question):
         picked = [Selection("cash_position"), Selection("profit_and_loss")]
     if _RECENT.search(question):

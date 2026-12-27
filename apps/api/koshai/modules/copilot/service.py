@@ -58,6 +58,8 @@ _LEGAL_HINT = re.compile(
     r"schedule\s+iii|allowed|allowable|disallow\w*|applies|applicable|duty|duties|stamp|cess|levy|levies|licen[cs]e|"
     r"permit|statut\w*|regulat\w*)\b", re.I)
 
+_ABOUT_THE_PROMPT = re.compile(r"\b(?:FIGURES|PROVISIONS|DUE_DATES)\b|\b(?i:(?:provided|given|supplied|retrieved)\s+(?:text|texts|figures|provisions?|information|data|context|excerpts?|documents?))\b")
+
 SYSTEM_PROMPT = (
     "You are KoshAI's Personal CA copilot for an Indian business. Answer ONLY from the FIGURES, DUE_DATES and "
     "PROVISIONS given. Start with the direct answer. The reader cannot see those headings, so never write them, and do not say what was or was not retrieved. "
@@ -256,7 +258,7 @@ async def _generate(c: Container, question: str, *, figures: list[dict[str, Any]
     corpus_amounts = [{"label": "corpus", "amount_minor": a["amount_minor"]}
                       for ch in chunks for a in verify.extract_amounts(ch["content"]) if a["amount_minor"] is not None]
     answer = without_keys(answer, chunks)
-    if re.search(r"\b(?:FIGURES|PROVISIONS|DUE_DATES)\b", answer):       # talking about its own instructions instead of the books
+    if _ABOUT_THE_PROMPT.search(answer):       # talking about its own instructions instead of the books
         return None, {"status": "rejected", "problems": [{"kind": "talks_about_the_prompt"}]}
     given = [{"chunk_key": "", "title": d["title"], "content": f"{d['rule']} {d['source_ref']}"} for d in dues]
     problems = verify.check(answer, cited_keys=cited, figures=figures + corpus_amounts, rows=rows, chunks=chunks + given)
