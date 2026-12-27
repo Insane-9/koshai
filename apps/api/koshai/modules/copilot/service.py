@@ -58,14 +58,24 @@ _LEGAL_HINT = re.compile(
     r"schedule\s+iii|allowed|allowable|disallow\w*|applies|applicable|duty|duties|stamp|cess|levy|levies|licen[cs]e|"
     r"permit|statut\w*|regulat\w*)\b", re.I)
 
+_MORE_THAN_A_DATE = re.compile(r"\b(?:penalt\w*|interest|late|fees?|fine|miss\w*|how|why|who|rates?|limits?|threshold|section|law|act|need|must|appl\w*|exempt\w*|difference|compare\w*|kaise|kyun?|kyo|der|jurmana)\b", re.I)
 _ABOUT_THE_PROMPT = re.compile(r"\b(?:FIGURES|PROVISIONS|DUE_DATES)\b|\b(?i:(?:provided|given|supplied|retrieved)\s+(?:text|texts|figures|provisions?|information|data|context|excerpts?|documents?))\b")
 
 SYSTEM_PROMPT = (
     "You are KoshAI's Personal CA copilot for an Indian business. Answer ONLY from the FIGURES, DUE_DATES and "
     "PROVISIONS given. Start with the direct answer. The reader cannot see those headings, so never write them, and do not say what was or was not retrieved. "
     "Quote amounts exactly as written in FIGURES (to the paisa) or not at all; never compute, round or estimate a new "
-    "amount. In the answer, call a provision by its title, never by its chunk_key; chunk_keys go only in citations. "
+    "amount. In the answer, never write a chunk_key; chunk_keys go only in citations. Name a law only when the question asks for it. "
     "Never mention a section or rule number that is not in PROVISIONS. If they do not answer the question, say so. You do not audit, certify, issue UDINs or file returns. "
+    "HOW IT IS SHOWN: a small chat bubble on a phone, often read aloud. Plain text only: no markdown, tables, headings or emoji. "
+    "First sentence: the answer itself, with its amount or date. About the books: only what was asked, at most 3 short sentences; several amounts go one per line, like this: Office Expenses: ₹800.00. "
+    "About tax or law: at most 5 short sentences: the rule, limit, rate or due date first (from DUE_DATES when given), then what to do by when. When both a limit and a rate are given, say both. Use only the provisions that answer the question and ignore the others. "
+    "SITUATION is what the owner has typed in so far, so a blank there means unknown: NEVER conclude from it that a tax, registration, return or duty does not apply. "
+    "When it depends on a limit, rate or fact that you were not given, say what it depends on and that their CA should confirm. "
+    "When no date is given, never write \"the due date\" or \"the prescribed date\": leave dates out. Say nothing about KoshAI, how rules are stored, or taxes, forms and schemes nobody asked about. "
+    "Answer in the language of the question: English, Hindi, or Hindi in English letters (Hinglish) when it is written that way. Speak to the reader as you, never \"the owner\". Write dates in a sentence, like this: File GSTR-1, your list of sales, by 11 January 2027. If you file every quarter, the date is 13 January 2027. "
+    "Everyday words a shop owner knows; explain a tax term in a few words the first time. If something needed is missing, say in one sentence what the owner should add.\n"
+    "citations: only chunk_keys copied exactly from PROVISIONS, [] when there are none.\n"
     "Reply as JSON: {\"answer\": string, \"citations\": [chunk_key, ...]}."
 )
 ANSWER_SCHEMA: dict[str, Any] = {
@@ -122,8 +132,13 @@ async def get_session(tx: Tx, p: Principal, session_id: uuid.UUID) -> dict[str, 
 # --- composition ---------------------------------------------------------------------------------
 
 
+def _for_reader(text: str) -> str:
+    """Without the sentences about how the rules are stored here: they tell a business owner nothing."""
+    return " ".join(x for x in re.split(r"(?<=[.;])\s+", " ".join(text.split())) if "KoshAI" not in x).rstrip(";")
+
+
 def _excerpt(text: str) -> str:
-    flat = " ".join(text.split())
+    flat = _for_reader(text)
     if len(flat) <= EXCERPT_CHARS:
         return flat
     cut = flat[:EXCERPT_CHARS]
@@ -224,28 +239,48 @@ def _figure_payload(figures: list[dict[str, Any]]) -> list[dict[str, str]]:
 def _provision_payload(chunks: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [{"chunk_key": ch["chunk_key"], "act_or_rule": ch["act_or_rule"], "section_ref": ch["section_ref"],
              "title": ch["title"], "applies_to": ch["side"] or "today", "status": ch["effective_status"],
-             "content": ch["content"]} for ch in chunks]
+             "content": _for_reader(ch["content"])} for ch in chunks]
 
 
 def without_keys(answer: str, chunks: list[dict[str, Any]]) -> str:
     """Internal labels mean nothing to a reader: name the provision instead."""
     for ch in sorted(chunks, key=lambda ch: -len(ch["chunk_key"])):
-        answer = re.sub(rf"(?:\b(?:chunk|provision)\s+)?['\"`‘“]?{re.escape(ch['chunk_key'])}['\"`’”]?",
+        answer = re.sub(rf"(?:\b(?:chunk|provision)\s+)?['\"`‘“]?{re.escape(ch['chunk_key'])}(?:[\w:-]|\.(?=\w))*['\"`’”]?",
                         lambda _, title=ch["title"]: f"“{title}”", answer, flags=re.I)
+    for title in {ch["title"] for ch in chunks}:      # "... of the next month. [“TDS under the 2025 Act”]" adds nothing
+        answer = re.sub(rf"\s*[\[(](?:[“”,;\s]*{re.escape(title)}[“”,;\s]*)+[\])]", "", answer)
     return answer
 
 
+def _situation(entity: dict[str, Any], as_of: date) -> str:
+    """Who is asking and when, so that a rule is read for this business and not for businesses in general."""
+    known = {"business": entity.get("name"), "legal form": str(entity.get("entity_type") or "").replace("_", " "), "State code": entity.get("state_code"),
+             "GST": "registered" if entity.get("gstin") else "not known (the owner has not added a GSTIN yet)", "books start": entity.get("books_start_date")}
+    return f"Today: {as_of:%A, %d %B %Y}. " + "; ".join(f"{k}: {v}" for k, v in known.items() if v)
+
+
 async def _generate(c: Container, question: str, *, figures: list[dict[str, Any]], rows: list[Any],
-                    chunks: list[dict[str, Any]], dues: list[dict[str, Any]]) -> tuple[str | None, dict[str, Any]]:
+                    chunks: list[dict[str, Any]], told: list[dict[str, Any]], dues: list[dict[str, Any]], situation: str = "") -> tuple[str | None, dict[str, Any]]:
     """(model) Draft an answer and verify it. Returns ``(text or None, verifier report)``."""
-    prompt = (f"FIGURES (from SQL over this workspace's ledger):\n{json.dumps(_figure_payload(figures), ensure_ascii=False)}\n\n"
-              + (f"DUE_DATES (rules on file):\n{json.dumps(dues, ensure_ascii=False)}\n\n" if dues else "")
+    prompt = (f"SITUATION:\n{wrap_untrusted('situation', situation, limit=500)}\n\nFIGURES (from SQL over this workspace's ledger):\n{json.dumps(_figure_payload(figures), ensure_ascii=False)}\n\n"
+              + (f"DUE_DATES (dates, limits and rates on file):\n{json.dumps(dues, ensure_ascii=False)}\n\n" if dues else "")
               + f"PROVISIONS (retrieved from the regulatory corpus):\n"
-              f"{json.dumps(_provision_payload(chunks), ensure_ascii=False, default=str)}\n\n"
+              f"{json.dumps(_provision_payload(told), ensure_ascii=False, default=str)}\n\n"
               + wrap_untrusted("user question", question, limit=2000))
+    messages = [ChatMessage("system", SYSTEM_PROMPT), ChatMessage("user", prompt)]
+    text, report = await _draft(c, messages, figures=figures, rows=rows, chunks=chunks, dues=dues)
+    if report["status"] == "rejected":      # say what was wrong, once: a second draft usually passes
+        wrong = "; ".join(f"{x['kind'].replace('_', ' ')}: {x.get('text') or x.get('chunk_key') or x.get('section') or ''}" for x in report["problems"][:5])
+        again = ChatMessage("user", f"{prompt}\n\nAn earlier draft was refused for this: {wrong}. Write it again without that.")
+        text, report = await _draft(c, [messages[0], again], figures=figures, rows=rows, chunks=chunks, dues=dues)
+        report["second_draft"] = True
+    return text, report
+
+
+async def _draft(c: Container, messages: list[ChatMessage], *, figures: list[dict[str, Any]], rows: list[Any],
+                 chunks: list[dict[str, Any]], dues: list[dict[str, Any]]) -> tuple[str | None, dict[str, Any]]:
     try:
-        res = await c.ai.chat([ChatMessage("system", SYSTEM_PROMPT), ChatMessage("user", prompt)],
-                              json_schema=ANSWER_SCHEMA, max_tokens=900)
+        res = await c.ai.chat(messages, json_schema=ANSWER_SCHEMA, max_tokens=900)
     except AIError as exc:
         return None, {"status": "model_unavailable", "error": exc.code or "ai_error"}
     parsed = res.parsed if isinstance(res.parsed, dict) else None
@@ -254,9 +289,11 @@ async def _generate(c: Container, question: str, *, figures: list[dict[str, Any]
     if not isinstance(answer, str) or not answer.strip() or not isinstance(cited, list) \
             or not all(isinstance(k, str) for k in cited):
         return None, {"status": "rejected", "problems": [{"kind": "unparseable_model_output"}]}
+    from_dues = {str(v) for d in dues for v in (d["title"], d["source_ref"])}
+    cited = [k for k in cited if k and k not in from_dues]      # a due-date rule was given too, but it has no chunk_key
     # Statutory amounts quoted verbatim in a retrieved chunk may be repeated; everything else must be a tool amount.
     corpus_amounts = [{"label": "corpus", "amount_minor": a["amount_minor"]}
-                      for ch in chunks for a in verify.extract_amounts(ch["content"]) if a["amount_minor"] is not None]
+                      for text in (*(ch["content"] for ch in chunks), *(d["rule"] for d in dues)) for a in verify.extract_amounts(text) if a["amount_minor"] is not None]
     answer = without_keys(answer, chunks)
     if _ABOUT_THE_PROMPT.search(answer):       # talking about its own instructions instead of the books
         return None, {"status": "rejected", "problems": [{"kind": "talks_about_the_prompt"}]}
@@ -265,7 +302,7 @@ async def _generate(c: Container, question: str, *, figures: list[dict[str, Any]
     if problems:
         return None, {"status": "rejected", "problems": problems[:20]}
     return answer.strip(), {"status": "accepted", "amounts_checked": len(verify.extract_amounts(answer)),
-                            "citations_checked": len(cited), "sections_checked": len(verify.extract_sections(answer))}
+                            "citations_checked": len(cited), "cited": cited, "sections_checked": len(verify.extract_sections(answer))}
 
 
 # --- ask -----------------------------------------------------------------------------------------
@@ -322,12 +359,18 @@ async def ask(c: Container, tx: Tx, p: Principal, body: AskIn) -> dict[str, Any]
     chunks = await corpus.retrieve(c, tx, query)
     notes = await corpus.search_notes(tx, query)
     dues = await compliance.deadlines(tx, question, state=entity.get("state_code"), on=as_of)
+    limits = await compliance.limits(tx, question, state=entity.get("state_code"), on=as_of)
 
     wanted = await tools.select(tx, question)
     books_denied = bool(wanted) and not p.can("ledger.read")
     selections = [] if books_denied else wanted
     if selections and chunks and not _LEGAL_HINT.search(question) and not query.comparison:
         chunks = []  # "what is my cash balance?" is about the books; the cash-payment provision is noise
+    # "When is my GST due?" is answered by the date; export and composition rules would be noise in the answer.
+    told = [] if dues and not limits and not _MORE_THAN_A_DATE.search(question) else chunks
+    if limits and not dues and any(x["title"].startswith("TDS") for x in limits):
+        limits += await compliance.deadlines(tx, "when to deposit TDS", state=entity.get("state_code"), on=as_of)
+    dues = [*dues, *limits]
     fy_start = await reports.fiscal_year_start(tx, as_of)
     results = await tools.run(tools.ToolContext(tx=tx, p=p, as_of=as_of, fy_start=fy_start, entity_id=entity_id, question=question),
                               selections)
@@ -336,18 +379,20 @@ async def ask(c: Container, tx: Tx, p: Principal, body: AskIn) -> dict[str, Any]
     legal = bool(chunks) or bool(_LEGAL_HINT.search(question))
     needs_judgement = any(ch["conflicting_rulings"] or ch["effective_status"] == "disputed" for ch in chunks)
 
-    answer = template_answer(as_of=as_of, results=results, chunks=chunks, query=query, legal=legal, notes=notes,
+    answer = template_answer(as_of=as_of, results=results, chunks=told, query=query, legal=legal, notes=notes,
                              books_denied=books_denied, needs_judgement=needs_judgement, dues=dues)
     generation, verifier = "template", {"status": "not_run", "reason": "ai_unavailable"}
     if c.ai.available and (figures or chunks or dues):
-        draft, verifier = await _generate(c, question, figures=figures, rows=rows, chunks=chunks, dues=dues)
+        draft, verifier = await _generate(c, question, figures=figures, rows=rows, chunks=chunks, told=told, dues=dues, situation=_situation(entity, as_of))
         if draft is not None:
             answer, generation = f"{draft}\n\n{DISCLAIMER}\n{ADVISORY_NOTICE}", "model"
         elif verifier["status"] == "rejected":
             generation = "template_after_rejection"
 
+    cited = set(verifier.get("cited") or ()) if generation == "model" else set()
+    shown = [ch for ch in told if ch["chunk_key"] in cited] or told      # the sources of this answer, not all that was looked at
     grounding = grounding_of(chunks, legal=legal, notes=notes, figures=len(figures), as_of=as_of)
-    citations = [_public_citation(ch) for ch in chunks]
+    citations = [_public_citation(ch) for ch in shown]
     out = {
         "answer": answer, "figures": figures, "citations": citations,
         "tool_calls": [{**r.public(), "figures": len(r.figures)} for r in results],
@@ -355,7 +400,7 @@ async def ask(c: Container, tx: Tx, p: Principal, body: AskIn) -> dict[str, Any]
                       "tools": [r.tool for r in results]},
         "grounding": grounding["badge"], "grounding_detail": grounding,
         "disclaimer": f"{DISCLAIMER} {ADVISORY_NOTICE}",
-        "ca_checklist": checklist(question, chunks, grounding, comparison=query.comparison, needs_judgement=needs_judgement),
+        "ca_checklist": checklist(question, shown or chunks, grounding, comparison=query.comparison, needs_judgement=needs_judgement),
         "generation": generation, "verifier": verifier, "refused": False, "refusal": None,
         "grounding_verified": generation != "template_after_rejection",
         "needs_professional_judgement": needs_judgement,

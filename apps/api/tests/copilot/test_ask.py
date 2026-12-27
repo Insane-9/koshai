@@ -218,7 +218,7 @@ async def test_a_deadline_question_is_answered_with_the_date_on_file(world, ques
 @pytest.mark.asyncio
 async def test_a_question_without_a_deadline_gets_no_due_dates(world) -> None:
     founder = await world.founder()
-    res = await founder.ok("post", "/copilot/ask", {"question": "What is TDS on rent?", "as_of": "2026-12-24"})
+    res = await founder.ok("post", "/copilot/ask", {"question": "What is TDS?", "as_of": "2026-12-24"})
     assert "Next:" not in res["answer"]
 
 
@@ -226,8 +226,44 @@ async def test_a_question_without_a_deadline_gets_no_due_dates(world) -> None:
 async def test_internal_labels_never_reach_the_reader(world, fake_ai) -> None:
     founder = await world.founder()
     fake_ai.answer = lambda *_: {
-        "answer": "TDS is due on the 7th of the following month. The chunk 'ita2025.tds_overview' has more.",
+        "answer": "TDS is due on the 7th of the following month. The chunk 'ita2025.tds_overview' has more. Ask your CA. [ita2025.tds_overview]",
         "citations": ["ita2025.tds_overview"]}
     res = await founder.ok("post", "/copilot/ask", {"question": "When is TDS due?", "as_of": "2026-12-24"})
     assert res["generation"] == "model", res["verifier"]
-    assert "ita2025" not in res["answer"] and "chunk" not in res["answer"].lower()
+    assert "ita2025" not in res["answer"] and "chunk" not in res["answer"].lower() and "Ask your CA.\n" in res["answer"], res["answer"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("question", ["when is my GST due?", "GST kab bharna hai?"])
+async def test_plain_gst_gets_the_two_dates_and_nothing_else(world, question: str) -> None:
+    founder = await world.founder()
+    res = await founder.ok("post", "/copilot/ask", {"question": question, "as_of": "2026-12-24"})
+    assert "11 Jan 2027" in res["answer"] and "20 Jan 2027" in res["answer"]
+    assert "Letter of Undertaking" not in res["answer"] and "Provisions in force" not in res["answer"]
+
+
+@pytest.mark.asyncio
+async def test_a_refused_draft_is_written_once_more(world, fake_ai) -> None:
+    founder = await world.founder()
+    drafts = iter([{"answer": "Pay ₹98,765 by the 7th.", "citations": []}, {"answer": "TDS is due on the 7th of the following month.", "citations": []}])
+    fake_ai.answer = lambda *_: next(drafts)
+    res = await founder.ok("post", "/copilot/ask", {"question": "When is TDS due?", "as_of": "2026-12-24"})
+    assert res["generation"] == "model" and "98,765" not in res["answer"], res["verifier"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("question", "says"), [
+    ("do I need to cut TDS on office rent?", ["10%", "₹50,000 in a month", "07 Jan 2027"]), ("TDS on contractor payments?", ["1%", "2%", "₹1,00,000", "₹30,000 in one payment"]),
+    ("do I need to register for GST?", ["₹40,00,000", "₹20,00,000"])])
+async def test_limits_on_file_are_given(world, question: str, says: list[str]) -> None:
+    founder = await world.founder()
+    res = await founder.ok("post", "/copilot/ask", {"question": question, "as_of": "2026-12-24"})
+    assert all(x in res["answer"] for x in says) and "KoshAI holds" not in res["answer"], res["answer"]
+
+
+@pytest.mark.asyncio
+async def test_only_the_sources_an_answer_used_are_listed(world, fake_ai) -> None:
+    founder = await world.founder()
+    fake_ai.answer = lambda *_: {"answer": "Yes, once rent is more than ₹50,000 in a month.", "citations": ["ita2025.tds_overview"]}
+    res = await founder.ok("post", "/copilot/ask", {"question": "do I need to cut TDS on office rent?", "as_of": "2026-12-24"})
+    assert [c["chunk_key"] for c in res["citations"]] == ["ita2025.tds_overview"], res["citations"]

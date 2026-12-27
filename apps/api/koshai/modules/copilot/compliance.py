@@ -31,6 +31,7 @@ from koshai.core.clock import today_ist
 from koshai.core.db import Tx
 from koshai.core.deps import Principal
 from koshai.core.errors import Conflict, Invalid
+from koshai.core.money import format_inr
 from koshai.modules.copilot.common import (
     ADVISORY_NOTICE,
     entity_profile,
@@ -286,7 +287,7 @@ def _version_on(versions: list[statutory.Rule], on: date) -> statutory.Rule | No
     return None
 
 
-_DEADLINE = re.compile(r"\b(?:due|deadline|last\s+da(?:te|y)|when|by\s+which|what\s+date|which\s+date|kab|kis\s+din)\b", re.I)
+_DEADLINE = re.compile(r"\b(?:due|deadline|last\s+da(?:te|y)|when|by\s+which|what\s+date|which\s+date|kab|kis\s+din|कब)\b", re.I)
 _ALIASES = ((r"\be?pf\b|provident", "pf"), (r"\besic?\b", "esi"), (r"gstr\W*1\b", "gstr1"), (r"gstr\W*3\s*b", "gstr3b"),
             (r"gstr\W*9\b", "gstr9"), (r"pmt\W*0?6", "pmt06"), (r"cmp\W*0?8", "cmp08"), (r"aoc\W*4", "aoc4"),
             (r"mgt\W*7a?", "mgt7"), (r"dpt\W*3", "dpt3"), (r"income\W*tax\s+return|\bitr\b", "itr"),
@@ -301,6 +302,8 @@ async def deadlines(tx: Tx, question: str, *, state: str | None, on: date) -> li
     if not _DEADLINE.search(question):
         return []
     named = {token for pattern, token in _ALIASES if re.search(pattern, question, re.I)}
+    if not named & {"gstr1", "gstr3b", "gstr9", "pmt06", "cmp08"} and re.search(r"\bgst\b|जीएसटी", question, re.I):
+        named |= {"gstr1", "gstr3b"}      # plain "GST": the two everyone files
     if not named:
         return []
     out = []
@@ -319,6 +322,42 @@ async def deadlines(tx: Tx, question: str, *, state: str | None, on: date) -> li
                     "source_ref": rule.source_ref,
                     "next": f"{upcoming[0][0]:%d %b %Y} ({upcoming[0][2]})" if upcoming else None})
     return out[:4]
+
+
+_TDS = re.compile(r"\b(?:tds|tax\s+deducted|deduct\w*)\b|टीडीएस", re.I)
+_PAID_FOR = ((r"\b(?:machine\w*|equipment|plant)\b", "rent_plant_machinery"), (r"\b(?:rent\w*|kiraya|lease)\b|किराया", "rent_land_building"),
+             (r"\b(?:sub-?)?contract(?:or)?s?\b|\bthekedar\b", "contractor"), (r"\b(?:professional\w*|consult\w*|lawyer|advocate|doctor|freelanc\w*)\b", "professional_fees"),
+             (r"\btechnical\b", "technical_fees"), (r"\b(?:commission|broker\w*)\b", "commission_brokerage"))
+_REGISTER = re.compile(r"\b(?:regist\w*|limit|threshold|gstin|gst\s+number)\b", re.I)
+
+
+async def limits(tx: Tx, question: str, *, state: str | None, on: date) -> list[dict[str, Any]]:
+    """The limit and rate on file for "do I need to register for GST?" and "do I cut TDS on rent?". Same shape as ``deadlines``."""
+    wanted: list[tuple[str, str]] = []
+    if re.search(r"\bgst\b|जीएसटी", question, re.I) and _REGISTER.search(question):
+        wanted += [("gst.registration_threshold", "goods"), ("gst.registration_threshold", "services")]
+    if _TDS.search(question):
+        wanted += [("tds.section", key) for pattern, key in _PAID_FOR if re.search(pattern, question, re.I)][:1]
+    out = []
+    for code, key in wanted:
+        r = await tx.fetch_one(
+            "SELECT title, params, source_ref, verification_status FROM statutory_rules WHERE code = %(c)s AND key = %(k)s AND jurisdiction = ANY(%(j)s) "
+            "AND verification_status <> 'superseded' AND effective_from <= %(on)s AND (effective_to IS NULL OR effective_to >= %(on)s) "
+            "ORDER BY (jurisdiction <> 'IN') DESC, effective_from DESC LIMIT 1",
+            {"c": code, "k": key, "j": ["IN"] + ([f"IN-{state.upper()}"] if state else []), "on": on})
+        if r is None:
+            continue
+        p = r["params"]
+        if code == "tds.section":
+            person, other = (f"{p['rates_bps'][k] / 100:g}%" for k in ("individual_huf", "other"))
+            rate = person if person == other else f"{person} when the payee is an individual or HUF, {other} otherwise"
+            over = [f"{format_inr(p['aggregate_threshold_minor'], paise=False)} in a {str(p['aggregate_period']).replace('_', ' ')}"] if p.get("aggregate_threshold_minor") else []
+            over += [f"{format_inr(p['single_threshold_minor'], paise=False)} in one payment"] if p.get("single_threshold_minor") else []
+            rule = f"Deduct {rate} once payments to one payee are more than {' or '.join(over)}. Some small individual and HUF businesses do not have to deduct"
+        else:
+            rule = f"Register once turnover in a financial year is more than {format_inr(p['aggregate_turnover_minor'], paise=False)}. Some businesses must register at any turnover"
+        out.append({"title": r["title"], "rule": rule, "status": r["verification_status"], "source_ref": r["source_ref"], "next": None})
+    return out
 
 
 def obligations(rules: dict[str, list[statutory.Rule]], facts: Facts, on: date) -> list[dict[str, Any]]:
