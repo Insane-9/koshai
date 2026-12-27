@@ -33,6 +33,7 @@ try {
   check((await main()) === left, "the page behind does not move");
   check(Math.abs(now.x - icon.x) < 1.5 && Math.abs(now.y - icon.y) < 1.5, `the icons stay where they were (${now.x - icon.x}, ${now.y - icon.y})`);
   check((await page.getByRole("tooltip").count()) === 0, "no pop-up names over it");
+  check((await nav.getByText("Tax and papers", { exact: true }).count()) === 1, "opened by the pointer, the groups have their names");
   await shot(page, "sidebar-hover");
   await away();
   check((await width()) === 60, "it closes when the pointer leaves");
@@ -55,6 +56,17 @@ try {
   await page.keyboard.press("Enter");
   await page.waitForTimeout(400);
   check((await width()) === 244, "the button works from the keyboard");
+  await page.goto(`${BASE}/ledger`);
+  const group = nav.getByRole("button", { name: "Books", exact: true });
+  const other = nav.getByRole("button", { name: "Tax and papers", exact: true });
+  await group.waitFor();
+  const colour = (l) => l.evaluate((e) => getComputedStyle(e).color);
+  await away();
+  check((await colour(group)) !== (await colour(other)), "the group of the open page stands out");
+  await shot(page, "sidebar-group");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.waitForTimeout(400);
+  await shot(page, "sidebar-group-dark");
 } catch (e) { problems.push(e.message); }
 await browser.close();
 console.log(problems.length ? `FAILED\n${problems.join("\n")}` : "sidebar passed");

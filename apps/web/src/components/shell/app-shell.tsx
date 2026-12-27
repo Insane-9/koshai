@@ -55,12 +55,12 @@ function NavLink({ item, active, collapsed, peek = false, count, onNavigate }: {
       aria-label={narrow ? item.label : undefined}
       className={cn(
         "group relative flex h-9 items-center gap-3 rounded-[9px] px-2.5 text-[13.5px] font-medium transition-colors",
-        active ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-ink-2 hover:bg-surface/70 hover:text-ink",
+        active ? "bg-accent-soft text-ink shadow-sm ring-1 ring-accent-line" : "text-ink-2 hover:bg-surface/70 hover:text-ink",
         collapsed && "px-[13.5px]", // the icon sits in the same spot with and without its label
       )}
     >
       {/* The marker sits on the panel's edge, or on the group's line when the page is inside a group. */}
-      {active && !collapsed && <span className="absolute -left-3 [.border-l_&]:-left-[10px] h-4 w-[3px] rounded-r-full bg-accent" aria-hidden="true" />}
+      {active && <span className={cn("absolute h-4 w-[3px] rounded-r-full bg-accent", collapsed ? "-left-2" : "-left-3 [.border-l_&]:-left-[10px]")} aria-hidden="true" />}
       <item.icon className={cn("h-[17px] w-[17px] shrink-0", active ? "text-accent" : "text-ink-3 group-hover:text-ink-2")} strokeWidth={1.9} />
       {!narrow && <span className="truncate">{item.label}</span>}
       {count > 0 && (
@@ -79,7 +79,8 @@ function Sidebar({ collapsed, peek = false, onToggle, onNavigate, mobile = false
   const groups = visibleNav(can);
   const current = activeHref(pathname);
   const [opened, setOpened] = useState<Record<string, boolean>>({});
-  const isOpen = (group: NavGroup) => !group.folded || (opened[group.label ?? ""] ?? group.items.some((i) => i.href === current));
+  const holdsPage = (group: NavGroup) => group.items.some((i) => i.href === current);
+  const isOpen = (group: NavGroup) => !group.folded || (opened[group.label ?? ""] ?? holdsPage(group));
   const reminders = useReminders();
   const badges = useBadges({ drafts: can("capture.read"), approvals: can("approvals.read") });
 
@@ -108,11 +109,17 @@ function Sidebar({ collapsed, peek = false, onToggle, onNavigate, mobile = false
           <div key={group.label ?? "main"} className={cn(!collapsed && group.label && "border-t border-line pt-2")}>
             {group.label && !collapsed && (
               <button type="button" aria-expanded={isOpen(group)} onClick={() => setOpened((o) => ({ ...o, [group.label!]: !isOpen(group) }))}
-                className="flex h-8 w-full items-center justify-between rounded-[9px] px-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3 hover:bg-surface/70 hover:text-ink">
+                className={cn("flex h-8 w-full items-center justify-between rounded-[9px] px-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] hover:bg-surface/70 hover:text-ink", holdsPage(group) ? "text-accent" : "text-ink-2")}>
                 {group.label}<ChevronDown className={cn("h-3.5 w-3.5 transition-transform", isOpen(group) && "rotate-180")} aria-hidden="true" />
               </button>
             )}
-            {group.label && collapsed && <div className="mx-2 mb-2 h-px bg-line" />}
+            {/* The same height with and without the name, so the rows stay put when the pointer opens the sidebar. */}
+            {group.label && collapsed && (
+              <div className="flex h-8 items-center gap-2.5 px-[13.5px]">
+                {peek && <span className={cn("shrink-0 text-[11px] font-semibold uppercase tracking-[0.08em]", holdsPage(group) ? "text-accent" : "text-ink-2")}>{group.label}</span>}
+                <span className="h-px flex-1 bg-line-strong" aria-hidden="true" />
+              </div>
+            )}
             <div className={cn("space-y-0.5", !collapsed && !isOpen(group) && "hidden", !collapsed && group.label && "ml-[18px] border-l border-line-strong pl-2")}>
               {group.items.map((item) => (
                 <NavLink key={item.href} item={item} active={current === item.href} collapsed={collapsed} peek={peek} onNavigate={onNavigate}
