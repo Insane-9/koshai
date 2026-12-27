@@ -14,6 +14,10 @@ export interface SessionData {
   step_up_fresh: boolean;
   step_up_window_minutes: number;
   ai_provider: "sarvam" | "offline" | string;
+  /** Sarvam is switched off for everyone on this server. */
+  ai_off: boolean;
+  /** Runs this server, so may switch Sarvam off and read problem reports. */
+  is_operator: boolean;
 }
 
 interface SessionContextValue {

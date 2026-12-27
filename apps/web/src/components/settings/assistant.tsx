@@ -1,5 +1,6 @@
 "use client";
 
+import { Problem } from "@/components/report/problem";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, ExternalLink, Unplug } from "lucide-react";
 import { useState } from "react";
@@ -75,7 +76,7 @@ export function AssistantTab() {
               {d.may_connect && !fresh && <Button variant={d.key ? "secondary" : "primary"} loading={connect.isPending} onClick={() => connect.mutate()}>{d.key ? "Make a new key" : "Connect my assistant"}</Button>}
               {d.key && <Button variant="ghost" icon={<Unplug className="h-4 w-4" />} onClick={() => setEnding(true)}>Disconnect</Button>}
             </div>
-            {connect.error && <p role="alert" className="text-sm text-neg">{errorMessage(connect.error)}</p>}
+            {connect.error && <Problem className="text-sm text-neg">{errorMessage(connect.error)}</Problem>}
           </CardBody>
         </Card>
 
@@ -108,7 +109,7 @@ export function AssistantTab() {
                 Each one signs in with their own key and sees only what their role sees. Turning this off disconnects them at once.
                 {d.connected_teammates ? ` ${d.connected_teammates} connected now.` : ""}</span>
             </label>
-            {allow.error && <p role="alert" className="mt-2 text-sm text-neg">{errorMessage(allow.error)}</p>}
+            {allow.error && <Problem className="mt-2 text-sm text-neg">{errorMessage(allow.error)}</Problem>}
           </CardBody>
         </Card>}
 

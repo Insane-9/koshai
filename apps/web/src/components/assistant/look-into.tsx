@@ -1,10 +1,12 @@
 "use client";
 
+import { Problem } from "@/components/report/problem";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Check, CircleAlert, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button, Spinner } from "@/components/ui/button";
+import { ReportLink } from "@/components/report/problem";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
@@ -27,6 +29,7 @@ const PAGES: Record<string, { href: string; label: string }> = {
   ledger: { href: "/ledger", label: "Ledger" },
 };
 const WHY: Record<string, string> = {
+  switched_off: "Sarvam calls have been switched off in the admin settings. Please contact the admin.",
   figures_did_not_match: "The answer had amounts or dates that are not in your books, so it is not shown. Please ask again.",
   nothing_read: "Nothing in your books could be read for this. Try asking about money, bills, approvals or month end.",
   stopped: "This was interrupted. Please ask again.",
@@ -70,7 +73,7 @@ export function LookInto({ title, solo }: { title: string; solo: boolean }) {
           <div className="flex flex-wrap gap-2">
             {ready.map((q) => <Button key={q} size="sm" disabled={working} onClick={() => ask.mutate(q)}>{q}</Button>)}
           </div>
-          {ask.error && <p role="alert" className="text-[13px] text-neg">{ask.error.message}</p>}
+          {ask.error && <Problem className="text-[13px] text-neg">{ask.error.message}</Problem>}
         </div>
       )}
       {shown && (
@@ -82,6 +85,7 @@ export function LookInto({ title, solo }: { title: string; solo: boolean }) {
             )}
           </div>
           <Answer look={shown} />
+          {shown.status !== "working" && <ReportLink className="mt-3" label="Report this answer" report={{ source: "mira", shown: [shown.answer?.summary, ...(shown.answer?.points ?? []).map((x) => `${x.title}: ${x.detail}`)].filter(Boolean).join("\n") || (WHY[shown.problem ?? ""] ?? "This could not be answered just now."), said: shown.question }} />}
         </div>
       )}
       {items.length > 1 && (

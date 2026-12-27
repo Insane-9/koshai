@@ -1,5 +1,6 @@
 "use client";
 
+import { Problem } from "@/components/report/problem";
 import { ArrowLeft, ArrowRight, LockKeyhole } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -105,7 +106,7 @@ function LoginFlow() {
         ) : (
           <div className="space-y-5">
             <OtpInput value={code} onChange={(v) => { setCode(v); setError(null); }} onComplete={submitCode} invalid={Boolean(error)} disabled={busy} />
-            {error && <p role="alert" className="text-center text-[13px] text-neg">{error}</p>}
+            {error && <Problem className="text-center text-[13px] text-neg">{error}</Problem>}
             <Button variant="primary" size="lg" className="w-full" loading={busy} disabled={code.length !== 6} onClick={() => submitCode(code)}>Verify and sign in</Button>
           </div>
         )}

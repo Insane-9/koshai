@@ -1,5 +1,6 @@
 "use client";
 
+import { Problem } from "@/components/report/problem";
 import { AlarmClock } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -34,7 +35,7 @@ export function Snooze({ reminder, label = "Snooze" }: { reminder: Reminder; lab
           <Input aria-label="When should I remind you?" value={when} maxLength={100} onChange={(e) => setWhen(e.target.value)} placeholder="50 min, or 5.5 hours" className="h-8" />
           <Button type="submit" size="sm" variant="primary" disabled={!when.trim()} loading={snooze.isPending}>Set</Button>
         </form>
-        {snooze.error && <p role="alert" className="mt-2 text-xs text-neg">{errorMessage(snooze.error)}</p>}
+        {snooze.error && <Problem className="mt-2 text-xs text-neg">{errorMessage(snooze.error)}</Problem>}
       </PopoverContent>
     </Popover>
   );

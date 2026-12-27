@@ -35,6 +35,10 @@ export class ApiError extends Error {
   }
 }
 
+/** The last few failures by the words people saw, so a report can carry the code and request number behind them. */
+const failures = new Map<string, { code: string; requestId: string | null }>();
+export function lastFailure(message: string) { return failures.get(message); }
+
 const BASE = "/api/v1";
 let csrfToken: string | null = null;
 let stepUpHandler: ((message: string) => Promise<boolean>) | null = null;
@@ -114,6 +118,9 @@ async function request<T>(method: string, path: string, opts: RequestOptions = {
     /* non-JSON error body */
   }
   const error = new ApiError(response.status, parsed);
+  failures.delete(error.message);
+  failures.set(error.message, { code: error.code, requestId: error.requestId });
+  if (failures.size > 20) failures.delete(failures.keys().next().value!);
 
   if (response.status === 401 && !opts.quiet401) {
     unauthenticatedHandler?.();

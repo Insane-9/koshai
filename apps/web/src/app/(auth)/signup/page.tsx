@@ -1,5 +1,6 @@
 "use client";
 
+import { Problem } from "@/components/report/problem";
 import { ArrowRight, Check } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -106,7 +107,7 @@ export default function SignupPage() {
             ))}
           </ul>
         )}
-        {formError && <p role="alert" className="text-[13px] text-neg">{formError}</p>}
+        {formError && <Problem className="text-[13px] text-neg">{formError}</Problem>}
         <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy} disabled={!valid}>
           Continue <ArrowRight className="h-4 w-4" />
         </Button>

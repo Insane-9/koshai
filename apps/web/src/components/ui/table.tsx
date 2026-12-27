@@ -5,6 +5,7 @@ import type { HTMLAttributes, ReactNode, TdHTMLAttributes, ThHTMLAttributes } fr
 import { cn } from "@/lib/cn";
 import { inr, type MoneyOptions } from "@/lib/format";
 import { Button } from "./button";
+import { ReportLink } from "@/components/report/problem";
 import { EmptyState, Skeleton } from "./card";
 
 /** Dense, readable finance table. Numeric columns: pass `num` to Th/Td for right-aligned tabular figures. */
@@ -104,7 +105,7 @@ export function DataState({
       <EmptyState
         title="Could not load this"
         description={message}
-        action={onRetry ? <Button onClick={onRetry}>Try again</Button> : undefined}
+        action={<div className="flex flex-col items-center gap-2">{onRetry && <Button onClick={onRetry}>Try again</Button>}<ReportLink report={{ source: "error", shown: message }} /></div>}
       />
     );
   }

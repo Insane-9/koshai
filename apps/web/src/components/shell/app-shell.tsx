@@ -1,13 +1,14 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, Check, ChevronDown, ChevronsUpDown, Info, Keyboard, LogOut, Menu as MenuIcon, Mic, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, ShieldAlert, Sun, WifiOff, X } from "lucide-react";
+import { Bell, Check, ChevronDown, ChevronsUpDown, Flag, Info, Keyboard, LogOut, Menu as MenuIcon, Mic, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, ShieldAlert, Sun, WifiOff, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useOnline, useStored } from "@/lib/use-stored";
 import { Mark } from "@/components/brand";
 import { ThemeMenu } from "@/components/theme-menu";
+import { openReport } from "@/lib/report";
 import { useTheme } from "@/components/theme";
 import { Avatar, Badge, Kbd } from "@/components/ui/card";
 import { Leaving } from "@/components/ui/leaving";
@@ -236,6 +237,7 @@ function UserMenu({ onOpenShortcuts }: { onOpenShortcuts: () => void }) {
         <MenuItem onSelect={() => router.push("/settings")}><Settings className="h-4 w-4" /> Settings &amp; security</MenuItem>
         <MenuItem onSelect={onOpenShortcuts}><Keyboard className="h-4 w-4" /> Keyboard shortcuts <Kbd className="ml-auto">?</Kbd></MenuItem>
         <MenuItem onSelect={() => router.push("/settings?tab=about")}><Info className="h-4 w-4" /> About KoshAI</MenuItem>
+        <MenuItem onSelect={() => openReport({ source: "other", shown: "Reported from the menu" })}><Flag className="h-4 w-4" /> Report a problem</MenuItem>
         <MenuLabel>Theme</MenuLabel>
         <div className="flex gap-1 px-2 pb-1.5">
           {([["light", Sun], ["dark", Moon], ["system", Monitor]] as const).map(([value, Icon]) => (

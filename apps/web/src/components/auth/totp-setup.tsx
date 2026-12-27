@@ -1,5 +1,6 @@
 "use client";
 
+import { Problem } from "@/components/report/problem";
 import { Check, Copy, Download, KeyRound, Smartphone } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
@@ -99,7 +100,7 @@ export function TotpSetup({ onEnrolled }: { onEnrolled: (result: { recovery_code
             <div className="mt-3">
               <OtpInput value={code} onChange={(v) => { setCode(v); setError(null); }} onComplete={confirm} invalid={Boolean(error)} disabled={busy || !setup} autoFocus={false} />
             </div>
-            {error && <p role="alert" className="mt-3 text-[13px] text-neg">{error}</p>}
+            {error && <Problem className="mt-3 text-[13px] text-neg">{error}</Problem>}
           </div>
         </li>
       </ol>

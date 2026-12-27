@@ -1,5 +1,6 @@
 "use client";
 
+import { Problem } from "@/components/report/problem";
 import { ArrowRight, Boxes, Check, Cloud, Factory, Palette, ShoppingBag } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
@@ -118,7 +119,7 @@ function Onboarding() {
             </div>
           </fieldset>
 
-          {error && <p role="alert" className="text-[13px] text-neg">{error}</p>}
+          {error && <Problem className="text-[13px] text-neg">{error}</Problem>}
           <div className="flex items-center justify-between gap-4 border-t border-line pt-5">
             <p className="text-xs text-ink-3">Financial year: 1 April – 31 March · Currency: INR</p>
             <Button type="submit" variant="primary" size="lg" loading={busy} disabled={name.trim().length === 0}>

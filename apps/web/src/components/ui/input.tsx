@@ -1,6 +1,8 @@
 "use client";
 
 import { forwardRef, useId, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { ReportLink } from "@/components/report/problem";
+import { lastFailure } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { inr, parseRupees, rupeesInput } from "@/lib/format";
 
@@ -58,7 +60,7 @@ export function Field({ label, hint, error, optional, className, children }: Fie
       </label>
       {children({ id, "aria-invalid": Boolean(error), "aria-describedby": describedBy })}
       {error ? (
-        <p id={`${id}-error`} role="alert" className="text-xs text-neg">{error}</p>
+        <p id={`${id}-error`} role="alert" className="text-xs text-neg">{error}{typeof error === "string" && lastFailure(error) && <ReportLink className="ml-2" report={{ source: "error", shown: error }} />}</p>
       ) : hint ? (
         <p id={`${id}-hint`} className="text-xs text-ink-3">{hint}</p>
       ) : null}

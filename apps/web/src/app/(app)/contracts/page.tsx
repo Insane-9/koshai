@@ -1,5 +1,6 @@
 "use client";
 
+import { Problem } from "@/components/report/problem";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { FileSearch, FileSignature, Plus, Search, ShieldCheck, ShieldX } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -49,7 +50,7 @@ function VerifyDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (op
           {busy ? "Checking…" : "Choose a PDF"}
           <input type="file" accept="application/pdf" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void check(f); }} />
         </label>
-        {error && <p role="alert" className="text-[13px] text-neg">{error}</p>}
+        {error && <Problem className="text-[13px] text-neg">{error}</Problem>}
         {result && (
           <Callout tone={result.match ? "pos" : "neg"} icon={result.match ? <ShieldCheck className="h-4 w-4" /> : <ShieldX className="h-4 w-4" />}
             title={result.match ? (result.matched_as === "completion_certificate" ? "Genuine completion certificate" : "Genuine signed document") : "No match"}>

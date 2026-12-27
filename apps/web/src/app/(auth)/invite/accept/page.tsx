@@ -1,5 +1,6 @@
 "use client";
 
+import { Problem } from "@/components/report/problem";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ArrowRight, Building2, CalendarClock, LogOut, UserRound } from "lucide-react";
 import Link from "next/link";
@@ -113,7 +114,7 @@ export default function AcceptInvitationPage() {
       ) : (
         <div className="space-y-3">
           {session.workspace && <p className="text-[13px] text-ink-3">You will switch from {session.workspace.name} to {inv.workspace}. You can switch back at any time.</p>}
-          {acceptError && <p role="alert" className="text-[13px] text-neg">{acceptError}</p>}
+          {acceptError && <Problem className="text-[13px] text-neg">{acceptError}</Problem>}
           <Button variant="primary" size="lg" className="w-full" loading={accept.isPending} onClick={() => accept.mutate()}>
             Accept and join <ArrowRight className="h-4 w-4" />
           </Button>

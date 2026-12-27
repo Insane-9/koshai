@@ -1,5 +1,6 @@
 "use client";
 
+import { Problem } from "@/components/report/problem";
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus, Scale, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -129,7 +130,7 @@ export function JournalForm({ open, onOpenChange, onPosted }: { open: boolean; o
         </div>
         <Button variant="ghost" size="sm" className="mt-2" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => setLines((prev) => [...prev, blank()])}>Add line</Button>
       </div>
-      {error && <p role="alert" className="mt-3 text-[13px] text-neg">{error}</p>}
+      {error && <Problem className="mt-3 text-[13px] text-neg">{error}</Problem>}
     </Dialog>
   );
 }

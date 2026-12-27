@@ -1,5 +1,6 @@
 "use client";
 
+import { Problem } from "@/components/report/problem";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Mic, PhoneOff, XCircle } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -198,7 +199,7 @@ export default function TalkPage() {
                     <Field label={t.day}>{(p) => <Input {...p} type="date" min={s.today} max={s.latest_date} value={day} onChange={(e) => { setDay(e.target.value); setHeard(false); }} className="h-11 text-base" />}</Field>
                     <Field label={t.amount}>{(p) => <MoneyInput {...p} value={pay} onValueChange={(v) => setAmount(v ?? 0)} aria-invalid={!validAmount} className="h-11 text-base" />}</Field>
                   </div>
-                  {error && <p role="alert" className="text-sm text-neg">{error}</p>}
+                  {error && <Problem className="text-sm text-neg">{error}</Problem>}
                   <Button type="submit" variant="primary" size="lg" className="h-auto min-h-12 w-full whitespace-normal py-2.5" disabled={!validDay || !validAmount} loading={reply.isPending}>
                     {validDay && validAmount ? fill(t.confirm, { amount: inr(pay), day: longDay(day, language) }) : t.when}
                   </Button>

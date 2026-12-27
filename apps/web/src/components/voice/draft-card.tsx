@@ -1,5 +1,6 @@
 "use client";
 
+import { Problem } from "@/components/report/problem";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowUpRight, Check, CircleHelp, FileText, Keyboard, Mic, ShieldX, Trash2, Volume2 } from "lucide-react";
 import Link from "next/link";
@@ -236,7 +237,7 @@ export function DraftCard({ draft: initial, onChange, onDone, compact = false, i
         </div>
       )}
 
-      {error && <p role="alert" className="border-t border-line px-5 py-2.5 text-[13px] text-neg">{error}</p>}
+      {error && <Problem className="border-t border-line px-5 py-2.5 text-[13px] text-neg">{error}</Problem>}
 
       <footer className="flex items-center gap-2 border-t border-line px-4 py-3">
         {editable ? (

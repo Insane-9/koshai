@@ -1,5 +1,6 @@
 "use client";
 
+import { Problem } from "@/components/report/problem";
 import type { ReactNode } from "react";
 import { Button } from "./button";
 import { Dialog } from "./overlay";
@@ -40,7 +41,7 @@ export function ConfirmDialog({
       }
     >
       {children}
-      {error && <p role="alert" className="mt-3 text-[13px] text-neg">{error}</p>}
+      {error && <Problem className="mt-3 text-[13px] text-neg">{error}</Problem>}
     </Dialog>
   );
 }

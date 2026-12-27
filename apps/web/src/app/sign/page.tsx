@@ -1,5 +1,6 @@
 "use client";
 
+import { Problem } from "@/components/report/problem";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Download, FileText, Lock, Mail, ShieldCheck, XCircle } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -203,7 +204,7 @@ export default function SignPage() {
               <Panel title="Enter the code" icon={<ShieldCheck className="h-5 w-5" />} description={`We sent a 6-digit code to ${email}. It expires in 10 minutes.`}>
                 <div className="space-y-4">
                   <OtpInput value={code} onChange={(v) => { setCode(v); setError(null); }} onComplete={(v) => verify.mutate(v)} invalid={Boolean(error)} disabled={verify.isPending} />
-                  {error && <p role="alert" className="text-center text-[13px] text-neg">{error}</p>}
+                  {error && <Problem className="text-center text-[13px] text-neg">{error}</Problem>}
                   <div className="flex justify-between gap-2">
                     <Button variant="ghost" loading={sendCode.isPending} onClick={() => sendCode.mutate()}>Send a new code</Button>
                     <Button variant="primary" loading={verify.isPending} disabled={code.length !== 6} onClick={() => verify.mutate(code)}>Confirm</Button>

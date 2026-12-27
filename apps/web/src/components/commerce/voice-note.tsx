@@ -1,5 +1,6 @@
 "use client";
 
+import { Problem } from "@/components/report/problem";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Mic, Square, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -103,7 +104,7 @@ export function VoiceNote({ talkId, customer, language }: { talkId: string; cust
           <Button size="sm" variant="ghost" icon={<Trash2 className="h-4 w-4" />} loading={remove.isPending} onClick={() => remove.mutate()}>Remove</Button>
         </div>
       </>) : null}
-      {problem && <p role="alert" className="text-sm text-neg">{errorText(problem)}</p>}
+      {problem && <Problem className="text-sm text-neg">{errorText(problem)}</Problem>}
     </section>
   );
 }

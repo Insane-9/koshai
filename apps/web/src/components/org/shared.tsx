@@ -1,5 +1,6 @@
 "use client";
 
+import { Problem } from "@/components/report/problem";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LockKeyhole } from "lucide-react";
 import { useCallback, useId, type ReactNode, type SelectHTMLAttributes } from "react";
@@ -99,7 +100,7 @@ export const lockIcon = <LockKeyhole className="h-4 w-4" aria-hidden="true" />;
 /** The server's message for a failed form, shown above the footer. */
 export function FormError({ message, className }: { message: string | null | undefined; className?: string }) {
   if (!message) return null;
-  return <p role="alert" className={cn("rounded-[8px] border border-neg/20 bg-neg-soft px-3 py-2 text-[13px] text-neg", className)}>{message}</p>;
+  return <Problem className={cn("rounded-[8px] border border-neg/20 bg-neg-soft px-3 py-2 text-[13px] text-neg", className)}>{message}</Problem>;
 }
 
 export const limitText = (minor: number | null | undefined) => (minor === null || minor === undefined ? "No limit" : inr(minor, { paise: "auto" }));
@@ -174,7 +175,7 @@ export function EntityScopePicker({
           {value.length === 0 && <p className="text-xs text-warn">Pick at least one entity, or choose “All entities”.</p>}
         </div>
       )}
-      {error && <p role="alert" className="text-xs text-neg">{error}</p>}
+      {error && <Problem className="text-xs text-neg">{error}</Problem>}
     </fieldset>
   );
 }
