@@ -2,16 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRecorder } from "@/components/voice/use-recorder";
+import { ApiError } from "@/lib/api";
 import { koshApi } from "@/lib/kosh";
 import { afterWakePhrase } from "./wake-phrase";
 
 const MIN_BYTES = 1200; // less than this is a knock, not words
 const LONGEST_MS = 20_000; // nobody calls Mira with a speech: long talk is dropped, unsent
 const AGAIN_MS = 250;
-const AFTER_ERROR_MS = 30_000;
+const AFTER_ERROR_MS = 10_000; // the connection or the service is in trouble: wait a little
 const REST_AFTER = 20; // clips in a row without her name (a TV, a meeting): stop spending until someone touches the screen
 
-export type WakeState = "off" | "listening" | "paused" | "blocked" | "unsupported";
+export type WakeState = "off" | "listening" | "resting" | "paused" | "blocked" | "unsupported";
 
 /**
  * "Hey Mira" while this tab is in front. The page itself notices when someone is talking; only that short clip goes to
@@ -62,15 +63,19 @@ export function useWakeWord({ enabled, paused, supported, onWake }: { enabled: b
     if (!live.current) return;
     if (blob.size < MIN_BYTES || Date.now() - openedAt.current > LONGEST_MS) { again(AGAIN_MS); return; }
     try {
-      const { text } = await koshApi.transcribe(blob);
+      const { text } = await koshApi.transcribe(blob, true);
       if (!live.current) return;
       const rest = afterWakePhrase(text.replace(/\s+/g, " "));
       if (rest !== null) { misses.current = 0; callback.current(rest); return; }
       misses.current += 1;
       if (misses.current >= REST_AFTER) { setResting(true); return; }
       again(AGAIN_MS);
-    } catch {
-      if (live.current) again(AFTER_ERROR_MS);
+    } catch (err) {
+      if (!live.current) return;
+      // A cough or a door has no words in it. That is not a fault, so listen again at once: waiting here made her deaf.
+      const noWords = err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 429;
+      if (noWords && (misses.current += 1) >= REST_AFTER) { setResting(true); return; }
+      again(noWords ? AGAIN_MS : AFTER_ERROR_MS);
     }
   };
   const { start, cancel } = useRecorder((blob) => void heard(blob), () => again(AGAIN_MS));
@@ -88,6 +93,6 @@ export function useWakeWord({ enabled, paused, supported, onWake }: { enabled: b
   }, [run, round, start, cancel]);
   useEffect(() => (run ? cancel : undefined), [run, cancel]); // let go of the microphone only when listening ends, not between clips
 
-  const state = !enabled ? "off" : !supported ? "unsupported" : blocked ? "blocked" : run ? "listening" : "paused";
+  const state = !enabled ? "off" : !supported ? "unsupported" : blocked ? "blocked" : run ? "listening" : resting ? "resting" : "paused";
   return { state, retry: () => setBlocked(false) };
 }

@@ -13,6 +13,7 @@ import { useSession } from "@/lib/session";
 import { speakAloud, stopSpeaking } from "@/lib/speech";
 import { useMicTaken } from "@/lib/microphone";
 import { useStored } from "@/lib/use-stored";
+import { SWITCHED_OFF } from "@/lib/report";
 import { KoshContext, type KoshController, type Message } from "./kosh-context";
 import { KoshWindow } from "./kosh-window";
 import { useWakeWord } from "./use-wake-word";
@@ -36,7 +37,8 @@ export function KoshProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const allowed = can("capture.create") || can("copilot.ask");
   const canLog = can("capture.create");
-  const sarvamVoice = session?.ai_provider !== "offline";
+  const switchedOff = session?.ai_off ?? false;
+  const sarvamVoice = session?.ai_provider !== "offline" && !switchedOff;
 
   const [isOpen, setOpen] = useState(false);
   const [inline, setInline] = useState(false);
@@ -66,6 +68,7 @@ export function KoshProvider({ children }: { children: ReactNode }) {
   const showing = useRef(false);
   const spaceHeld = useRef(false);
   const typing = useRef(false); // this recording is for the message box
+  const cancelRef = useRef<() => void>(() => undefined);
   const listenRef = useRef<(handsFree: boolean, toType?: boolean) => Promise<void>>(async () => undefined);
   useEffect(() => { showing.current = isOpen || inline; }, [isOpen, inline]);
 
@@ -118,6 +121,7 @@ export function KoshProvider({ children }: { children: ReactNode }) {
   const send = useCallback((raw: string, choice?: string, said: Said = "typed", shown?: string) => {
     const text = raw.trim();
     if (!text || busy.current) return;
+    cancelRef.current(); // an option was tapped while she was listening
     say({ role: "user", text: shown ?? text, spoken: said === "spoken" });
     setTurn((t) => ({ ...t, options: [], quick: [] }));
     void run("Thinking…", said, () => koshApi.turn({ text, session_id: sessionId.current, choice, language }), async (err) => {
@@ -175,13 +179,17 @@ export function KoshProvider({ children }: { children: ReactNode }) {
     if (busy.current) return;
     typing.current = toType;
     stopSpeaking();
+    if (switchedOff) {
+      toast.error(SWITCHED_OFF);
+      return;
+    }
     if (!sarvamVoice) {
       toast.message("Voice needs a Sarvam API key", { description: "Type instead. Everything else works the same." });
       return;
     }
     if (await recorder.start({ handsFree })) setPhase("recording");
-  }, [sarvamVoice, recorder]);
-  useEffect(() => { listenRef.current = listen; });
+  }, [sarvamVoice, switchedOff, recorder]);
+  useEffect(() => { listenRef.current = listen; cancelRef.current = recorder.cancel; });
 
   const finishListening = useCallback(async () => {
     sendAudio(await recorder.stop());
@@ -248,9 +256,9 @@ export function KoshProvider({ children }: { children: ReactNode }) {
   const { state: wake, retry: retryWake } = useWakeWord({
     enabled: allowed && wakeEnabled,
     supported: sarvamVoice,
-    paused: phase !== "idle" || speaking || isOpen || micTaken,
+    paused: phase !== "idle" || speaking || micTaken,
     onWake: (rest) => {
-      openFresh();
+      if (!showing.current) openFresh(); // with the conversation on screen, her name carries on with it
       if (rest) send(rest, undefined, "spoken");
       else void listenRef.current(true);
     },

@@ -15,7 +15,8 @@ import { useKosh } from "./kosh-context";
 const WAKE_TEXT = {
   off: "Say “Hey Mira” with this tab open and I'll start listening.",
   listening: "Listening for “Hey Mira” while this tab is in front.",
-  paused: "On. I listen for “Hey Mira” when this window is closed.",
+  paused: "On. I listen for “Hey Mira” whenever we are not already talking.",
+  resting: "I heard a lot of talk without my name, so I stopped listening to save credit. Touch the screen to start again.",
   blocked: "The browser blocked the microphone. Allow it in site settings, then switch this off and on.",
   unsupported: "This needs a Sarvam API key.",
 } as const;

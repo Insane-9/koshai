@@ -13,6 +13,8 @@ import { joinText } from "@/lib/microphone";
 import { fmtDate, titleCase } from "@/lib/format";
 import { koshApi, type KoshAnswer, type KoshCard } from "@/lib/kosh";
 import { useSession } from "@/lib/session";
+import { ReportLink } from "@/components/report/problem";
+import { SWITCHED_OFF } from "@/lib/report";
 import { useKosh, type Message } from "./kosh-context";
 
 const STARTERS = ["Paid AWS dedh lakh from HDFC card", "What is my cash balance?", "Create an invoice", "Which bills are due?", "Run payroll for this month", "Do you know the TDS rule for rent?"];
@@ -82,10 +84,10 @@ function TaskCard({ card, open }: { card: KoshCard; open: boolean }) {
   );
 }
 
-function Bubble({ message }: { message: Message }) {
+function Bubble({ message, before }: { message: Message; before?: string }) {
   const mine = message.role === "user";
   return (
-    <li className={cn("flex animate-rise", mine ? "justify-end" : "justify-start")}>
+    <li className={cn("flex animate-rise flex-col", mine ? "items-end" : "items-start")}>
       <div className={cn("max-w-[88%] rounded-[16px] border px-3.5 py-2.5 text-[14px] leading-relaxed text-ink",
         mine ? "rounded-br-[6px] border-accent-line bg-accent-soft"
           : message.kind === "flagged" ? "rounded-bl-[6px] border-neg/30 bg-neg-soft"
@@ -97,6 +99,7 @@ function Bubble({ message }: { message: Message }) {
         {message.answer && <AnswerNotes answer={message.answer} />}
         {message.card && <TaskCard card={message.card} open={message.kind === "ask" || message.kind === "confirm"} />}
       </div>
+      {!mine && <ReportLink report={{ source: message.kind === "error" ? "error" : "mira", shown: message.text, said: before }} label="Report this reply" className="ml-2 mt-0.5" />}
     </li>
   );
 }
@@ -249,6 +252,7 @@ function CarryOn() {
 /** The conversation itself. Shown in the floating window and on the Copilot page. */
 export function KoshConversation({ className, autoFocus = false }: { className?: string; autoFocus?: boolean }) {
   const kosh = useKosh();
+  const { session } = useSession();
   const end = useRef<HTMLDivElement>(null);
   const { draft, phase } = kosh;
   useEffect(() => { if (kosh.messages.length > 0) end.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [kosh.messages.length, phase, draft?.status, kosh.options.length]);
@@ -271,12 +275,12 @@ export function KoshConversation({ className, autoFocus = false }: { className?:
             <CanDo />
           </div>
         ) : (
-          <ul className="space-y-2.5 pt-1">{kosh.messages.map((m) => <Bubble key={m.id} message={m} />)}</ul>
+          <ul className="space-y-2.5 pt-1">{kosh.messages.map((m, i) => <Bubble key={m.id} message={m} before={kosh.messages.slice(0, i).findLast((x) => x.role === "user")?.text} />)}</ul>
         )}
 
         <div className="mt-2.5 space-y-2.5">
           {draft?.status === "needs_clarification" && <Checklist />}
-          {phase === "idle" && kosh.options.length > 0 && (
+          {phase !== "working" && kosh.options.length > 0 && ( // also while she listens: tapping one is as good as saying it
             <div className="flex animate-rise flex-wrap gap-2" role="group" aria-label="Options">
               {kosh.options.map((o) => (
                 <button key={o.value} type="button" onClick={() => kosh.send(o.label, o.value)}
@@ -290,7 +294,7 @@ export function KoshConversation({ className, autoFocus = false }: { className?:
             <div className="animate-rise"><DraftCard draft={draft} inChat onChange={kosh.setDraft} onDone={kosh.draftFinished} /></div>
           )}
           {phase === "idle" && kosh.wantsFile && <InvoiceButton />}
-          {phase === "idle" && kosh.quick.length > 0 && (
+          {phase !== "working" && kosh.quick.length > 0 && (
             <div className="flex animate-rise flex-wrap gap-1.5" role="group" aria-label="Quick replies">
               {kosh.quick.map((q) => (
                 <button key={q.text} type="button" onClick={() => kosh.send(q.text, undefined, q.label)} className="rounded-full border border-line bg-surface-2/60 px-3 py-1 text-[12.5px] text-ink-2 hover:border-line-strong hover:text-ink">{q.label}</button>
@@ -307,6 +311,7 @@ export function KoshConversation({ className, autoFocus = false }: { className?:
         <div ref={end} />
       </div>
       <div className="border-t border-line px-4 pb-3.5 pt-3 sm:px-5">
+        {session?.ai_off && <p role="status" className="mb-2 rounded-[10px] border border-warn/30 bg-warn-soft px-3 py-2 text-[12.5px] text-ink-2">{SWITCHED_OFF} You can still type simple entries.</p>}
         {kosh.queued > 0 && <p className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-warn"><CloudOff className="h-3 w-3" /> {kosh.queued} waiting to sync</p>}
         <Composer autoFocus={autoFocus} />
       </div>

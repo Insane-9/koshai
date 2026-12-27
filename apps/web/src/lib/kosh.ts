@@ -67,7 +67,11 @@ export const koshApi = {
     return api.upload<KoshTurn>("/assistant/turn/voice", form);
   },
   /** Speak to type: only the words come back. Nothing is logged. */
-  transcribe: (audio: Blob) => api.upload<{ text: string }>("/assistant/transcribe", audioForm(audio)),
+  transcribe: (audio: Blob, wake = false) => {
+    const form = audioForm(audio);
+    if (wake) form.append("wake", "true");
+    return api.upload<{ text: string }>("/assistant/transcribe", form);
+  },
   attach: (file: File, sessionId: string) => {
     const form = new FormData();
     form.append("file", file, file.name);

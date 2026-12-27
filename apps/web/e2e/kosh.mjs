@@ -152,13 +152,20 @@ try {
   if (voice.clips !== 1) problems.push(`one overheard sentence should be one clip, not ${voice.clips}`);
   if (await page.getByLabel("Message Mira").count()) problems.push("ordinary talk opened the window");
   await listening();
+  await hear(""); // a door: no words in it, and she must not go deaf for a while after it
+  await page.waitForTimeout(3200);
+  await listening();
   await hear("hey mira");
-  await page.getByText("Listening…").waitFor();
+  await page.getByText("Listening…").waitFor({ timeout: 8000 });
   await shot("woken");
   await listening();
   await hear("paid 5000 for office chairs");
   await bubbles.nth(1).waitFor();
   await listening(); // hands-free: it asked something, so it listens again
+  await page.getByText("Listening…").waitFor();
+  if (!await page.getByRole("group", { name: "Options" }).getByRole("button", { name: /Cash on Hand/ }).isVisible()) problems.push("the choices vanish while she listens");
+  if (!voice.spoken.at(-1)?.includes("Cash on Hand")) problems.push("the choices were not said aloud");
+  await shot("choices-while-listening");
   await hear("cash");
   await page.waitForFunction(() => document.querySelectorAll("[role=log] li").length >= 4, null, { timeout: 8000 });
   await shot("spoken-conversation");
@@ -173,6 +180,14 @@ try {
   await hear("He Mera what is my cash balance");
   await bubbles.filter({ hasText: "what is my cash balance" }).first().waitFor({ timeout: 8000 });
   await shot("one-breath");
+
+  console.log("hey mira with the conversation still open carries on with it");
+  await page.getByRole("button", { name: "Read aloud" }).waitFor({ timeout: 8000 });
+  const before = await bubbles.count();
+  await listening();
+  await hear("hey mira who owes me money");
+  await bubbles.filter({ hasText: "who owes me money" }).first().waitFor({ timeout: 8000 });
+  if (await bubbles.count() <= before) problems.push("her name started a new conversation instead of carrying on");
   await page.keyboard.press("Escape");
 
   console.log("sarvam voice path (stubbed endpoints)");
