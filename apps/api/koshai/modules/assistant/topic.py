@@ -110,13 +110,13 @@ def by_words(text: str) -> TopicVerdict:
 
 
 _QUESTION = ("Is this message about a business's money or how it is run financially: bookkeeping, payments, invoices, "
-             "payroll, tax, GST, compliance, Indian business or labour law, funding, budgeting, or using an accounting app?")
+             "payroll, tax, GST, compliance, buying or selling what this business deals in, Indian business or labour law, funding, budgeting, or using an accounting app?")
 _OPTIONS = {"in": "Yes, it is about business finances, tax, payroll, compliance or business law",
             "out": "No, it is about something else (entertainment, general knowledge, personal life, coding, health ...)",
             "unclear": "Cannot tell from the message alone"}
 
 
-async def classify(ai: AIGateway, text: str, *, org_id: str, strict: bool = False) -> TopicVerdict:
+async def classify(ai: AIGateway, text: str, *, org_id: str, strict: bool = False, business: str = "") -> TopicVerdict:
     words = by_words(text)
     if words.verdict == "out" or (words.verdict == "in" and not strict):
         return words
@@ -129,7 +129,7 @@ async def classify(ai: AIGateway, text: str, *, org_id: str, strict: bool = Fals
     if probabilities is None:
         try:
             decision = await asyncio.wait_for(
-                ai.decide(wrap_untrusted("user message", text, limit=1500),
+                ai.decide(f"{wrap_untrusted('the business', business or 'a small Indian business', limit=200)}\n{wrap_untrusted('user message', text, limit=1500)}",
                           {"topic": Question("choice", _QUESTION, options=_OPTIONS)}), MODEL_TIMEOUT_SECONDS)
             probabilities = dict(decision["topic"].probabilities)
             cache.DECISIONS.put(k, probabilities, size=200)

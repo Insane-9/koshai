@@ -190,7 +190,7 @@ async def test_answers_are_cached_until_the_books_change(world, chat, fake_ai):
     assert not first["answer"]["cached"]
     calls = len(fake_ai.calls)
     again = await kosh("What is my cash balance?")
-    assert again["answer"]["cached"] and again["reply"] == first["reply"] and len(fake_ai.calls) == calls
+    assert again["answer"]["cached"] and again["reply"] == first["reply"] and len(fake_ai.calls) == calls + 1     # only "does this need the chat?"
     await founder.journal([dr("bank_primary", "1000"), cr("owner_capital", "1000")], narration="More")
     assert not (await kosh("what is my cash balance?"))["answer"]["cached"]
 

@@ -6,6 +6,7 @@ from datetime import date
 
 import pytest
 
+from koshai.modules.assistant import dialogue
 from koshai.modules.copilot.tools import period
 from tests.assistant.conftest import Chat
 from tests.capture.conftest import add_hdfc_card
@@ -116,3 +117,88 @@ async def test_salary_advance_is_not_logged_as_an_expense(world, said):
     _, mira = await _mira(world)
     r = await mira(said)
     assert "no employees on payroll" in r["reply"] and not r.get("draft"), r["reply"]
+
+
+@pytest.mark.parametrize("words", ["No, for now, just stop, just stop. I'll tell what to do later.", "Yosef, keep it in draft.", "isko draft mein rakh do", "I will finish this later"])
+async def test_stop_for_now_keeps_the_draft(world, words):
+    founder, mira = await _mira(world)
+    r = await mira("I gave five thousand rupees to Ramesh.")
+    assert r["draft"]["fields"]["counterparty"] == "Ramesh"      # not "Ramesh."
+    assert (await mira("I paid personally."))["kind"] == "confirm"
+    r = await mira(words)
+    assert r["kind"] == "saved_draft", r["reply"]
+    assert [d["status"] for d in (await founder.ok("get", "/capture/drafts"))["items"]] == ["draft"]
+
+
+async def test_report_and_reminders_in_plain_words(world):
+    _, mira = await _mira(world)
+    await mira("paid 5000 to Ramesh personally for lunch")
+    for words in ("Report this issue.", "isko report karo"):
+        r = await mira(words)
+        assert r["report"] and "report form" in r["reply"].lower(), r["reply"]
+    assert not (await mira("personal"))["report"]
+    _, fresh = await _mira(world)
+    assert "approval" not in (await fresh("So I am thinking, what are my, is there any reminders for me?"))["reply"]
+
+
+@pytest.mark.parametrize("words", ["remind me later", "paid 500 for a draft beer", "put 5000 in draft", "stop payment charges 200 cash", "what is a demand draft?", "report the loss of 500"])
+def test_words_that_only_look_like_stopping(words):
+    steer = dialogue.control(words)
+    assert not dialogue.wants_report(words) and (steer is None or steer.act != "skip" or "later" in words)
+
+
+@pytest.mark.parametrize(("about", "kind", "says"), [("later", "saved_draft", None), ("cancel", "ask", "throw this entry away")])
+async def test_sarvam_can_say_the_owner_wants_to_stop(world, fake_ai, about, kind, says):
+    _, mira = await _mira(world)
+    assert (await mira("paid 1200 cash for chai samosa"))["kind"] == "confirm"
+    fake_ai.chat_output = {"about": about, "person": None, "paid_from": None, "spent_on": None, "amount_text": None, "date_text": None}
+    r = await mira("abhi rukna zara koi aa gaya hai")
+    assert r["kind"] == kind and (says is None or says in r["reply"] or "Entry" in r["reply"] or "entry" in r["reply"]), r["reply"]
+
+
+async def test_sarvam_is_told_the_date_the_business_and_the_chat(world, fake_ai):
+    _, mira = await _mira(world)
+    await mira("paid 1200 cash for chai samosa")
+    await mira("yes")
+    await mira("give him 200 more")
+    asked = next(str(call) for name, call in reversed(fake_ai.calls) if name == "chat" and "message_in_chat" in str(call))
+    assert "Today is" in asked and "Business: " in asked and "chai samosa" in asked and "Answer language: English" in asked
+
+
+async def test_obligations_come_from_the_books_and_the_tax_dates(world):
+    _, mira = await _mira(world)
+    for words in ("what are my obligations this month?", "what do I have to pay this month?", "mujhe kya kya bharna hai?"):
+        r = await mira(words)
+        assert "next 30 days" in r["reply"] and "Confirm the tax dates with your CA" in r["reply"], (words, r["reply"])
+    assert "next 30 days" not in (await mira("what do I owe Rajesh?"))["reply"]
+
+
+async def test_sarvam_leaves_obligations_to_the_books(world, fake_ai):
+    _, mira = await _mira(world)
+    await mira("paid 1200 cash for chai samosa")
+    await mira("yes")
+    fake_ai.chat_output = {"kind": "about_chat", "text": "You paid 1200 for chai samosa."}
+    assert "next 30 days" in (await mira("what are my obligations this month?"))["reply"]
+
+
+async def test_a_question_sarvam_calls_complete_is_not_joined_to_the_last_one(world, fake_ai):
+    _, mira = await _mira(world)
+    await mira("do I need to cut TDS on office rent?")
+    fake_ai.chat_output = {"kind": "complete", "text": ""}
+    r = await mira("aur GST kab bharna hai?")
+    assert "GSTR-3B" in r["reply"] and "rent" not in r["reply"].lower(), r["reply"]
+
+
+async def test_the_card_sarvam_names_is_not_the_person_paid(world, fake_ai):
+    _, mira = await _mira(world)
+    fake_ai.chat_output = {"counterparty": "HDFC card", "memo": "office chairs", "amount_text": None}
+    r = await mira("Paid 5,000 for office chairs from HDFC card")
+    assert r["draft"]["fields"]["counterparty"] is None and "to HDFC" not in r["reply"], r["reply"]
+
+
+async def test_a_whole_question_about_the_books_is_never_joined(world, fake_ai):
+    _, mira = await _mira(world)
+    await mira("do I need to cut TDS on office rent?")
+    fake_ai.chat_output = {"kind": "about_chat", "text": "Aapne TDS ke baare mein pucha tha."}
+    r = await mira("aur GST kab bharna hai?")
+    assert "GSTR-3B" in r["reply"] and "rent" not in r["reply"].lower(), r["reply"]

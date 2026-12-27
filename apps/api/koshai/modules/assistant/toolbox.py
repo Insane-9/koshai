@@ -535,6 +535,27 @@ async def _see_cash_plan(ctx: Ctx, _v: Values) -> Done:
     return Done(text, [row(a["title"], "", a["why"]) for a in got["actions"]], "/cash-plan", "Open Cash plan")
 
 
+async def _see_obligations(ctx: Ctx, _v: Values) -> Done:
+    """Everything with a date on it for the next 30 days: money to pay first, then the forms to file."""
+    until = ctx.today + timedelta(days=30)
+    plan = await ctx.call.get("/reports/cash-plan", days=30)
+    pay = [e for e in plan["events"] if e["amount_minor"] < 0]
+    filings = (await ctx.call.get("/copilot/calendar"))["items"] if ctx.p.can("copilot.ask") else []
+    file = [r for r in filings if r["status"] == "upcoming" and date.fromisoformat(r["due_date"]) <= until]
+    late = sum(r["status"] == "overdue" for r in filings)
+    text = f"In the next 30 days you have {inr(-sum(e['amount_minor'] for e in pay))} to pay" if pay else "In the next 30 days there is nothing on file to pay"
+    text += f" and {many(len(file), 'tax date')} to keep." if file else "."
+    if pay:
+        text += f" First: {pay[0]['what']}, {inr(-pay[0]['amount_minor'])} by {day(pay[0]['on'])}."
+        short = plan["short_on"]
+        text += f" Money runs short on {day(short)}, so open Cash plan." if short else " You have enough money for it."
+    text += f" {many(late, 'earlier filing')} not marked as filed." if late else ""
+    text += " Confirm the tax dates with your CA." if file or late else ""
+    return Done(text, [*(row(e["what"], inr(-e["amount_minor"]), day(e["on"]) if e["sure"] else f"{day(e['on'])}, expected") for e in pay[:5]),
+                       *(row(r["title"], day(r["due_date"]), r["period"]) for r in file[:5])],
+                "/cash-plan" if pay else "/compliance", "Open Cash plan" if pay else "Open Compliance")
+
+
 async def _see_forecast(ctx: Ctx, _v: Values) -> Done:
     got = await ctx.call.get("/reports/forecast")
     out = got["cash_out_month"]
@@ -881,6 +902,10 @@ _LIST = [
     Tool("see_cash_plan", "Cash plan", "Say if there is enough money for the coming weeks and what to do about it", "ledger.read",
          _w(r"\bcash\s+plan\b|\benough\s+(?:money|cash|funds?)\b|\b(?:run|running|go|going|fall)\s+(?:out|short)\s+of\s+(?:money|cash|funds?)\b|\bmoney\s+(?:will\s+)?(?:last|run\s+(?:out|short))\b"
             r"|\bcan\s+(?:i|we)\s+(?:pay|afford)\b.{0,20}\b(?:salar(?:y|ies)|bills|everyone|everybody)\b|\bpais[ae]\b.{0,20}\b(?:kam\s+pad\w*|khatam|kaafi|kafi)\b"), _see_cash_plan, writes=False),
+    Tool("see_obligations", "What is due", "Everything to pay or file in the next 30 days: bills, salaries, taxes and tax dates", "ledger.read",
+         _w(r"\b(?:my|our|any|all|the|show|list|which|what)\b.{0,30}\b(?:obligations?|liabilities\s+due|commitments?)\b|\bwhat(?:'s|\s+is|\s+all\s+is)?\s+(?:all\s+)?due\s+(?:this|next|in)\b"
+            r"|\bwhat\s+(?:all\s+)?(?:do|must|should)\s+(?:i|we)\s+(?:owe|(?:have\s+to\s+|need\s+to\s+)?(?:pay|file))\s*(?:(?:this|next|in)\b.*)?\W*$"
+            r"|\b(?:kya\s+kya|kitna|kya)\s+(?:bharna|chukana|dena)\s+(?:hai|h)\b\W*$|\bdenadari\w*\b|क्या\s+क्या\s+(?:भरना|चुकाना|देना)\s+है|देनदारी"), _see_obligations, writes=False),
     Tool("see_forecast", "Forecast", "Show the cash forecast", "ledger.read", see(r"(?:cash\s+)?forecast|projections?"), _see_forecast, writes=False),
     Tool("add_department", "New department", "Add a department, team or cost centre", "org.manage", make(r"departments?|teams?|cost\s+cent(?:er|re)s?|business\s+units?"), _add_dept, (
         Field("name", "Name", ask="What is it called?", ask_hi="Naam kya hai?", words=("department", "team", "cost centre", "cost center", "called", "named", "business unit")),
@@ -966,7 +991,7 @@ EXAMPLES: dict[str, str] = {
     "give_advance": "give Priya a salary advance of 20,000 for medical, recover 5,000 a month", "add_claim": "claim 850 for cab to the client",
     "see_claims": "show expense claims", "see_advances": "show salary advances", "draft_offer": "draft an offer letter for Meera Joshi",
     "see_contracts": "show contracts", "add_journal": "make a journal entry, debit Travel, credit Cash, 1,200 for taxi", "reverse_entry": "reverse entry 5 because the amount is wrong",
-    "set_budget": "set a budget of 30,000 for travel every month", "see_budget": "are we over budget?", "see_forecast": "show the cash forecast", "see_cash_plan": "will I have enough money to pay everyone?",
+    "set_budget": "set a budget of 30,000 for travel every month", "see_budget": "are we over budget?", "see_forecast": "show the cash forecast", "see_cash_plan": "will I have enough money to pay everyone?", "see_obligations": "what are my obligations this month?",
     "add_department": "add a department called Field Service", "add_project": "add a project called Pune Metro", "set_rate": "save the dollar rate at 84.50",
     "close_month": "close April", "approve": "approve the laptop bill", "reject": "reject the laptop bill because it is a duplicate",
     "see_approvals": "what is waiting for my approval?", "invite": "invite rahul@example.com as accountant", "see_team": "show my team",

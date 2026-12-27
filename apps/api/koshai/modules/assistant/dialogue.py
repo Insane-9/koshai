@@ -484,6 +484,17 @@ def read_change(text: str, kind: str, ctx: WorkspaceContext, *, explicit_only: b
     return Reply("change", named) if named else None
 
 
+# "No, for now, just stop. I'll tell you later", "keep it in draft": however long, it means stop and keep it.
+_PARK = re.compile(r"\bjust\s+stop\b|\bstop\s+(?:it|this|for\s+now|here)\b|\b(?:keep|leave|save|put|rakh\w*)\b.{0,20}\b(?:in|as|to|ko)?\s*(?:a\s+|the\s+)?drafts?\b|\bdrafts?\s+(?:mein|me|main)\s+(?:rakh|rehne|daal|chhod)\w*|"
+                   r"\b(?:i'?ll|i\s+will|let\s+me)\s+(?:tell|do|finish|decide|complete)\b.{0,25}\blater\b|ड्राफ्ट\s+में\s+(?:रख|रहने|डाल|छोड़)|খসড়া(?:য়|তে)?\s+রা(?:খ|খো)", re.IGNORECASE)
+_REPORT = re.compile(r"^\W*(?:please\s+|i\s+want\s+to\s+|can\s+i\s+|how\s+(?:do|can)\s+i\s+)?report\s+(?:(?:this|the|an?|that)\s+)?(?:issue|problem|bug|error|mistake|it|this|reply|answer|chat|conversation|response)\W*$|"
+                     r"^\W*(?:(?:isko|ise|yeh?|is\s+\w+\s+ko|इसको|इसे|यह|ये)\s+)?(?:report|रिपोर्ट)\s+(?:karo|kar\s+do|karna\s+hai|karni\s+hai|करो|कर\s+दो|करना\s+है|করো|করুন)\W*$|^\W*(?:এটা\s+)?রিপোর্ট\s+(?:করো|করুন|করতে\s+চাই)\W*$", re.IGNORECASE)
+
+
+def wants_report(text: str) -> bool:
+    return bool(_REPORT.match(text))
+
+
 def control(text: str) -> Reply | None:
     """Words that steer the conversation, whatever was asked."""
     short = len(text.split()) <= 8
@@ -491,6 +502,8 @@ def control(text: str) -> Reply | None:
         return Reply("dont_know")
     if short and (_CANCEL.search(text) or _CANCEL_HI.search(text)):
         return Reply("cancel")
+    if len(text.split()) <= 20 and _PARK.search(text) and not re.search(r"\d", text):
+        return Reply("skip")
     if short and (_SKIP.search(text) or _SKIP_HI.search(text)):
         return Reply("skip")
     if short and _REPEAT.search(text):
@@ -537,6 +550,7 @@ _LATER_DOC = re.compile(r"\b(?:(?:upload|attach|add|send|share|give|provide)\w*\
                         r"(?:invoice|bill|receipt|rasee?d|serial\s+number)\b.{0,20}\b(?:later|baad\s+me(?:in)?|kal)\b.{0,20}\b(?:upload|attach|add|send|dunga|dungi|doonga|doongi|de\s+dunga|karunga|karungi))\b", re.IGNORECASE)
 _MY_REMINDERS = re.compile(r"^\W*(?:(?:what|show|list|any|which|see|open|tell\s+me|do\s+i\s+have|mere|mera)\b.*\breminders?\b.*|reminders?\s*(?:dikhao|batao)?)\W*$"
                            r"|^\W*(?:(?:मेरे|मेरा|सारे|सब)\s+)*(?:reminders?|रिमाइंडर\S*)\s*(?:दिखा\S*|बता\S*|dikha\w*|bata\w*)?\W*$", re.IGNORECASE)
+_ANY_REMINDERS = re.compile(r"\b(?:is|are)\s+there\s+(?:any\s+)?reminders?\b|\bany\s+reminders?\s+(?:for\s+(?:me|us|today|tomorrow)|today|due|left|pending)\b|\bwhat\s+are\s+my\s+reminders?\b|\bdo\s+i\s+have\s+(?:any\s+)?reminders?\b", re.IGNORECASE)
 _JOIN = re.compile(r"(?:[\s,.;:-]|(?<!\w)(?:and|but|so|please|kindly|pls|plz|aur|par|lekin|phir|then|can\s+you|could\s+you|will\s+you|also|just|or|toh?|you)(?!\w))+$", re.IGNORECASE)
 _NOT_HANDY = re.compile(r"[,.;\s]*(?:(?:because\s+|as\s+|since\s+)?i\s+(?:don'?t|do\s+not|dont)\s+have\s+(?:it|that|them)\b.*|(?:abhi\s+)?(?:mere\s+paas\s+)?(?:nahi|nahin)\s+hai\b.*|it'?s\s+not\s+(?:handy|with\s+me)\b.*)$", re.IGNORECASE)
 _SUBJECT_LEAD = re.compile(r"^(?:[\s,.;:।-]|(?:to|about|that|of|for|regarding|ki|ke|ka|ko|mujhe|मुझे|कि|की|के|का|को)(?![\w\u0900-\u0963]))+", re.IGNORECASE)
@@ -688,7 +702,7 @@ def gives_salary_advance(text: str) -> bool:
 
 
 def asks_reminders(text: str) -> bool:
-    return bool(_MY_REMINDERS.match(text))
+    return bool(_MY_REMINDERS.match(text) or _ANY_REMINDERS.search(text))
 
 
 def is_dont_know(text: str) -> bool:

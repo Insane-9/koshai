@@ -226,8 +226,8 @@ These are stated plainly so nobody assumes more than exists.
 17. **What an assistant reads leaves KoshAI.** Answers given to Sarvam Cowork are kept in that chat, outside KoshAI's control.
     “Look into it” sends the facts it reads to Sarvam too, but deletes the session after each question. If that delete fails, the session
     stays with Sarvam and the server's log says so.
-18. **Mira remembers the chat by sending it.** When a message leans on what was said before ("usko 2000 aur diye"), the newest
-    part of that one chat (up to 9,000 characters) goes to Sarvam with it. What comes back is used only if every amount and
+18. **Mira remembers the chat by sending it.** Every message after the first, except a plain yes, no or cancel, goes to Sarvam
+    with the newest part of that one chat (up to 16,000 characters), and Sarvam decides whether the chat is needed ("usko 2000 aur diye"). What comes back is used only if every amount and
     name in it was already said in that chat. Other chats and other people's chats are never included.
 19. **Problem reports are read by whoever runs the server.** The form shows the message and lets the person leave out what they said.
     The report also holds their name, workspace, page address without its query, time and browser. Server faults are saved by

@@ -30,6 +30,8 @@ _P: dict[str, tuple[str, str]] = {
     "task_yes": ("Shall I save it?", "Save kar doon?"),
     "task_yes_or_no": ("Shall I go ahead? Say yes, or tell me what to change.", "Kar doon? Haan boliye, ya bataiye kya badalna hai."),
     "task_change": ("What should I change? For example, “amount 60,000”.", "Kya badalna hai? Jaise “amount 60,000”."),
+    "how_report": ("I've opened the report form. Choose this reply or the whole chat, then press Send.",
+                   "Report form khol diya hai. Yeh jawab ya poori chat chuniye, phir Send dabaiye."),
     "task_unclear": ("I didn't catch that.", "Samajh nahi aaya."),
     "task_cancelled": ("Okay, I've dropped it. Nothing was saved.", "Theek hai, chhod diya. Kuch save nahi hua."),
     "task_refused": ("KoshAI would not accept that. {reason} What should I change?", "Yeh save nahi hua. {reason} Kya badlun?"),

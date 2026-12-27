@@ -77,7 +77,7 @@ async def pick(t: Turn) -> Tool | None:
         system = _PICK_SYSTEM.format(tools="\n".join(f"{x.name}: {x.about}" for x in names))
         with collect_usage() as used:
             try:
-                got = await asyncio.wait_for(t.c.ai.chat([ChatMessage("system", system), ChatMessage("user", wrap_untrusted("message", t.text, limit=400))],
+                got = await asyncio.wait_for(t.c.ai.chat([ChatMessage("system", system), ChatMessage("user", f"{wrap_untrusted('situation', t.ctx.situation, limit=400)}\n{wrap_untrusted('message', t.text, limit=400)}")],
                                                          json_schema=schema, max_tokens=40), PICK_TIMEOUT_SECONDS)
                 name = str(got.parsed["tool"])
                 cache.DECISIONS.put(k, name, size=60)

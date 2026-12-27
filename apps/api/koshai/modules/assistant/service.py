@@ -15,7 +15,7 @@ Every turn takes the cheapest route that can answer it:
 
 Nothing is recorded without an explicit yes to a read-back of the exact entry, and the entry still goes
 through ``capture.confirm_draft`` and the approval engine. State keeps the latest turns. A message
-that leans on them is read by Sarvam together with them: ``understand`` for an open entry, ``recall`` for everything else.
+is read by Sarvam together with them, and Sarvam decides whether it needed them: ``understand`` for an open entry, ``recall`` for everything else.
 """
 
 from __future__ import annotations
@@ -106,6 +106,8 @@ class Turn:
     regional: str | None = None             # the Indian language to answer in, when it is not English or Hindi
     recalled: bool = False                  # the chat was already looked at for this message
     complete: bool = False                  # ``text`` now says everything itself
+    stands_alone: bool = False              # Sarvam read the chat and says this message needs none of it
+    report: bool = False                    # open the report form
     fixed: str | None = None                # the end of the reply that is already in that language
 
     def quick_replies(self, *names: str) -> list[dict[str, str]]:
@@ -322,13 +324,22 @@ async def _apply(t: Turn, field_name_: str, value: str, *, prefix: str = "", als
     _ask_next(t, row, prefix=prefix)
 
 
-async def _in_context(t: Turn, draft: dict[str, Any], *, new_entry: bool) -> bool:
-    """A longer reply, read together with what is known and the last lines. True when it was dealt with."""
-    if len(t.text.split()) < 4 or t.choice is not None or dialogue.is_question(t.text) or dialogue.is_pushback(t.text):
+async def _in_context(t: Turn, draft: dict[str, Any], *, new_entry: bool, short: bool = False) -> bool:
+    """A reply read together with what is known and the last lines. True when it was dealt with.
+
+    A few words ("HDFC card") are for the rules first; ``short`` asks Sarvam once those have failed."""
+    if (len(t.text.split()) < 4) is not short or t.choice is not None or dialogue.is_question(t.text) or dialogue.is_pushback(t.text):
         return False
     with collect_usage() as used:
         found = await understand.read(t.c.ai, t.text, kind=draft["kind"], fields=draft["fields"], turns=t.state["turns"], ctx=t.ctx)
     t.used += used
+    if found is not None and found.about == "later":
+        await _park(t)
+        return True
+    if found is not None and found.about == "cancel":
+        t.draft = draft
+        _ask_discard(t)
+        return True
     if found is None or found.about not in ("this_entry", "new_entry"):
         return False
     if found.about == "new_entry":
@@ -369,6 +380,18 @@ async def _confirm(t: Turn, row: dict[str, Any]) -> None:
     t.respond("done", t.say("posted" if draft["status"] == "posted" else "sent" if waiting else "saved"))
 
 
+async def _park(t: Turn) -> None:
+    """Stop here and keep the draft."""
+    _clear_draft(t.state)
+    t.respond("saved_draft", t.say("parked"))
+
+
+def _ask_discard(t: Turn) -> None:
+    t.state["offer"] = "discard"
+    t.quick = _quick(t, "yes_plain", "no")
+    t.respond("ask", t.say("ask_discard"))
+
+
 async def _discard(t: Turn, row: dict[str, Any]) -> None:
     async with capture.scope(t.c, t.p) as tx:
         await capture.discard_draft(tx, t.p, row["id"])
@@ -406,14 +429,11 @@ async def _in_entry(t: Turn, row: dict[str, Any]) -> bool:
             return True
     if steer and steer.act == "cancel":
         _show(t, row)
-        state["offer"] = "discard"
-        t.quick = _quick(t, "yes_plain", "no")
-        t.respond("ask", t.say("ask_discard"))
+        _ask_discard(t)
         return True
     if steer and steer.act == "skip":
         _show(t, row)
-        _clear_draft(state)
-        t.respond("saved_draft", t.say("parked"))
+        await _park(t)
         return True
     if steer and steer.act == "repeat":
         _ask_next(t, row)
@@ -475,6 +495,8 @@ async def _in_entry(t: Turn, row: dict[str, Any]) -> bool:
         return True
     if dialogue.is_question(t.text) or dialogue.is_pushback(t.text):
         return False
+    if await _in_context(t, draft, new_entry=False, short=True):
+        return True
     matched = await _model_match(t, clar)
     if matched is not None:
         await _apply(t, asked, matched)
@@ -568,6 +590,8 @@ async def _at_confirm(t: Turn, row: dict[str, Any], draft: dict[str, Any], *, ye
             return True
     if dialogue.is_pushback(t.text) or topic.by_words(t.text).verdict == "out":
         return False
+    if not no and await _in_context(t, draft, new_entry=False, short=True):
+        return True
     _show(t, row)
     if no or re.search(r"\b(?:change|badal\w*)\b", t.text, re.I):
         state["offer"] = "change"
@@ -977,7 +1001,7 @@ async def _ask_copilot(t: Turn, asked: str) -> None:
         t.respond("help", t.say("no_books"))
         return
     question_text = asked
-    if not t.complete and dialogue.is_follow_up(asked) and t.state["last_question"]:     # recall could not complete it
+    if not t.complete and not t.stands_alone and dialogue.is_follow_up(asked) and t.state["last_question"]:     # recall could not complete it
         # "aur pichle mahine?" only makes sense with the question before it.
         question_text = f"{t.state['last_question']} {asked}"[:copilot_limit()]
     async with capture.scope(t.c, t.p) as tx:
@@ -1003,7 +1027,7 @@ async def _ask_copilot(t: Turn, asked: str) -> None:
             cached = False
         else:
             cached = True
-    t.state["last_question"] = asked if t.complete or not dialogue.is_follow_up(asked) else t.state["last_question"]
+    t.state["last_question"] = asked if t.complete or t.stands_alone or not dialogue.is_follow_up(asked) else t.state["last_question"]
     t.answer = {**out, "cached": cached, "disclaimer": DISCLAIMER}  # one line under each reply; the Copilot page carries the full notice
     text = out["answer"].split(DISCLAIMER)[0].strip()
     t.respond("refused" if out["refused"] else "answer", text, speech=_spoken_answer(t, out["answer"]))
@@ -1045,7 +1069,7 @@ async def _classify(t: Turn, text: str, *, strict: bool = False) -> topic.TopicV
     if t.flagged:  # no more model calls for someone who is playing
         return topic.by_words(text)
     with collect_usage() as used:
-        verdict = await topic.classify(t.c.ai, text, org_id=str(t.p.org_id), strict=strict)
+        verdict = await topic.classify(t.c.ai, text, org_id=str(t.p.org_id), strict=strict, business=t.ctx.business)
     t.used += used
     return verdict
 
@@ -1154,6 +1178,11 @@ async def _route(t: Turn) -> None:
         t.respond("flagged" if crossed else "refused", f"{refusal.title} {t.say('flagged' if crossed else 'how_help')}")
         return
 
+    if refusal is None and dialogue.wants_report(t.text):
+        t.report = True
+        t.respond("help", t.say("how_report"))
+        return
+
     row: dict[str, Any] | None = None
     if t.state["draft_id"]:
         try:
@@ -1257,9 +1286,12 @@ async def _recall(t: Turn) -> bool:
         return False
     t.recalled = True
     with collect_usage() as used:
-        found = await recall.read(t.c.ai, t.text, t.state["turns"])
+        found = await recall.read(t.c.ai, t.text, t.state["turns"], hinglish=t.hinglish, situation=t.ctx.situation)
     t.used += used
     if found is None:
+        return False
+    if found.kind == "complete":
+        t.stands_alone = True
         return False
     if found.kind == "about_chat":
         t.respond("answer", found.text)
@@ -1414,7 +1446,7 @@ async def turn(c: Container, p: Principal, text: str, *, session_id: uuid.UUID |
     return {"session_id": session["id"], "kind": t.kind, "reply": t.reply, "transcript": original if heard else None,
             "speech": state["speech"], "options": t.options, "quick_replies": t.quick, "draft": t.draft, "progress": _progress(t.draft),
             "answer": t.answer, "card": t.card, "expects_reply": t.kind in ("ask", "options", "confirm") or bool(state["draft_id"] or state["remind"] or state["followup"] or state["task"]),
-            "flagged": t.flagged, "wants_file": _invoice_target(state) is not None}
+            "flagged": t.flagged, "wants_file": _invoice_target(state) is not None, "report": t.report}
 
 
 async def attach(c: Container, p: Principal, session_id: uuid.UUID, data: bytes, filename: str | None) -> dict[str, Any]:
