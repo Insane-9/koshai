@@ -115,6 +115,7 @@ class Settings(BaseSettings):
     ai_provider: Literal["auto", "sarvam", "offline"] = "auto"
     sarvam_credit_inr: float | None = Field(default=None, ge=0)  # all credits ever bought on the key; unset = no viewer and no stop
     # The Voice Agent that asks customers when they will pay (Sarvam dashboard > Voice Agents). Empty = pick a date instead of talking.
+    sarvam_managed_agents_url: str = "https://chat.sarvamclaw.sarvam.ai"
     sarvam_agents_url: str = "https://apps.sarvam.ai/api/app-runtime"
     sarvam_talk_org: str = ""
     sarvam_talk_workspace: str = ""
