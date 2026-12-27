@@ -46,6 +46,29 @@
 
 The company in these pictures is made up.
 
+## 🕵️ Look into it: an agent that checks your books for you
+
+Press **“What needs me today?”** on Home. An agent goes through your unpaid invoices, bills, cash plan and approvals, and comes back in about
+10 to 25 seconds with a short list.
+
+![The agent's answer: one late invoice to follow up, with a link to the page, and what it checked](docs/images/look.webp)
+
+| You work | Ask it |
+|---|---|
+| **Alone** | “What needs me today?” · “Will my money last this month?” |
+| **In a team** | “Who is holding up approvals?” |
+| **Either** | “What is left before month end?” · “किस ग्राहक ने पैसे नहीं दिए?” (Which customer has not paid?) |
+
+**Why you can trust it with your books**
+
+- **It can look, not touch.** Nothing it can use approves, posts, pays or sends.
+- **It sees only what you may see.** A teammate cannot use it to get around their role.
+- **Amounts must be in your books.** A point with an amount that is not there is left out, and the page tells you so.
+- **It forgets.** The conversation is deleted from Sarvam after each question.
+
+It runs on **Sarvam Managed Agents** with **Sarvam 105B**, called from this code. It can still put a true amount next to the wrong name, so open
+the page before you act. [How it works, and what it does not catch](docs/MANAGED-AGENTS.md)
+
 ## 🧡 Meet Mira. She looks after your Kosh.
 
 **Kosh** is your treasury. **Mira** is the voice that opens it.
