@@ -21,6 +21,7 @@ import structlog
 
 from koshai.ai import audio as audio_util
 from koshai.ai.gateway import AIError, AIUnavailable
+from koshai.ai.spend import SWITCHED_OFF
 from koshai.ai.usage import Usage, collect_usage
 from koshai.core import filesafety, storage
 from koshai.core.container import Container
@@ -64,7 +65,17 @@ def _hints(analysis: Analysis) -> review.Hints:
                         amount_options=amount.options if amount else (), amount_reason=amount.reason if amount else None)
 
 
+def need_ai(c: Container, otherwise: str) -> None:
+    """Stops here when Sarvam cannot be used, and says why when an operator switched it off."""
+    if c.spend.off:
+        raise Unavailable(SWITCHED_OFF, code="ai_switched_off")
+    if not c.ai.available:
+        raise Unavailable(otherwise, code="ai_unavailable")
+
+
 def _ai_error(exc: AIError, what: str) -> AppError:
+    if exc.code == "switched_off":
+        return Unavailable(SWITCHED_OFF, code="ai_switched_off")
     if isinstance(exc, AIUnavailable):
         return Unavailable(f"{what} is not available right now. Type the entry instead.", code="ai_unavailable")
     if exc.code == "audio_too_long":
@@ -227,6 +238,7 @@ async def transcribe_clip(c: Container, p: Principal, audio_bytes: bytes, *, lan
         raise storage.UnsafeUpload("That recording was not accepted: " + "; ".join(verdict.reasons) + ".",
                                    details={"reasons": verdict.reasons})
     limit = float(c.settings.max_audio_seconds)
+    audio_bytes = audio_util.steady_clock(audio_bytes, verdict.mime)
     seconds = audio_util.probe_duration(audio_bytes, verdict.mime)
     if seconds is not None and seconds > limit + 0.5:
         raise Invalid(f"Recordings are limited to {int(limit)} seconds (this one is {int(seconds)} s).", code="audio_too_long")
@@ -237,8 +249,7 @@ async def transcribe_clip(c: Container, p: Principal, audio_bytes: bytes, *, lan
     if existing is not None:
         return None, existing
     assert ctx is not None
-    if not c.ai.available:
-        raise Unavailable("Speech recognition is not configured. Type the entry instead.", code="ai_unavailable")
+    need_ai(c, "Speech recognition is not configured. Type the entry instead.")
     keyterms = list(dict.fromkeys([*(extra_terms or []), *ctx.keyterms]))[:50]
     started = time.perf_counter()
     with collect_usage() as used:
@@ -352,7 +363,7 @@ async def ingest_document(c: Container, p: Principal, data: bytes, *, filename: 
             raw = await c.ai.extract_document(data, mime=obj["mime"], filename=obj["filename"],
                                               schema=documents.EXTRACTION_SCHEMA, language=language)
         except AIUnavailable:
-            problem = "Automatic reading is not available. Enter the details from the document."
+            problem = f"{SWITCHED_OFF if c.spend.off else 'Automatic reading is not available.'} Enter the details from the document."
         except AIError as exc:
             log.info("capture.extract_failed", code=exc.code, retryable=exc.retryable)
             problem = ("The document could not be read automatically "

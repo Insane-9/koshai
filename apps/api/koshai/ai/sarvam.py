@@ -245,7 +245,6 @@ class SarvamGateway:
         self._background: set[asyncio.Task[None]] = set()
         key = settings.sarvam_api_key.get_secret_value().strip() if settings.sarvam_api_key else ""
         self._key = key
-        self.available = bool(key)
         self._base_url = settings.sarvam_base_url.rstrip("/")
         self._transport = transport
         self._client: httpx.AsyncClient | None = None
@@ -284,6 +283,11 @@ class SarvamGateway:
         self.document_deadline_seconds = 120.0
         self.dictate_deadline_seconds = 75.0  # the browser waits for this answer
 
+    @property
+    def available(self) -> bool:
+        """False without a key, and while an operator has Sarvam switched off: every feature then does what it can without it."""
+        return bool(self._key) and not (self._spend is not None and self._spend.off)
+
     def __repr__(self) -> str:  # never include the key
         return f"SarvamGateway(base_url={self._base_url!r}, available={self.available})"
 
@@ -304,7 +308,7 @@ class SarvamGateway:
             self._client = None
 
     def _require_key(self) -> None:
-        if not self.available:
+        if not self._key:
             raise AIUnavailable("Sarvam AI is not configured (KOSHAI_SARVAM_API_KEY).", code="not_configured")
         if self._spend is not None:
             self._spend.check()

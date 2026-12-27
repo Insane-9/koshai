@@ -24,6 +24,7 @@ from koshai.core.db import Database
 
 log = structlog.get_logger("ai.spend")
 MICRO = 1_000_000
+SWITCHED_OFF = "Sarvam calls have been switched off in the admin settings. Please contact the admin."
 
 # Rupees per million tokens is the same number as micro-rupees per token: (input, cached input, output), in hundredths.
 _TOKENS = {
@@ -39,7 +40,7 @@ _PAGE = {"parse_document": 500_000, "extract_document": 2_500_000}
 _LONGEST_CLIP_MS = 30_000
 _CALL_PER_MINUTE = 3_500_000  # Voice Agents, each started minute
 _DUB_PER_MINUTE = 40_000_000  # Content Studio dubbing, by the second, for one language
-_NEVER_SENT = frozenset({"credit_limit", "not_configured", "circuit_open", "insufficient_quota_error", "network_error"})
+_NEVER_SENT = frozenset({"switched_off", "credit_limit", "not_configured", "circuit_open", "insufficient_quota_error", "network_error"})
 
 
 def cost_micro(u: Usage) -> int:
@@ -73,12 +74,17 @@ class SpendMeter:
         key = settings.sarvam_api_key
         self._key_mark = hashlib.sha256(key.get_secret_value().encode()).hexdigest()[:16] if key else ""
         self._typed: dict[str, Any] | None = None  # the balance someone read off Sarvam's billing page; it wins over the settings
+        self.off = False  # switched off by an operator, for the whole server
         self._local = settings.env in ("dev", "test")
         self._operators = {e.strip().lower() for e in settings.operator_emails}
 
+    def is_operator(self, email: str) -> bool:
+        """Whoever runs this server. On a developer's own machine that is anyone."""
+        return self._local or email.strip().lower() in self._operators
+
     def editable_by(self, email: str) -> bool:
         """One key serves every workspace on the server, so on a hosted server only its operators set the limits."""
-        return bool(self._key_mark) and (self._local or email.strip().lower() in self._operators)
+        return bool(self._key_mark) and self.is_operator(email)
 
     @property
     def credit(self) -> int | None:
@@ -94,7 +100,7 @@ class SpendMeter:
 
     @property
     def paused(self) -> bool:
-        return self.stop_at is not None and self.spent >= self.stop_at
+        return self.off or (self.stop_at is not None and self.spent >= self.stop_at)
 
     async def load(self) -> None:
         async with self._db.system() as tx:
@@ -103,8 +109,14 @@ class SpendMeter:
 
     async def _read_choices(self, tx: Any) -> None:
         self._typed = await tx.fetch_one("SELECT balance_micro, counted_micro, set_at FROM app.ai_balance_get(%(k)s)", {"k": self._key_mark})
+        self.off = bool(await tx.fetch_val("SELECT app.ai_switch_off()"))
         chosen = await tx.fetch_val("SELECT app.ai_limit_get()")
         self.stop_percent = self._default_percent if chosen is None else int(chosen)
+
+    async def set_off(self, off: bool) -> None:
+        async with self._db.system() as tx:
+            await tx.execute("SELECT app.ai_switch_set(%(x)s)", {"x": off})
+        self.off = off
 
     async def set_stop_percent(self, percent: int) -> None:
         async with self._db.system() as tx:
@@ -118,6 +130,8 @@ class SpendMeter:
         await self.load()
 
     def check(self) -> None:
+        if self.off:
+            raise AIUnavailable(SWITCHED_OFF, code="switched_off")
         if self.paused:
             raise AIUnavailable("The Sarvam spending limit for this workspace server is reached.", code="credit_limit")
 
@@ -151,7 +165,7 @@ class SpendMeter:
         self._counted = max(self._counted, sum(int(r["cost_micro"]) for r in rows))
         return {"credit_micro": self.credit, "spent_micro": self.spent, "stop_at_micro": self.stop_at, "stop_percent": self.stop_percent,
                 "spent_before_micro": 0 if self._typed else self._before, "editable": self.editable_by(email),
-                "balance_set_at": self._typed["set_at"] if self._typed else None, "paused": self.paused, "items": rows}
+                "balance_set_at": self._typed["set_at"] if self._typed else None, "paused": self.paused, "switched_off": self.off, "items": rows}
 
 
 def _micro(rupees: float | None) -> int | None:

@@ -136,10 +136,11 @@ def test_flac_ogg_mp4_mp3_durations():
     mp3 = bytes([0xFF, 0xFB, 0x90, 0x00]) + bytes(16_000 - 4)  # MPEG-1 Layer III, 128 kbps: 16 kB = 1 s
     assert probe_duration(mp3, "audio/mpeg") == pytest.approx(1.0, abs=0.01)
     assert probe_duration(b"\x1a\x45\xdf\xa3" + bytes(200), "audio/webm") is None
-    # A browser recording has no duration, but its blocks are timed: cluster at 1000 ms, last block 500 ms later.
+    # A browser recording has no duration, but its blocks are timed: the last block is 500 ms after the first.
+    # Its clock starts at 1000 ms, as on phones that carry the clock on between recordings: that second was not recorded.
     live = (b"\x1a\x45\xdf\xa3\x80" + b"\x1f\x43\xb6\x75\x01\xff\xff\xff\xff\xff\xff\xff" + b"\xe7\x82\x03\xe8"
             + b"\xa3\x85\x81\x00\x00\x80\xaa" + b"\xa3\x85\x81\x01\xf4\x80\xaa")
-    assert probe_duration(live, "audio/webm") == pytest.approx(1.52)
+    assert probe_duration(live, "audio/webm") == pytest.approx(0.52)
     assert probe_duration(b"not audio at all", None) is None and probe_duration(b"", "audio/wav") is None
 
 

@@ -17,7 +17,7 @@ from koshai.ai.usage import collect_usage
 from koshai.core import filesafety, storage
 from koshai.core.container import Container
 from koshai.core.deps import Principal
-from koshai.core.errors import Invalid, RateLimited, Unavailable
+from koshai.core.errors import Invalid, RateLimited
 from koshai.modules.capture import config, ingest, service
 from koshai.modules.capture.nlu import dates, numbers
 
@@ -67,13 +67,13 @@ async def listen(c: Container, p: Principal, data: bytes) -> dict[str, Any]:
     if not verdict.ok:
         raise storage.UnsafeUpload("That recording was not accepted: " + "; ".join(verdict.reasons) + ".",
                                    details={"reasons": verdict.reasons})
+    data = audio_util.steady_clock(data, verdict.mime)
     seconds = audio_util.probe_duration(data, verdict.mime)
     if seconds is None:  # its cost cannot be known, so it is not sent
         raise Invalid("The length of this recording could not be read. Please record it again.", code="audio_unreadable")
     if seconds > MAX_SECONDS + 5:
         raise Invalid(f"Recordings are limited to {MAX_SECONDS // 60} minutes.", code="audio_too_long")
-    if not c.ai.available:
-        raise Unavailable("Listening is not configured. Type the entries instead.", code="ai_unavailable")
+    ingest.need_ai(c, "Listening is not configured. Type the entries instead.")
     allowed, retry = await c.limiter.hit(f"capture:day:{p.org_id}", RECORDINGS_PER_HOUR, 3600)
     if not allowed:
         raise RateLimited("That is a lot of long recordings. Please try again later.", details={"retry_after": retry})

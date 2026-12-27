@@ -10,6 +10,7 @@ from __future__ import annotations
 import io
 import struct
 import wave
+from dataclasses import dataclass
 
 _MP3_BITRATES_V1_L3 = (0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0)
 _MP3_BITRATES_V2_L3 = (0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0)
@@ -143,12 +144,34 @@ def _vint(data: bytes, pos: int, *, keep_marker: bool) -> tuple[int, int, bool]:
     return (value if keep_marker else bare), pos + width, bare == (1 << (7 * width)) - 1
 
 
-def _live_webm(data: bytes, pos: int, scale_ns: int) -> float | None:
-    """Browser recordings carry no duration, so use the time of the last audio block (plus one 20 ms packet)."""
-    if pos < 0:
-        return None
-    base, last = 0, -1
-    while pos < len(data) - 2:
+@dataclass(frozen=True, slots=True)
+class _Block:
+    """One sound packet of a browser recording, and where its clock is written."""
+    ticks: int       # its time, in the file's own units
+    clock_at: int    # position in the file of its two-byte time
+    cluster: int     # which cluster, counted from 0
+    packet_ms: float # how much sound it holds; 0 = cannot tell
+
+
+_OPUS_MS = (*(10.0, 20.0, 40.0, 60.0) * 3, *(10.0, 20.0) * 2, *(2.5, 5.0, 10.0, 20.0) * 4)
+
+
+def _opus_ms(packet: bytes) -> float:
+    """Milliseconds of sound in one Opus packet, from its first byte (RFC 6716, section 3.1)."""
+    if not packet:
+        return 0.0
+    count = {0: 1, 1: 2, 2: 2}.get(packet[0] & 3) or ((packet[1] & 0x3F) if len(packet) > 1 else 0)
+    ms = _OPUS_MS[packet[0] >> 3] * count
+    return ms if ms <= 120 else 0.0
+
+
+def _webm_blocks(data: bytes, pos: int) -> tuple[list[_Block], list[tuple[int, int]]]:
+    """Every sound packet from ``pos`` on, and (position, width) of each cluster's own time."""
+    opus = b"A_OPUS" in data[:max(pos, 0)]
+    blocks: list[_Block] = []
+    clusters: list[tuple[int, int]] = []
+    base = 0
+    while 0 <= pos < len(data) - 2:
         try:
             element, pos, _ = _vint(data, pos, keep_marker=True)
             size, pos, _unknown = _vint(data, pos, keep_marker=False)
@@ -158,13 +181,64 @@ def _live_webm(data: bytes, pos: int, scale_ns: int) -> float | None:
             continue
         if element == 0xE7:  # Cluster timestamp
             base = int.from_bytes(data[pos:pos + size], "big")
-        elif element in (0xA3, 0xA1) and pos + 3 <= len(data):  # SimpleBlock, Block: track, then a relative time
-            last = max(last, base + struct.unpack_from(">h", data, pos + 1)[0])
+            clusters.append((pos, size))
+        elif element in (0xA3, 0xA1) and pos + 4 <= len(data):  # SimpleBlock, Block: track, a relative time, flags, sound
+            blocks.append(_Block(base + struct.unpack_from(">h", data, pos + 1)[0], pos + 1, len(clusters) - 1,
+                                 _opus_ms(data[pos + 4:pos + size]) if opus else 0.0))
         pos += size
-    if last < 0:
+    return blocks, clusters
+
+
+def _live_webm(data: bytes, pos: int, scale_ns: int) -> float | None:
+    """Browser recordings carry no duration. Add up the sound itself: on some phones the clock written in the file carries
+    on from the recording before, so its last time says far more than was recorded."""
+    blocks, _ = _webm_blocks(data, pos)
+    if not blocks:
         return None
-    seconds = last * scale_ns / 1e9 + 0.02
+    if all(b.packet_ms for b in blocks):
+        seconds = sum(b.packet_ms for b in blocks) / 1000
+    else:
+        times = [b.ticks for b in blocks]
+        seconds = (max(times) - min(times)) * scale_ns / 1e9 + 0.02
     return seconds if seconds < 86_400 else None
+
+
+def steady_clock(data: bytes, mime: str | None = None) -> bytes:
+    """The same recording with its clock starting at zero and no gaps, so a speech service hears a short clip as short.
+
+    Only the times are rewritten, in place; a recording that is already fine comes back untouched.
+    """
+    if (mime or "").split(";")[0].strip().lower() not in ("audio/webm", "video/webm") or data[:4] != b"\x1a\x45\xdf\xa3":
+        return data
+    blocks, clusters = _webm_blocks(data, data.find(b"\x1f\x43\xb6\x75"))
+    if not blocks or _webm_scale(data) != 1_000_000 or any(b.cluster < 0 or not b.packet_ms for b in blocks):
+        return data
+    sound = sum(b.packet_ms for b in blocks)
+    if blocks[0].ticks < 500 and blocks[-1].ticks - sound < 500:
+        return data
+    out, now = bytearray(data), 0.0
+    starts: dict[int, int] = {}
+    for b in blocks:
+        start = starts.setdefault(b.cluster, int(now))
+        at, width = clusters[b.cluster]
+        relative = int(now) - start
+        if start >= 1 << (8 * width) or relative > 32_767:
+            return data
+        out[at:at + width] = start.to_bytes(width, "big")
+        struct.pack_into(">h", out, b.clock_at, relative)
+        now += b.packet_ms
+    return bytes(out)
+
+
+def _webm_scale(data: bytes) -> int:
+    """Nanoseconds in one unit of the file's clock; browsers write one millisecond."""
+    cluster = data.find(b"\x1f\x43\xb6\x75")
+    head = data[: cluster if cluster > 0 else 8192][:65536]
+    at = head.find(b"\x2a\xd7\xb1")
+    if at >= 0 and at + 4 < len(head) and 0x81 <= head[at + 3] <= 0x88:
+        width = head[at + 3] & 0x0F
+        return int.from_bytes(head[at + 4:at + 4 + width], "big") or 1_000_000
+    return 1_000_000
 
 
 def _webm(data: bytes) -> float | None:
@@ -172,11 +246,7 @@ def _webm(data: bytes) -> float | None:
         return None
     cluster = data.find(b"\x1f\x43\xb6\x75")
     head = data[: cluster if cluster > 0 else 8192][:65536]
-    scale_ns = 1_000_000
-    at = head.find(b"\x2a\xd7\xb1")
-    if at >= 0 and at + 4 < len(head) and 0x81 <= head[at + 3] <= 0x88:
-        width = head[at + 3] & 0x0F
-        scale_ns = int.from_bytes(head[at + 4:at + 4 + width], "big") or scale_ns
+    scale_ns = _webm_scale(data)
     at = head.find(b"\x44\x89")
     if at < 0 or at + 3 > len(head):
         return _live_webm(data, cluster, scale_ns)
