@@ -217,10 +217,16 @@ These are stated plainly so nobody assumes more than exists.
 14. **Dashboard layouts live in `localStorage`.** They hold layout choices and any titles the person typed,
     never figures. Requests the built-in rules cannot read go to Sarvam with the card names. Layouts survive sign-out on purpose and do not follow the person to another device.
 15. **Reminder titles are plain text in the database**, visible only to their owner (private row-level security)
-    and never sent to a model. They also appear in that person's in-app notifications.
+    and not sent to a model by themselves; a title Mira said in a chat goes with that chat (see 18). They also appear in that person's in-app notifications.
 16. **Voice notes on payment links are dubbed by Sarvam Content Studio**, which has no call to delete a job, so the
     recording stays there. The Sarvam key goes only to Sarvam's API; sound moves through storage addresses checked against a short
     host list. The owner must approve a dub before the customer can hear it.
 17. **What an assistant reads leaves KoshAI.** Answers given to Sarvam Cowork are kept in that chat, outside KoshAI's control.
     “Look into it” sends the facts it reads to Sarvam too, but deletes the session after each question. If that delete fails, the session
     stays with Sarvam and the server's log says so.
+18. **Mira remembers the chat by sending it.** When a message leans on what was said before ("usko 2000 aur diye"), the newest
+    part of that one chat (up to 9,000 characters) goes to Sarvam with it. What comes back is used only if every amount and
+    name in it was already said in that chat. Other chats and other people's chats are never included.
+19. **Problem reports are read by whoever runs the server.** The form shows the message and lets the person leave out what they said.
+    The report also holds their name, workspace, page address without its query, time and browser. Server faults are saved by
+    themselves with the address pattern and kind of error only. Nobody else can read them: `KOSHAI_OPERATOR_EMAILS` decides.

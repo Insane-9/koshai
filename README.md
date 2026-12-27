@@ -85,7 +85,9 @@ the page before you act. [How it works, and what it does not catch](docs/MANAGED
 
 - "Hey Mira, who owes me money?"
 - "Paid 5,000 for office chairs"
-- "Ramesh ko 5000 diye" (paid Ramesh 5,000)
+- "Ramesh ko 5000 diye" (paid Ramesh 5,000), then "usko 2000 aur diye" (gave him 2,000 more)
+
+**It remembers the chat.** Mira reads each message together with what you said before it, and says your choices aloud while they stay on screen.
 
 **You stay in charge.** Mira prepares each entry and reads it back; nothing is recorded until you say yes.
 
@@ -196,6 +198,7 @@ node e2e/money.mjs
 node e2e/compliance.mjs
 node e2e/features.mjs   --api-log api.log   # tour of every area, incl. a second approver
 node e2e/kosh.mjs                           # the assistant: logging, asking, guardrails, "Hey Mira"
+node e2e/support.mjs                        # reporting a problem, and the admin page with the Sarvam switch
 node e2e/reminders.mjs                      # late details, reminders coming due, speak to type
 node e2e/dashboard.mjs                      # customisable dashboards and their versions
 node e2e/connect.mjs                        # connecting accounts: needs the API started with --practice-logins
@@ -215,6 +218,15 @@ KOSHAI_WEB_URL=http://localhost:3000 node e2e/responsive_matrix.mjs
 
 Status on 26 Dec 2026: 1,604 backend tests and 132 web tests pass; ruff, type-check, lint and the production build are clean.
 Every browser suite passes except `live.mjs`, which spends credits and was not re-run. `talk_live.mjs`, a real voice agent call, passes.
+
+---
+
+## 🛟 Running it for others
+
+**Report a problem.** Every message, error and reply from Mira has a small **Report** button. It shows what will be sent before you send it.
+
+**Admin page.** The people named in `KOSHAI_OPERATOR_EMAILS` see **Settings > Admin**: the reports, and one switch that stops every Sarvam
+call for everyone. While it is off, whoever tries is told to contact the admin, and typed entries still work. Nobody else can see or open the page.
 
 ---
 
