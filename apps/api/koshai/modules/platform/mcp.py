@@ -151,6 +151,10 @@ class DuesArgs(EntityArgs):
     limit: Annotated[int, Field(ge=1, le=50)] = 20
 
 
+class PlanArgs(EntityArgs):
+    days: Annotated[int, Field(ge=7, le=90)] = Field(default=45, description="How many days ahead to look")
+
+
 class MonthArgs(_Args):
     month: Annotated[str, Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")] | None = Field(
         default=None, description="YYYY-MM; default the earliest month still open")
@@ -342,6 +346,17 @@ async def _payables(c: Container, tx: Tx | None, p: Principal, a: DuesArgs) -> d
     return await _dues(c, tx, p, a, "ap")
 
 
+async def _cash_plan(c: Container, tx: Tx | None, p: Principal, a: PlanArgs) -> dict[str, Any]:
+    from koshai.modules.accounting import cash_plan
+
+    assert tx is not None
+    d = await cash_plan.plan(tx, p, days=a.days, entity_id=_entity(p, a.entity_id))
+    keep = ("as_of", "until", "cash_minor", "lowest_minor", "lowest_on", "short_on", "gap_minor", "gap_can_close", "in_minor", "out_minor", "late_minor")
+    return {**{k: d[k] for k in keep}, "coming_up": [{"on": e["on"], "amount_minor": e["amount_minor"], "description": e["what"]} for e in d["events"][:40]],
+            "steps_that_help": [{"title": x["title"], "reason": x["why"], "amount_minor": x["amount_minor"], "closes_gap": x["closes_gap"]}
+                                for x in d["actions"][:12]], "not_counted": d["left_out"]}
+
+
 async def _month_end(c: Container, tx: Tx | None, p: Principal, a: MonthArgs) -> dict[str, Any]:
     from koshai.modules.accounting import close
 
@@ -398,6 +413,8 @@ TOOLS: dict[str, Tool] = {t.name: t for t in [
     Tool("list_money_to_collect", "Unpaid customer invoices, most overdue first, and what customers said about paying.", "commerce.read",
          DuesArgs, _receivables),
     Tool("list_bills_to_pay", "Unpaid vendor bills, most overdue first.", "commerce.read", DuesArgs, _payables),
+    Tool("get_cash_plan", "Whether the money will last: today's cash, what comes in and goes out by day (invoices, bills, salaries, taxes), "
+         "the day it runs short, how much is missing, and what would help.", "ledger.read", PlanArgs, _cash_plan),
     Tool("get_month_end_checklist", "What is left before a month can be closed, with the evidence for each point.", "ledger.read",
          MonthArgs, _month_end),
     Tool("create_capture_draft", "Hand free text (\"paid 1,200 for courier\") to capture, which creates a draft for a "

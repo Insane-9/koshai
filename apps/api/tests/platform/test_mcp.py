@@ -10,7 +10,8 @@ from koshai.modules.platform import capabilities, mcp
 from tests.helpers import cr, dr
 
 LEDGER_TOOLS = {"get_trial_balance", "get_profit_and_loss", "get_balance_sheet", "get_cash_position",
-                "list_journal_entries", "get_journal_entry", "verify_ledger", "search_accounts", "get_month_end_checklist", "who_am_i"}
+                "list_journal_entries", "get_journal_entry", "verify_ledger", "search_accounts", "get_month_end_checklist", "get_cash_plan",
+                "who_am_i"}
 
 
 class Mcp:
