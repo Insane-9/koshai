@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff, History, KeyRound, LockKeyhole, RefreshCw, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { SecondLockDialog } from "@/components/auth/account-checks";
 import { RecoveryCodes } from "@/components/auth/totp-setup";
 import { Button } from "@/components/ui/button";
 import { Badge, Callout, Card, CardBody, CardHeader, EmptyState, Skeleton } from "@/components/ui/card";
@@ -20,7 +21,7 @@ import { SignInActivity, type LoginEvent } from "./sign-in-activity";
 interface SecurityOverview {
   recovery_codes_remaining: number;
   login_history: LoginEvent[];
-  mfa: { method: string; verified_at: string | null };
+  mfa: { verified_at: string | null };
 }
 
 export const SECURITY_KEY = ["auth", "security"] as const;
@@ -30,7 +31,20 @@ const LOW_CODES = 3;
 
 function TwoFactorCard({ verifiedAt, loading }: { verifiedAt: string | null | undefined; loading: boolean }) {
   const { session } = useSession();
+  const [setup, setSetup] = useState(false);
   const minutes = session?.step_up_window_minutes ?? null;
+  if (session && (!session.second_lock_on || setup)) {
+    return (
+      <Card>
+        <CardHeader title="Two-factor sign-in" action={<Badge tone="warn" dot>Not set up</Badge>} />
+        <CardBody className="space-y-3">
+          <p className="text-sm leading-relaxed text-ink-2">Only your password protects this account now. Add an authenticator app, and nobody gets in without your phone too.</p>
+          <Button variant="primary" onClick={() => setSetup(true)}>Set up my authenticator app</Button>
+        </CardBody>
+        <SecondLockDialog open={setup} onDone={() => setSetup(false)} description="It takes about a minute." />
+      </Card>
+    );
+  }
   return (
     <Card>
       <CardHeader title="Two-factor sign-in" action={<Badge tone="pos" dot>Always on</Badge>} />
@@ -282,6 +296,7 @@ function PasswordCard() {
 
 /** Two-factor status, recovery codes, password and the account's recent security events. */
 export function SecurityTab() {
+  const { session } = useSession();
   const security = useQuery({ queryKey: SECURITY_KEY, queryFn: () => api.get<SecurityOverview>("/auth/security") });
   const events = security.data?.login_history ?? [];
 
@@ -290,7 +305,7 @@ export function SecurityTab() {
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="space-y-6">
           <TwoFactorCard verifiedAt={security.data?.mfa.verified_at} loading={security.isPending} />
-          <RecoveryCard remaining={security.data?.recovery_codes_remaining} loading={security.isPending} error={security.error} onRetry={() => void security.refetch()} />
+          {session?.second_lock_on && <RecoveryCard remaining={security.data?.recovery_codes_remaining} loading={security.isPending} error={security.error} onRetry={() => void security.refetch()} />}
         </div>
         <PasswordCard />
       </div>

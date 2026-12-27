@@ -11,7 +11,7 @@ const DISPLAY = "font-[family-name:var(--font-display)] tracking-tight text-ink"
 const PROMISES: { icon: LucideIcon; title: string; text: string }[] = [
   { icon: CircleCheck, title: "You say yes first", text: "Mira prepares an entry and reads it back. Nothing is recorded until you agree." },
   { icon: Landmark, title: "Figures come from your books", text: "AI listens, reads and suggests. The sums and the ledger are never left to it." },
-  { icon: ShieldCheck, title: "Locked twice", text: "Every sign-in needs your password and a code from your authenticator app." },
+  { icon: ShieldCheck, title: "Locked twice", text: "Your password, and a code from your authenticator app at every sign-in once you set it up." },
 ];
 
 const BACKGROUND = [

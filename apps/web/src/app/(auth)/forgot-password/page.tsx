@@ -38,7 +38,7 @@ export default function ForgotPasswordPage() {
         </Callout>
       ) : (
         <form onSubmit={submit} className="space-y-4" noValidate>
-          <Field label="Work email" error={error}>
+          <Field label="Email" error={error}>
             {(props) => <Input {...props} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" autoFocus className="h-11" />}
           </Field>
           <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy} disabled={!/\S+@\S+\.\S+/.test(email)}>Send reset link</Button>

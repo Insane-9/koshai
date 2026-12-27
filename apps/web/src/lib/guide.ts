@@ -102,7 +102,7 @@ export const GUIDE: Chapter[] = [
   ] },
   { title: "Staying safe", topics: [
     { id: "sign-in", title: "Signing in", gain: "A password and a code, every time.",
-      steps: ["Sign in with your email and password, then the six digits in your authenticator app.", "Lost your phone? Use a recovery code.", "Under “Settings” you can see every device that is signed in, and sign it out."], open: { href: "/settings", label: "Open Settings" } },
+      steps: ["Sign in with your email and password, then the six digits in your authenticator app.", "Not set it up yet? KoshAI reminds you every two days. You can also do it under “Settings”, then “Security”.", "Lost your phone? Use a recovery code.", "Under “Settings” you can see every device that is signed in, and sign it out."], open: { href: "/settings", label: "Open Settings" } },
     { id: "tampering", title: "Spot tampering and fraud", gain: "Every entry is sealed to the one before it.",
       steps: ["Open “Audit” and press “Run scan” to look for duplicates, odd amounts and altered records.", "Look at each finding and say what it turned out to be."], open: { href: "/audit", label: "Open Audit" } },
     { id: "rules", title: "Automatic rules", gain: "Say what should happen, and test it before it runs.",

@@ -5,7 +5,7 @@ import { Mark, Wordmark } from "@/components/brand";
 import { ThemeMenu } from "@/components/theme-menu";
 
 const POINTS = [
-  { icon: Fingerprint, title: "Two factors, every sign-in", body: "Your password plus a code from your authenticator app. No remembered devices, no exceptions." },
+  { icon: Fingerprint, title: "Two locks on your books", body: "Your password, and a code from your authenticator app at every sign-in once you set it up." },
   { icon: ShieldCheck, title: "A ledger that cannot be quietly edited", body: "Every entry is sealed into a SHA-256 chain. Corrections are reversals you can see." },
   { icon: Landmark, title: "Your books stay in India", body: "Speech, documents and reasoning run on India-hosted models with no training on your data." },
 ];

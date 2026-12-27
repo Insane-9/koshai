@@ -13,6 +13,11 @@ export interface SessionData {
   csrf_token: string | null;
   step_up_fresh: boolean;
   step_up_window_minutes: number;
+  email_verified: boolean;
+  /** The authenticator app is set up. */
+  second_lock_on: boolean;
+  /** It is not, and two days have passed since we last asked. */
+  remind_second_lock: boolean;
   ai_provider: "sarvam" | "offline" | string;
   /** Sarvam is switched off for everyone on this server. */
   ai_off: boolean;

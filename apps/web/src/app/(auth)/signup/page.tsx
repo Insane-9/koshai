@@ -6,15 +6,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
 import { AuthHeading } from "@/components/auth/auth-shell";
+import { EmailCode } from "@/components/auth/email-code";
 import { RecoveryCodes, TotpSetup } from "@/components/auth/totp-setup";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { api, ApiError, errorMessage, setCsrfToken } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { pendingInvite } from "@/lib/pending-invite";
-import { useSession } from "@/lib/session";
+import { useSession, type SessionData } from "@/lib/session";
 
-type Step = "details" | "enroll" | "recovery_codes";
+type Step = "details" | "email" | "enroll" | "recovery_codes";
 
 const noSubscribe = () => () => undefined;
 
@@ -49,12 +50,12 @@ export default function SignupPage() {
     setErrors({});
     setFormError(null);
     try {
-      await api.post("/auth/signup", { email, password, full_name: fullName }, { quiet401: true });
+      const result = await api.post<{ next: string }>("/auth/signup", { email, password, full_name: fullName }, { quiet401: true });
       setPassword("");
-      setStep("enroll");
+      setStep(result.next === "email_verify" ? "email" : "enroll");
     } catch (err) {
       if (err instanceof ApiError && err.code === "weak_password") setErrors({ password: err.message });
-      else if (err instanceof ApiError && err.code === "email_taken") setErrors({ email: err.message });
+      else if (err instanceof ApiError && ["email_taken", "email_not_verified"].includes(err.code)) setErrors({ email: err.message });
       else if (err instanceof ApiError && Object.keys(err.fields).length) setErrors(err.fields);
       else setFormError(errorMessage(err));
     } finally {
@@ -62,12 +63,25 @@ export default function SignupPage() {
     }
   };
 
+  const enter = async () => { await refresh(); router.replace(pendingInvite() ? "/invite/accept" : "/onboarding"); };
+
+  if (step === "email") {
+    return (
+      <>
+        <Progress current={1} />
+        <AuthHeading title="Verify your email" subtitle="Your account opens once we know this address is yours." />
+        <EmailCode email={email.trim()} onResend={() => api.post("/auth/email/resend", undefined, { quiet401: true })}
+          onVerify={async (code) => { await api.post("/auth/email/verify", { code }, { quiet401: true }); setStep("enroll"); }} />
+      </>
+    );
+  }
   if (step === "enroll") {
     return (
       <>
         <Progress current={2} />
         <AuthHeading title="Protect your account" subtitle="Your books deserve two locks. Add an authenticator app — it takes about a minute." />
-        <TotpSetup onEnrolled={({ recovery_codes, session }) => { setCsrfToken(session.csrf_token); setCodes(recovery_codes); setStep("recovery_codes"); }} />
+        <TotpSetup onEnrolled={({ recovery_codes, session }) => { setCsrfToken(session.csrf_token); setCodes(recovery_codes); setStep("recovery_codes"); }}
+          onLater={async () => { setCsrfToken((await api.post<SessionData>("/auth/mfa/later", undefined, { quiet401: true })).csrf_token); await enter(); }} />
       </>
     );
   }
@@ -76,7 +90,7 @@ export default function SignupPage() {
       <>
         <Progress current={3} />
         <AuthHeading title="Keep a way back in" subtitle="Two-factor sign-in is on." />
-        <RecoveryCodes codes={codes} doneLabel={joining ? "Continue to the invitation" : "Set up my workspace"} onDone={async () => { await refresh(); router.replace(pendingInvite() ? "/invite/accept" : "/onboarding"); }} />
+        <RecoveryCodes codes={codes} doneLabel={joining ? "Continue to the invitation" : "Set up my workspace"} onDone={enter} />
       </>
     );
   }
@@ -89,8 +103,8 @@ export default function SignupPage() {
         <Field label="Your name" error={errors.full_name}>
           {(props) => <Input {...props} value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="name" autoFocus className="h-11" />}
         </Field>
-        <Field label="Work email" error={errors.email}>
-          {(props) => <Input {...props} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" className="h-11" placeholder="you@company.in" />}
+        <Field label="Email" error={errors.email} hint="Gmail, Outlook, your company’s address: any email works, as long as you can open its inbox.">
+          {(props) => <Input {...props} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" className="h-11" placeholder="you@gmail.com" />}
         </Field>
         <Field label="Password" error={errors.password} hint="A short sentence is stronger and easier to remember than a jumble of symbols.">
           {(props) => <Input {...props} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" className="h-11" />}
@@ -128,7 +142,7 @@ function Progress({ current }: { current: 1 | 2 | 3 }) {
         const state = n < current ? "done" : n === current ? "current" : "todo";
         return (
           <li key={label} className="flex items-center gap-2" aria-current={state === "current" ? "step" : undefined}>
-            <span className={cn("num flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-medium",
+            <span className={cn("num flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-medium",
               state === "done" && "bg-pos text-white", state === "current" && "bg-ink text-ink-inverse", state === "todo" && "border border-line-strong text-ink-3")}>
               {state === "done" ? <Check className="h-3 w-3" strokeWidth={3} /> : n}
             </span>

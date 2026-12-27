@@ -3,9 +3,11 @@
 import { ShieldCheck } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, errorMessage, onStepUpRequired } from "@/lib/api";
+import { SecondLockDialog } from "@/components/auth/account-checks";
 import { Button } from "@/components/ui/button";
 import { OtpInput } from "@/components/ui/otp";
 import { Dialog } from "@/components/ui/overlay";
+import { useSession } from "@/lib/session";
 
 /**
  * Step-up authentication. Sensitive actions (approving payroll, changing bank details, creating
@@ -21,11 +23,16 @@ interface StepUpContextValue {
 const StepUpContext = createContext<StepUpContextValue | null>(null);
 
 export function StepUpProvider({ children }: { children: ReactNode }) {
+  const { session } = useSession();
+  const needsSetup = session ? !session.second_lock_on : false;
   const [open, setOpen] = useState(false);
+  const [setup, setSetup] = useState(false); // stays open for the recovery codes after the lock is on
   const [reason, setReason] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const setupNeeded = useRef(needsSetup);
+  useEffect(() => { setupNeeded.current = needsSetup; }, [needsSetup]);
   const resolver = useRef<((ok: boolean) => void) | null>(null);
 
   const requestStepUp = useCallback((message?: string) => {
@@ -39,7 +46,8 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
       setReason(message ?? "Confirm it is you to continue.");
       setCode("");
       setError(null);
-      setOpen(true);
+      if (setupNeeded.current) setSetup(true);
+      else setOpen(true);
     });
   }, []);
 
@@ -50,6 +58,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
 
   const finish = (ok: boolean) => {
     setOpen(false);
+    setSetup(false);
     setBusy(false);
     resolver.current?.(ok);
     resolver.current = null;
@@ -73,6 +82,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
   return (
     <StepUpContext.Provider value={{ requestStepUp }}>
       {children}
+      <SecondLockDialog open={setup} onDone={finish} description={`${reason} This needs a code from an authenticator app, which you have not set up yet. It takes about a minute.`} />
       <Dialog
         open={open}
         onOpenChange={(next) => !next && finish(false)}

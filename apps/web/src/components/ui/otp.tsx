@@ -8,10 +8,10 @@ import { cn } from "@/lib/cn";
  * password managers and screen readers all work); the boxes are presentation.
  */
 export function OtpInput({
-  value, onChange, onComplete, length = 6, autoFocus = true, invalid = false, disabled = false,
+  value, onChange, onComplete, length = 6, autoFocus = true, invalid = false, disabled = false, label,
 }: {
   value: string; onChange: (value: string) => void; onComplete?: (value: string) => void;
-  length?: number; autoFocus?: boolean; invalid?: boolean; disabled?: boolean;
+  length?: number; autoFocus?: boolean; invalid?: boolean; disabled?: boolean; label?: string;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -33,7 +33,7 @@ export function OtpInput({
         autoComplete="one-time-code"
         pattern="\d*"
         maxLength={length}
-        aria-label={`${length}-digit code from your authenticator app`}
+        aria-label={label ?? `${length}-digit code from your authenticator app`}
         aria-invalid={invalid}
         className="peer absolute inset-0 h-full w-full cursor-text opacity-0"
       />
@@ -45,7 +45,7 @@ export function OtpInput({
             <div
               key={i}
               className={cn(
-                "num flex h-13 w-11 items-center justify-center rounded-[10px] border bg-surface text-xl font-medium shadow-sm transition-colors",
+                "num flex h-13 w-11 max-[400px]:w-9 items-center justify-center rounded-[10px] border bg-surface text-xl font-medium shadow-sm transition-colors",
                 invalid ? "border-neg text-neg" : char ? "border-ink-3 text-ink" : "border-line-strong text-ink-3",
                 active && !invalid && "peer-focus:border-accent peer-focus:ring-2 peer-focus:ring-accent/25",
                 i === 2 && "mr-2",

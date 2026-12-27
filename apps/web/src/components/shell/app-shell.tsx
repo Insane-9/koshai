@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useOnline, useStored } from "@/lib/use-stored";
 import { Mark } from "@/components/brand";
+import { SecondLockReminder, VerifyEmailBanner } from "@/components/auth/account-checks";
 import { ThemeMenu } from "@/components/theme-menu";
 import { openReport } from "@/lib/report";
 import { useTheme } from "@/components/theme";
@@ -400,6 +401,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
+        <VerifyEmailBanner />
         {frozen && (
           <div role="alert" className="flex items-center gap-2 border-b border-neg/30 bg-neg-soft px-4 py-2 text-[13px] text-neg">
             <ShieldAlert className="h-4 w-4 shrink-0" />
@@ -414,6 +416,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} onCapture={() => capture.open()} onShortcuts={() => setShortcutsOpen(true)} />
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       <ReminderAlert />
+      <SecondLockReminder />
       <IdleLock />
     </div>
   );

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 import { AuthHeading, safeNext } from "@/components/auth/auth-shell";
+import { EmailCode } from "@/components/auth/email-code";
 import { RecoveryCodes, TotpSetup } from "@/components/auth/totp-setup";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/card";
@@ -15,7 +16,8 @@ import { api, errorMessage, setCsrfToken } from "@/lib/api";
 import { pendingInvite } from "@/lib/pending-invite";
 import { useSession, type SessionData } from "@/lib/session";
 
-type Step = "password" | "code" | "enroll" | "recovery_codes";
+type Next = "mfa_verify" | "mfa_enroll" | "email_verify" | "signed_in";
+type Step = "password" | "email" | "code" | "enroll" | "recovery_codes";
 
 function LoginFlow() {
   const router = useRouter();
@@ -39,14 +41,19 @@ function LoginFlow() {
     else router.replace(current?.workspace ? safeNext(params.get("next")) : "/onboarding");
   };
 
+  const go = async (next: Next) => {
+    if (next === "signed_in") await finish();
+    else setStep(next === "email_verify" ? "email" : next === "mfa_enroll" ? "enroll" : "code");
+  };
+
   const submitPassword = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const result = await api.post<{ next: "mfa_verify" | "mfa_enroll" }>("/auth/login", { email, password }, { quiet401: true });
+      const result = await api.post<{ next: Next }>("/auth/login", { email, password }, { quiet401: true });
+      await go(result.next);
       setPassword("");
-      setStep(result.next === "mfa_enroll" ? "enroll" : "code");
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -70,11 +77,22 @@ function LoginFlow() {
     }
   };
 
+  if (step === "email") {
+    return (
+      <>
+        <AuthHeading title="Verify your email" subtitle="Your email is recorded but not verified. Please verify it to sign in." />
+        <EmailCode email={email.trim()} onResend={() => api.post("/auth/email/resend", undefined, { quiet401: true })}
+          onVerify={async (value) => go((await api.post<{ next: Next }>("/auth/email/verify", { code: value }, { quiet401: true })).next)} />
+        <button type="button" className="mt-5 w-full text-center text-[13px] text-ink-3 hover:text-ink" onClick={() => { setStep("password"); setError(null); }}>Use a different account</button>
+      </>
+    );
+  }
   if (step === "enroll") {
     return (
       <>
-        <AuthHeading title="Set up two-factor sign-in" subtitle="KoshAI holds your books. Every sign-in needs your password and a code from an authenticator app." />
-        <TotpSetup onEnrolled={({ recovery_codes, session }) => { setCsrfToken(session.csrf_token); setRecoveryCodes(recovery_codes); setStep("recovery_codes"); }} />
+        <AuthHeading title="Set up two-factor sign-in" subtitle="KoshAI holds your books. A code from an authenticator app keeps them safe even if someone learns your password." />
+        <TotpSetup onEnrolled={({ recovery_codes, session }) => { setCsrfToken(session.csrf_token); setRecoveryCodes(recovery_codes); setStep("recovery_codes"); }}
+          onLater={async () => finish(await api.post<SessionData>("/auth/mfa/later", undefined, { quiet401: true }))} />
       </>
     );
   }
@@ -122,8 +140,8 @@ function LoginFlow() {
       <AuthHeading title="Welcome back" subtitle="Sign in to your workspace." />
       {params.get("reason") === "expired" && <Callout tone="info" className="mb-5">You were signed out after a period of inactivity.</Callout>}
       <form onSubmit={submitPassword} className="space-y-4" noValidate>
-        <Field label="Work email">
-          {(props) => <Input {...props} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" autoFocus required className="h-11" placeholder="you@company.in" />}
+        <Field label="Email">
+          {(props) => <Input {...props} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" autoFocus required className="h-11" placeholder="The email you signed up with" />}
         </Field>
         <Field label={<span className="flex w-full items-center justify-between">Password</span>} error={error}>
           {(props) => <Input {...props} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required className="h-11" />}
@@ -136,7 +154,7 @@ function LoginFlow() {
         <Link href="/forgot-password" className="text-ink-3 hover:text-ink">Forgot password?</Link>
         <Link href="/signup" className="font-medium text-accent hover:underline">Create an account</Link>
       </div>
-      <p className="mt-8 flex items-center gap-2 text-xs text-ink-3"><LockKeyhole className="h-3.5 w-3.5" /> Next step: a code from your authenticator app.</p>
+      <p className="mt-8 flex items-center gap-2 text-xs text-ink-3"><LockKeyhole className="h-3.5 w-3.5" /> Next: the code from your authenticator app, if you have set it up.</p>
     </>
   );
 }
