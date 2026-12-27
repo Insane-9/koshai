@@ -32,10 +32,10 @@ async function person(who, viewport) {
 }
 async function signUp(p, name, email) {
   await p.getByLabel("Your name").fill(name);
-  await p.getByLabel("Work email").fill(email);
+  await p.getByLabel("Email", { exact: true }).fill(email);
   await p.getByLabel("Password").fill("seven purple ledgers hum at dawn");
   await p.getByRole("button", { name: /Continue/ }).click();
-  await p.getByRole("button", { name: /setup key instead/ }).click();
+  await p.getByRole("button", { name: /scan right now/ }).click();
   await p.waitForLoadState("networkidle");
   await p.getByLabel(/6-digit code/).fill(totp((await p.locator("code").first().innerText()).replace(/\s/g, "")));
   await p.getByLabel(/stored these codes/).check();

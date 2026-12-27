@@ -62,10 +62,10 @@ try {
   console.log("founder signs up and invoices a customer");
   await page.goto(`${BASE}/signup`);
   await page.getByLabel("Your name").fill("Meera Rao");
-  await page.getByLabel("Work email").fill(`talk-${Date.now()}@example.com`);
+  await page.getByLabel("Email", { exact: true }).fill(`talk-${Date.now()}@example.com`);
   await page.getByLabel("Password").fill("seven purple ledgers hum at dawn");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: /setup key instead/ }).click();
+  await page.getByRole("button", { name: /scan right now/ }).click();
   await page.waitForLoadState("networkidle");
   await page.getByLabel(/6-digit code/).fill(totp((await page.locator("code").first().innerText()).replace(/\s/g, "")));
   await page.getByLabel(/stored these codes/).check();

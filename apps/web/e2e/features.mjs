@@ -97,10 +97,10 @@ try {
   console.log("sign up");
   await page.goto(`${BASE}/signup`);
   await page.getByLabel("Your name").fill("Asha Menon");
-  await page.getByLabel("Work email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: /setup key instead/ }).click();
+  await page.getByRole("button", { name: /scan right now/ }).click();
   await page.waitForLoadState("networkidle"); // development mode asks for the key twice; use the last one
   secret = (await page.locator("code").first().innerText()).replace(/\s/g, "");
   await page.getByLabel(/6-digit code/).fill(await freshCode(secret));
@@ -335,10 +335,10 @@ await section("dual", async () => {
   await mate.getByRole("button", { name: "Create an account" }).click();
   await mate.waitForURL("**/signup");
   await mate.getByLabel("Your name").fill("Farah Khan");
-  await mate.getByLabel("Work email").fill(mateEmail);
+  await mate.getByLabel("Email", { exact: true }).fill(mateEmail);
   await mate.getByLabel("Password").fill(password);
   await mate.getByRole("button", { name: /Continue/ }).click();
-  await mate.getByRole("button", { name: /setup key instead/ }).click();
+  await mate.getByRole("button", { name: /scan right now/ }).click();
   await mate.waitForLoadState("networkidle"); // development mode asks for the key twice; use the last one
   const mateSecret = (await mate.locator("code").first().innerText()).replace(/\s/g, "");
   await mate.getByLabel(/6-digit code/).fill(totp(mateSecret));
@@ -394,7 +394,7 @@ await section("auth", async () => {
     await page.getByRole("menuitem", { name: /^Sign out On this/ }).click();
   });
   await page.waitForURL("**/login**", { timeout: 15000 });
-  await page.getByLabel("Work email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password").fill("not the right password at all");
   await page.getByRole("button", { name: /Continue|Sign in/ }).click();
   await page.getByText(/incorrect|didn.t match|wrong|invalid/i).first().waitFor({ timeout: 10000 });

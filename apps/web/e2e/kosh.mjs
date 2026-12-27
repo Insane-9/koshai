@@ -48,10 +48,10 @@ try {
   console.log("sign up");
   await page.goto(`${BASE}/signup`);
   await page.getByLabel("Your name").fill("Asha Verma");
-  await page.getByLabel("Work email").fill(`kosh-${Date.now()}@example.com`);
+  await page.getByLabel("Email", { exact: true }).fill(`kosh-${Date.now()}@example.com`);
   await page.getByLabel("Password").fill("seven purple ledgers hum at dawn");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: /setup key instead/ }).click();
+  await page.getByRole("button", { name: /scan right now/ }).click();
   await page.waitForLoadState("networkidle"); // development mode asks for the key twice; use the last one
   const secret = (await page.locator("code").first().innerText()).replace(/\s/g, "");
   await page.getByLabel(/6-digit code/).fill(totp(secret));

@@ -52,10 +52,10 @@ async function shot(p, name) {
 }
 async function signUp(page, name, email) {
   await page.getByLabel("Your name").fill(name);
-  await page.getByLabel("Work email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: /setup key instead/ }).click();
+  await page.getByRole("button", { name: /scan right now/ }).click();
   await page.waitForLoadState("networkidle"); // development mode asks for the key twice; use the last one
   const secret = (await page.locator("code").first().innerText()).replace(/\s/g, "");
   await page.getByLabel(/6-digit code/).fill(totp(secret));
