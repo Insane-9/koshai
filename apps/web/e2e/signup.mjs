@@ -8,7 +8,9 @@ export async function signUp(page, BASE, prefix) {
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password").fill("seven purple ledgers hum at dawn");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: /scan right now/ }).click();
+  const cannotScan = page.getByRole("button", { name: /scan right now/ }); // on a computer
+  const notOpened = page.getByRole("button", { name: /didn.t open/ }); // on a phone
+  await cannotScan.or(notOpened).first().click();
   await page.waitForLoadState("networkidle"); // development mode asks for the key twice; use the last one
   const secret = (await page.locator("code").first().innerText()).replace(/\s/g, "");
   await page.getByLabel(/6-digit code/).fill(totp(secret));

@@ -181,6 +181,7 @@ node e2e/features.mjs --api-log <file with the API's stdout>    # tour of every 
                           # claim + advance, copilot (incl. injection refused) + brief PDF, all reports, audit, settings,
                           # integrations, workflow draft → enable, a 2nd member approving the founder's entry, sign-in hardening
 node e2e/sidebar.mjs      # collapsed side panel: opens under the mouse, shifts nothing, stays open when pinned
+node e2e/wake.mjs         # "Hey Mira" again and again: after closing her, in a noisy room, after leaving her page
 node e2e/cowork.mjs --api-log <file with the API's stdout>      # assistant keys for one person and a team, reminders
 node e2e/look.mjs --stand-in 9470   # "Look into it" on Home; plays Sarvam Managed Agents itself (see the top of the file)
 node e2e/talk.mjs         # payment links, calls and voice notes, with stand-ins (free)
