@@ -21,6 +21,8 @@ _TIMEOUT_SECONDS = 2.0
 
 async def is_leaked(password: str, *, transport: httpx.AsyncBaseTransport | None = None) -> bool:
     """Return True if *password* appears in the Pwned Passwords dataset with count > 0."""
+    # The lookup service only speaks SHA-1. KoshAI itself stores passwords with argon2id.
+    # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1
     digest = hashlib.sha1(password.encode("utf-8"), usedforsecurity=False).hexdigest().upper()
     prefix, suffix = digest[:5], digest[5:]
     client_kwargs: dict[str, object] = {"timeout": _TIMEOUT_SECONDS}
