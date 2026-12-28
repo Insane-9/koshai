@@ -107,8 +107,10 @@ async def schedule_recurring(c: Container) -> int:
                 if fresh:
                     await tx.enqueue(kind, {"scheduled": True})
                     queued += 1
-            await tx.execute("DELETE FROM job_schedule_marks WHERE org_id = app.current_org() "
-                             "AND bucket < %(b)s - 100000", {"b": now // 60})
+                    # A bucket counts this job's own intervals. Compared with minutes, a daily job's mark looks
+                    # ancient, is deleted at once, and the job runs again every minute.
+                    await tx.execute("DELETE FROM job_schedule_marks WHERE org_id = app.current_org() "
+                                     "AND kind = %(k)s AND bucket < %(b)s - 10", {"k": kind, "b": bucket})
     return queued
 
 
