@@ -16,6 +16,7 @@ interface Credits {
   credit_micro: number | null; spent_micro: number; stop_at_micro: number | null; stop_percent: number; spent_before_micro: number; paused: boolean; editable: boolean; balance_set_at: string | null;
   model: string; models: { id: string; name: string; note: string; input_inr: string; output_inr: string }[];
   items: { capability: string; calls: number; cost_micro: number }[];
+  who?: { demo_micro: number; account_micro: number }; // missing for a moment while a new version goes live
 }
 export const SPENT_ON: Record<string, string> = {
   speak: "Speaking replies", transcribe: "Understanding speech", transcribe_stream: "Live speech", chat: "Answers and layouts", decide: "Quick decisions",
@@ -101,15 +102,22 @@ export function ModelChoice() {
   );
 }
 
+/** Everyone is paid from the one balance; this shows it. */
+const Who = ({ who }: { who: Credits["who"] }) => who && (
+  <p className="mt-2 text-[12.5px] text-ink-3">Everyone’s use comes off this: accounts <span className="num text-ink-2">{rupees(who.account_micro)}</span>, demo visitors <span className="num text-ink-2">{rupees(who.demo_micro)}</span> so far.</p>
+);
+
 /** The same balance and limit, on the admin page. */
 export function SarvamBalance() {
-  const { data } = useQuery({ queryKey: ["sarvam-credits"], queryFn: () => api.get<Credits>("/assistant/credits"), retry: false });
+  const { data } = useQuery({ queryKey: ["sarvam-credits"], queryFn: () => api.get<Credits>("/assistant/credits"), refetchInterval: 15_000, retry: false });
   if (!data?.editable || data.credit_micro === null) return null;
   return (
     <Card>
       <CardHeader title="Sarvam balance" description="What everyone’s credits are paid from. Sarvam cannot be asked for it, so type it here after a top-up." />
       <CardBody>
         <p className="text-[13.5px] text-ink-2"><span className="num font-medium text-ink">About {rupees(Math.max(0, data.credit_micro - data.spent_micro))}</span> left of {rupees(data.credit_micro)}</p>
+        <Who who={data.who} />
+        <p className="mt-1 text-[12.5px] text-ink-3">A copy of KoshAI on your own computer uses the same key but counts for itself, so type the balance again after testing there.</p>
         <div className="max-w-sm"><TypeBalance /><StopAt percent={data.stop_percent} /></div>
       </CardBody>
     </Card>
@@ -120,7 +128,7 @@ export function SarvamBalance() {
 export function SarvamCredits() {
   const { session, can } = useSession();
   const on = session?.ai_provider === "sarvam" && session.is_operator && can("org.manage");
-  const { data } = useQuery({ queryKey: ["sarvam-credits"], queryFn: () => api.get<Credits>("/assistant/credits"), enabled: on, refetchInterval: 30_000, retry: false });
+  const { data } = useQuery({ queryKey: ["sarvam-credits"], queryFn: () => api.get<Credits>("/assistant/credits"), enabled: on, refetchInterval: 15_000, retry: false });
   if (!on || !data || data.credit_micro === null || data.credit_micro === undefined) return null;
   const left = Math.max(0, data.credit_micro - data.spent_micro);
   const used = data.credit_micro ? Math.min(100, (data.spent_micro / data.credit_micro) * 100) : 100;
@@ -138,6 +146,7 @@ export function SarvamCredits() {
         <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-surface-3" role="img" aria-label={`${Math.round(used)}% used`}>
           <div className={cn("h-full rounded-full transition-[width] duration-500", data.paused ? "bg-neg" : used >= 60 ? "bg-warn" : "bg-pos")} style={{ width: `${Math.max(used, 1)}%` }} />
         </div>
+        <Who who={data.who} />
         {data.editable && <TypeBalance />}
         <ul className="mt-3 space-y-1.5 border-t border-line pt-3 text-[12.5px]">
           {data.balance_set_at && data.items.length > 0 && <li className="text-ink-3">Everything counted so far</li>}

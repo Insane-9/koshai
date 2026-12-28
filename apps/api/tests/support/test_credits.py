@@ -105,6 +105,26 @@ async def test_demo_visitors_share_a_daily_amount(world, container) -> None:
             await tx.execute("SELECT app.ai_welcome_set(10000000, 5000000, 50000000)")
 
 
+async def test_what_a_demo_and_an_account_use_comes_off_the_one_balance(world, monkeypatch) -> None:
+    boss, person = await world.founder(), await world.founder()
+    meter = _run_by(world, monkeypatch, boss)
+    await meter.load()
+    guest = Actor(world, world.client(), "", "Guest")
+    await guest.client.post(API + "/demo")
+    await guest.refresh_session()
+    ai = SarvamGateway(_settings(), spend=meter, transport=httpx.MockTransport(
+        lambda r: httpx.Response(200, json={"request_id": "x", "audios": ["UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA="]})))
+    before = await boss.ok("get", "/assistant/credits")
+    for who, letters in ((guest, 100), (person, 50)):
+        meter.bill_to(who.user_id, who.email, 5 * MICRO)
+        await ai.speak("x" * letters, language="en-IN")
+    await ai.aclose()
+    now = await boss.ok("get", "/assistant/credits")
+    assert now["spent_micro"] - before["spent_micro"] == 300_000
+    assert (now["who"]["demo_micro"] - before["who"]["demo_micro"], now["who"]["account_micro"] - before["who"]["account_micro"]) == (200_000, 100_000)
+    assert "who" not in await person.ok("get", "/assistant/credits")
+
+
 async def test_only_the_operator_sees_people_and_sets_credits(world, monkeypatch) -> None:
     boss, other = await world.founder(), await world.founder()
     _run_by(world, monkeypatch, boss)

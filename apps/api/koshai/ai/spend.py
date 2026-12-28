@@ -212,11 +212,12 @@ class SpendMeter:
     async def summary(self, email: str) -> dict[str, Any]:
         async with self._db.system() as tx:
             rows = await tx.fetch_all("SELECT capability, calls, cost_micro FROM app.ai_spend_by_capability()")
+            who = await tx.fetch_one("SELECT demo_micro, account_micro FROM app.ai_spend_by_who()")
             await self._read_choices(tx)
         self._counted = max(self._counted, sum(int(r["cost_micro"]) for r in rows))
         return {"credit_micro": self.credit, "spent_micro": self.spent, "stop_at_micro": self.stop_at, "stop_percent": self.stop_percent,
                 "spent_before_micro": 0 if self._typed else self._before, "editable": self.editable_by(email),
-                "balance_set_at": self._typed["set_at"] if self._typed else None, "paused": self.paused, "switched_off": self.off, "items": rows}
+                "balance_set_at": self._typed["set_at"] if self._typed else None, "paused": self.paused, "switched_off": self.off, "items": rows, "who": who}
 
 
 def _micro(rupees: float | None) -> int | None:

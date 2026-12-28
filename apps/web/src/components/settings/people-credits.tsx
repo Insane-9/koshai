@@ -51,7 +51,7 @@ export function PeopleCredits({ asking }: { asking: number }) {
   const wanted = useDeferredValue(find.trim());
   const list = useInfiniteQuery({
     queryKey: ["admin", "people", show, wanted], initialPageParam: 0,
-    queryFn: ({ pageParam }) => api.get<People>("/support/admin/people", { show, find: wanted, offset: pageParam }),
+    queryFn: ({ pageParam }) => api.get<People>("/support/admin/people", { show, find: wanted, offset: pageParam }), refetchInterval: 15_000, // beside the balance, which moves too
     getNextPageParam: (last, pages) => (last.has_more ? pages.reduce((n, p) => n + p.items.length, 0) : undefined),
   });
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
