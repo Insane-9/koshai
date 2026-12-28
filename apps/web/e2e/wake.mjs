@@ -68,6 +68,15 @@ try {
     await close();
     await wakes(`in steady noise (${loud}), closed`);
   }
+  await page.evaluate(() => sessionStorage.removeItem("hum"));
+  await context.clearCookies();
+  await page.goto(`${BASE}/try`);
+  await page.getByRole("button", { name: "Continue without an account" }).click();
+  await page.waitForURL("**/home");
+  await listening();
+  await wakes("in the sample business, without an account");
+  await close();
+  await wakes("in the sample business, closed");
 } catch (e) { problems.push(e.message); }
 await browser.close();
 console.log(problems.length ? `FAILED\n${problems.join("\n")}` : "wake passed");

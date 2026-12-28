@@ -64,7 +64,7 @@ export function KoshProvider({ children }: { children: ReactNode }) {
   const checkFirst = checkPref === "1";
   const micTaken = useMicTaken();
   const voiceReplies = voicePref === "1";
-  const wakeEnabled = wakePref === "1" && !session?.is_demo; // someone only looking around is not asked for the microphone at the door
+  const wakeEnabled = wakePref === "1";
 
   const sessionId = useRef<string | null>(null);
   const [shownSession, setShownSession] = useState<string | null>(null);
