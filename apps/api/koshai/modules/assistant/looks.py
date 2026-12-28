@@ -18,7 +18,6 @@ from pydantic import ValidationError
 from koshai.ai import managed_agent
 from koshai.ai.gateway import AIError
 from koshai.ai.managed_agent import Agent, Call
-from koshai.ai.spend import SWITCHED_OFF
 from koshai.core import jsonio
 from koshai.core.clock import today_ist
 from koshai.core.container import Container
@@ -136,8 +135,8 @@ async def _close_stuck(tx: Tx, p: Principal) -> None:
 async def ask(c: Container, p: Principal, question: str) -> dict[str, Any]:
     if p.session_id is None or p.is_auditor or not available(p):
         raise Forbidden("Your role cannot use this.")
-    if c.spend.off:
-        raise Conflict(SWITCHED_OFF, code="ai_switched_off")
+    if refusal := c.spend.refusal:
+        raise Conflict(refusal[1], code=f"ai_{refusal[0]}")
     if not can_look(c, p):
         raise Conflict("This is not available right now.", code="look_off")
     async with scope(c, p) as tx:
@@ -209,8 +208,8 @@ def _language(question: str) -> str:
 
 
 async def _facts(c: Container, p: Principal, look_id: uuid.UUID, calls: list[Call], facts: list[Any], steps: list[dict[str, Any]]) -> list[tuple[str, bool]]:
-    if c.spend.off:     # switched off while it was at work: nothing more is sent
-        raise AIError(SWITCHED_OFF, code="switched_off")
+    if refusal := c.spend.refusal:     # switched off, or the credits ran out, while it was at work: nothing more is sent
+        raise AIError(refusal[1], code=refusal[0])
     out: list[tuple[str, bool]] = []
     for call in calls:
         data, error = await _one(c, p, call)

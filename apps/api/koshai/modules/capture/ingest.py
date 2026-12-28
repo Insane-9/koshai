@@ -23,7 +23,7 @@ import structlog
 
 from koshai.ai import audio as audio_util
 from koshai.ai.gateway import AIError, AIUnavailable
-from koshai.ai.spend import SWITCHED_OFF
+from koshai.ai.spend import NO_CREDITS, SWITCHED_OFF
 from koshai.ai.usage import Usage, collect_usage
 from koshai.core import filesafety, storage
 from koshai.core.container import Container
@@ -69,8 +69,8 @@ def _hints(analysis: Analysis) -> review.Hints:
 
 def need_ai(c: Container, otherwise: str) -> None:
     """Stops here when Sarvam cannot be used, and says why when an operator switched it off."""
-    if c.spend.off:
-        raise Unavailable(SWITCHED_OFF, code="ai_switched_off")
+    if refusal := c.spend.refusal:
+        raise Unavailable(refusal[1], code=f"ai_{refusal[0]}")
     if not c.ai.available:
         raise Unavailable(otherwise, code="ai_unavailable")
 
@@ -78,6 +78,8 @@ def need_ai(c: Container, otherwise: str) -> None:
 def _ai_error(exc: AIError, what: str) -> AppError:
     if exc.code == "switched_off":
         return Unavailable(SWITCHED_OFF, code="ai_switched_off")
+    if exc.code == "no_credits":
+        return Unavailable(NO_CREDITS, code="ai_no_credits")
     if isinstance(exc, AIUnavailable):
         return Unavailable(f"{what} is not available right now. Type the entry instead.", code="ai_unavailable")
     if exc.code == "audio_too_long":
@@ -392,7 +394,8 @@ async def ingest_document(c: Container, p: Principal, data: bytes, *, filename: 
             raw = await c.ai.extract_document(data, mime=obj["mime"], filename=obj["filename"],
                                               schema=documents.EXTRACTION_SCHEMA, language=language)
         except AIUnavailable:
-            problem = f"{SWITCHED_OFF if c.spend.off else 'Automatic reading is not available.'} Enter the details from the document."
+            refusal = c.spend.refusal
+            problem = f"{refusal[1] if refusal else 'Automatic reading is not available.'} Enter the details from the document."
         except AIError as exc:
             log.info("capture.extract_failed", code=exc.code, retryable=exc.retryable)
             problem = ("The document could not be read automatically "

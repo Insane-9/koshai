@@ -1,6 +1,7 @@
 """Problems people report, and the switches that belong to whoever runs the server.
 
   POST /support/reports         anyone, signed in or not: what was on their screen, and a note
+  GET /support/credits          a person's own AI credits; POST .../ask sends the operator a request for more
   GET, PUT /support/admin...    only the operators named in KOSHAI_OPERATOR_EMAILS (on a developer's own machine, anyone)
 
 A report holds only what its form showed the person before they pressed Send.
@@ -8,14 +9,16 @@ A report holds only what its form showed the person before they pressed Send.
 
 from __future__ import annotations
 
+import uuid
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from koshai.core.container import Container
 from koshai.core.deps import Principal, client_ip, container, current_principal, optional_principal
 from koshai.core.errors import NotFound, RateLimited
+from koshai.modules.support import credits
 from koshai.modules.support.reports import add_report
 
 router = APIRouter(prefix="/support", tags=["support"])
@@ -70,7 +73,8 @@ async def report(body: ReportIn, request: Request, p: Principal | None = Depends
 async def admin(_: Principal = Depends(operator), c: Container = Depends(container)) -> dict[str, Any]:
     async with c.db.system() as tx:
         waiting = await tx.fetch_val("SELECT app.problem_report_count()")
-    return {"has_sarvam": c.ai.provider != "offline", "sarvam_on": not c.spend.off, "open_reports": int(waiting)}
+        asking = await tx.fetch_val("SELECT app.ai_credit_waiting()")
+    return {"asking": int(asking), "has_sarvam": c.ai.provider != "offline", "sarvam_on": not c.spend.off, "open_reports": int(waiting)}
 
 
 @router.put("/admin/sarvam")
@@ -97,3 +101,72 @@ async def set_status(report_id: int, body: StatusIn, _: Principal = Depends(oper
         if not await tx.fetch_val("SELECT app.problem_report_set(%(i)s, %(s)s)", {"i": report_id, "s": body.status}):
             raise NotFound("That report was not found.")
     return {"id": report_id, "status": body.status}
+
+
+# --- AI credits ------------------------------------------------------------------------------
+
+
+Micro = Annotated[int, Field(ge=0, le=100_000 * 1_000_000)]
+
+
+class GiveIn(BaseModel):
+    """``add_micro`` on top of what is left, or exactly ``left_micro``. An ``add_micro`` of 0 only settles the request."""
+
+    model_config = ConfigDict(extra="forbid")
+    add_micro: Micro | None = None
+    left_micro: Micro | None = None
+
+    @model_validator(mode="after")
+    def _one(self) -> GiveIn:
+        if (self.add_micro is None) == (self.left_micro is None):
+            raise ValueError("give either an amount to add or the amount left")
+        return self
+
+
+class WelcomeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    account_micro: Micro
+    demo_micro: Micro
+    demo_day_micro: Micro
+
+
+@router.get("/credits")
+async def my_credits(p: Principal = Depends(current_principal), c: Container = Depends(container)) -> dict[str, Any]:
+    return await credits.mine(c, p)
+
+
+@router.post("/credits/ask")
+async def ask_for_credits(after: BackgroundTasks, p: Principal = Depends(current_principal), c: Container = Depends(container)) -> dict[str, Any]:
+    if p.session_id is None:
+        raise NotFound("Not found.")
+    if await credits.ask(c, p):
+        after.add_task(credits.tell_operators, c, p)
+    return await credits.mine(c, p)
+
+
+@router.get("/admin/people")
+async def people(show: Literal["waiting", "accounts", "demos"] = "accounts", find: Annotated[str, Query(max_length=100)] = "",
+                 offset: Annotated[int, Query(ge=0, le=100_000)] = 0, _: Principal = Depends(operator), c: Container = Depends(container)) -> dict[str, Any]:
+    return await credits.people(c, show, find.strip(), offset)
+
+
+@router.put("/admin/people/{user_id}/credits")
+async def give_credits(user_id: uuid.UUID, body: GiveIn, after: BackgroundTasks, p: Principal = Depends(operator),
+                       c: Container = Depends(container)) -> dict[str, Any]:
+    row = await credits.give(c, p, user_id, add=body.add_micro, left=body.left_micro)
+    if body.add_micro and not row["is_demo"]:
+        after.add_task(credits.tell_person, c, row)
+    return {"left_micro": row["left_micro"]}
+
+
+@router.get("/admin/welcome-credits")
+async def welcome_credits(_: Principal = Depends(operator), c: Container = Depends(container)) -> dict[str, Any]:
+    return await credits.welcome(c)
+
+
+@router.put("/admin/welcome-credits")
+async def set_welcome_credits(body: WelcomeIn, _: Principal = Depends(operator), c: Container = Depends(container)) -> dict[str, Any]:
+    """For people who join from now on. Nobody's present credits change."""
+    async with c.db.system() as tx:
+        await tx.execute("SELECT app.ai_welcome_set(%(account_micro)s, %(demo_micro)s, %(demo_day_micro)s)", body.model_dump())
+    return await credits.welcome(c)

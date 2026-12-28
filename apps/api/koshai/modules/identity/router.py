@@ -73,6 +73,8 @@ class SessionOut(BaseModel):
     ai_provider: str
     ai_off: bool = False        # the operator switched Sarvam off
     is_operator: bool = False   # may open the admin page
+    is_demo: bool = False       # a visitor in a sample business
+    credits_left_micro: int | None = None   # None: no limit of their own
 
 
 class EnrollConfirmOut(BaseModel):
@@ -151,13 +153,23 @@ def _session_out(c: Container, p: Principal, token: str | None) -> SessionOut:
         csrf_token=security.csrf_token(c.settings.pepper.get_secret_value(), token) if token else None,
         step_up_fresh=p.has_fresh_step_up(c.settings.step_up_minutes),
         step_up_window_minutes=c.settings.step_up_minutes,
-        email_verified=p.email_verified or not c.account_mailer.delivers,
+        email_verified=p.email_verified or p.is_demo or not c.account_mailer.delivers,
         second_lock_on=p.second_lock_on,
         remind_second_lock=service.reminder_due(p),
         ai_provider=c.ai.provider,
         ai_off=c.spend.off,
         is_operator=c.spend.is_operator(p.email),
+        is_demo=p.is_demo,
+        credits_left_micro=None if c.spend.is_operator(p.email) else p.credits_left_micro,
     )
+
+
+async def new_session(c: Container, request: Request, response: Response, issued: service.SessionIssued) -> SessionOut:
+    """Hands a session that was just made to the browser."""
+    _set_session(response, c, issued)
+    principal = await service.authenticate_session(c, issued.token, ip=client_ip(request), request_id=None)
+    assert principal is not None
+    return _session_out(c, principal, issued.token)
 
 
 def _challenge_token(request: Request, c: Container) -> str | None:
@@ -252,10 +264,7 @@ async def do_it_later(request: Request, response: Response, c: Container = Depen
     await _throttle(c, request)
     issued = await service.do_it_later(c, _challenge_token(request, c), ip=client_ip(request),
                                        ua=request.headers.get("user-agent"))
-    _set_session(response, c, issued)
-    principal = await service.authenticate_session(c, issued.token, ip=client_ip(request), request_id=None)
-    assert principal is not None
-    return _session_out(c, principal, issued.token)
+    return await new_session(c, request, response, issued)
 
 
 # The same setup from inside the app, for someone who chose to do it later.
@@ -289,10 +298,7 @@ async def mfa_verify(body: CodeIn, request: Request, response: Response, c: Cont
     issued = await service.mfa_verify(
         c, _challenge_token(request, c), body.code, ip=client_ip(request), ua=request.headers.get("user-agent"),
     )
-    _set_session(response, c, issued)
-    principal = await service.authenticate_session(c, issued.token, ip=client_ip(request), request_id=None)
-    assert principal is not None
-    return _session_out(c, principal, issued.token)
+    return await new_session(c, request, response, issued)
 
 
 @router.get("/auth/session", response_model=SessionOut)

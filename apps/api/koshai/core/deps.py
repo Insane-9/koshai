@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hmac
 import ipaddress
+import re
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
@@ -60,6 +61,8 @@ class Principal:
     request_id: str | None = None
     ip: str | None = None
     chat_model: str | None = None  # the workspace's choice; None = the default
+    is_demo: bool = False          # a visitor in a sample business, without an account
+    credits_left_micro: int | None = None
 
     @property
     def actor_kind(self) -> str:
@@ -80,6 +83,8 @@ class Principal:
     def has_fresh_step_up(self, minutes: int) -> bool:
         if self.api_key_id is not None:
             return False  # machine credentials can never satisfy a human-presence check
+        if self.is_demo:
+            return True  # nothing in a sample business is real, and a visitor has no authenticator for it
         stamps = [t for t in (self.step_up_at, self.mfa_verified_at) if t is not None]
         return bool(stamps) and max(stamps) > datetime.now(UTC) - timedelta(minutes=minutes)
 
@@ -120,6 +125,19 @@ def challenge_cookie_name(secure: bool) -> str:
     return "__Host-kosh_chal" if secure else "kosh_chal"
 
 
+# What reaches outside the sample business, or belongs to a real account. Everything else in it works.
+_NOT_IN_DEMO = re.compile(r"/api/v1/(auth/(?!logout$)|onboarding/|connectors|invitations|org/(invitations|leave|members)|platform/(assistant|plugins|deliveries)|trust/)")
+_DEMO_UPLOAD_BYTES = 3 * 1024 * 1024
+
+
+def _keep_demo_inside(request: Request) -> None:
+    if _NOT_IN_DEMO.match(request.url.path):
+        raise Forbidden("This is a sample business, so that part is off. Create a free account to use it.", code="demo_only")
+    size = request.headers.get("content-length", "")
+    if size.isdigit() and int(size) > _DEMO_UPLOAD_BYTES:
+        raise Forbidden("Files up to 3 MB work in the sample business. Create a free account for larger ones.", code="demo_only")
+
+
 async def optional_principal(request: Request) -> Principal | None:
     """Resolve the caller once per request (cached on request.state)."""
     if hasattr(request.state, "principal"):
@@ -145,8 +163,12 @@ async def optional_principal(request: Request) -> Principal | None:
                 expected = security.csrf_token(c.settings.pepper.get_secret_value(), token)
                 if not sent or not security.constant_time_equal(sent, expected):
                     raise Forbidden("Missing or invalid CSRF token.", code="csrf_failed")
+    if principal is not None and principal.is_demo and request.method in UNSAFE_METHODS:
+        _keep_demo_inside(request)
     request.state.principal = principal
     models.choose(principal.chat_model if principal else None)
+    if principal is not None:
+        c.spend.bill_to(principal.user_id, principal.email, principal.credits_left_micro)
     return principal
 
 

@@ -35,7 +35,6 @@ from pydantic import ValidationError
 
 from koshai.ai import cache, models
 from koshai.ai.gateway import AIError, Question, wrap_untrusted
-from koshai.ai.spend import SWITCHED_OFF
 from koshai.ai.usage import Usage, collect_usage
 from koshai.core.container import Container
 from koshai.core.db import J, Tx
@@ -1409,8 +1408,8 @@ async def turn(c: Container, p: Principal, text: str, *, session_id: uuid.UUID |
     elif attached is not None:
         await _attached(t, *attached)
     elif problem and written:   # nothing in the conversation moves until the person says it again
-        if c.spend.off and problem == "offline":
-            t.respond("ask", SWITCHED_OFF)
+        if c.spend.refusal and problem == "offline":
+            t.respond("ask", c.spend.refusal[1])
         else:
             t.respond("ask", languages.LANGUAGES[written].says[problem])
     else:

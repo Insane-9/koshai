@@ -285,8 +285,9 @@ class SarvamGateway:
 
     @property
     def available(self) -> bool:
-        """False without a key, and while an operator has Sarvam switched off: every feature then does what it can without it."""
-        return bool(self._key) and not (self._spend is not None and self._spend.off)
+        """False without a key, while an operator has Sarvam switched off, and for someone with no credits left: every feature
+        then does what it can without it."""
+        return bool(self._key) and not (self._spend is not None and self._spend.refusal is not None)
 
     def __repr__(self) -> str:  # never include the key
         return f"SarvamGateway(base_url={self._base_url!r}, available={self.available})"

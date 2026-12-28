@@ -16,7 +16,6 @@ import structlog
 
 from koshai.ai import audio, dubbing
 from koshai.ai.gateway import AIError
-from koshai.ai.spend import SWITCHED_OFF
 from koshai.core import storage
 from koshai.core.container import Container
 from koshai.core.db import Tx
@@ -75,8 +74,8 @@ async def create(c: Container, p: Principal, talk_id: uuid.UUID, data: bytes, sp
             raise Conflict("This link is no longer open.", code="talk_closed")
         same = talk["language"] == spoken
         if not same:
-            if c.spend.off:
-                raise Conflict(SWITCHED_OFF, code="ai_switched_off")
+            if refusal := c.spend.refusal:
+                raise Conflict(refusal[1], code=f"ai_{refusal[0]}")
             if not can_dub(c):
                 raise Conflict("Changing the language is not available right now. Record it in your customer's language instead.", code="dub_off")
             today = await tx.fetch_val("SELECT count(*) FROM talk_voice_notes WHERE org_id = app.current_org() AND spoken <> language "

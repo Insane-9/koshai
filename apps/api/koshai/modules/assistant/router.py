@@ -64,8 +64,10 @@ async def suggest_layout(body: LayoutIn, p: Principal = Depends(TALK), c: Contai
 
 @router.get("/credits")
 async def credits(p: Principal = Depends(require("org.manage")), c: Container = Depends(container)) -> dict[str, Any]:
-    """Estimated spend on the Sarvam key, across the whole server. Sarvam itself has no balance endpoint."""
-    return {"provider": c.ai.provider, **await c.spend.summary(p.email), "model": models.chosen(), "models": models.catalogue()}
+    """The models to choose from and, only for whoever runs the server, the estimated spend on its Sarvam key.
+    A person's own credits are at /support/credits. Sarvam itself has no balance endpoint."""
+    whole = await c.spend.summary(p.email) if c.spend.is_operator(p.email) else {}
+    return {"provider": c.ai.provider, **whole, "model": models.chosen(), "models": models.catalogue()}
 
 
 class CreditsIn(BaseModel):

@@ -102,6 +102,11 @@ def create_app(settings: Settings | None = None, container: Container | None = N
             from koshai.worker import run_worker
 
             background.append(asyncio.create_task(run_worker(c), name="koshai-worker"))
+        demos = settings.demo_ready if settings.demo_ready is not None else 5 if settings.is_prod_like else 0
+        if demos:
+            from koshai.modules.demo.service import keep_ready
+
+            background.append(asyncio.create_task(keep_ready(c, demos), name="koshai-demos"))
         if settings.keep_awake_urls:
             from koshai.keep_awake import keep_awake
 

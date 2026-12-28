@@ -98,6 +98,36 @@ def code_mail(public_url: str, *, to: str, name: str, code: str, minutes: int) -
                 body=f"Hello {name},\n\n{why}\n\n{code}\n\n{after}\n\n{FOOTER}")
 
 
+def _button(link: str, label: str) -> str:
+    return (f'<a href="{escape(link)}" style="display:inline-block;margin-top:20px;background:#d9540b;color:#ffffff;text-decoration:none;'
+            f'font-size:15px;font-weight:600;padding:12px 22px;border-radius:10px">{escape(label)}</a>')
+
+
+def credits_asked_mail(public_url: str, *, to: str, who: str, demo: bool, used: str) -> Mail:
+    """To whoever runs the server."""
+    link = f"{public_url}/settings?tab=admin"
+    why = (f"A visitor trying the sample business has used {used} AI credits and asks for more." if demo
+           else f"{who} has used {used} AI credits and asks for more.")
+    after = "They can keep typing entries while they wait. You will also see this when you open KoshAI."
+    inner = f'<p style="margin:0;font-size:15px;line-height:1.6">{escape(why)}</p>' + _button(link, "Open the request")
+    return Mail(to=to, subject="A demo visitor asks for more AI credits" if demo else f"{_one_line(who)} asks for more AI credits",
+                html=_page(public_url, "More credits asked for", inner, after), body=f"{why}\n\nOpen the request:\n{link}\n\n{after}\n\n{FOOTER}")
+
+
+def credits_added_mail(public_url: str, *, to: str, name: str, left: str) -> Mail:
+    """To the person who got them."""
+    link = f"{public_url}/home"
+    why = f"Your AI credits have been topped up. You now have {left} credits."
+    after = "Mira can listen, speak and answer again. Credits go down only when KoshAI uses AI for you; typing simple entries stays free."
+    inner = f'<p style="margin:0;font-size:15px;line-height:1.6">Hello {escape(name)},<br>{escape(why)}</p>' + _button(link, "Open KoshAI")
+    return Mail(to=to, subject=f"You have {left} AI credits in KoshAI", html=_page(public_url, "Your credits are here", inner, after),
+                body=f"Hello {name},\n\n{why}\n\nOpen KoshAI:\n{link}\n\n{after}\n\n{FOOTER}")
+
+
+def _one_line(text: str) -> str:
+    return " ".join(text.split())[:80]
+
+
 def reset_mail(public_url: str, *, to: str, link: str) -> Mail:
     after = ("The link works once, for 30 minutes. If you use an authenticator app, you will "
              "still need its code to sign in. If you did not ask for this, ignore this email.")

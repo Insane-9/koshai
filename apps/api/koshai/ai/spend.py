@@ -12,6 +12,9 @@ Money here is in micro-rupees (millionths of a rupee), whole numbers only.
 from __future__ import annotations
 
 import hashlib
+import uuid
+from contextvars import ContextVar
+from dataclasses import dataclass
 from typing import Any
 
 import structlog
@@ -25,6 +28,20 @@ from koshai.core.db import Database
 log = structlog.get_logger("ai.spend")
 MICRO = 1_000_000
 SWITCHED_OFF = "Sarvam calls have been switched off in the admin settings. Please contact the admin."
+NO_CREDITS = "You have no AI credits left. Ask the admin for more. You can still type simple entries."
+DEMO_EMAIL = "@demo.koshai.invalid"  # visitors in a sample business
+CREDIT = MICRO  # one credit is one rupee of this estimate
+
+
+@dataclass(slots=True)
+class Payer:
+    """Whose credits the calls in this request use. ``left`` is None for whoever runs the server: they have no limit of their own."""
+
+    user_id: uuid.UUID
+    left: int | None
+
+
+_payer: ContextVar[Payer | None] = ContextVar("koshai_ai_payer", default=None)
 
 # Rupees per million tokens is the same number as micro-rupees per token: (input, cached input, output), in hundredths.
 _TOKENS = {
@@ -40,7 +57,7 @@ _PAGE = {"parse_document": 500_000, "extract_document": 2_500_000}
 _LONGEST_CLIP_MS = 30_000
 _CALL_PER_MINUTE = 3_500_000  # Voice Agents, each started minute
 _DUB_PER_MINUTE = 40_000_000  # Content Studio dubbing, by the second, for one language
-_NEVER_SENT = frozenset({"switched_off", "credit_limit", "not_configured", "circuit_open", "insufficient_quota_error", "network_error"})
+_NEVER_SENT = frozenset({"switched_off", "no_credits", "credit_limit", "not_configured", "circuit_open", "insufficient_quota_error", "network_error"})
 
 
 def cost_micro(u: Usage) -> int:
@@ -79,8 +96,32 @@ class SpendMeter:
         self._operators = {e.strip().lower() for e in settings.operator_emails}
 
     def is_operator(self, email: str) -> bool:
-        """Whoever runs this server. On a developer's own machine that is anyone."""
-        return self._local or email.strip().lower() in self._operators
+        """Whoever runs this server. On a developer's own machine that is anyone, until someone is named."""
+        if email.endswith(DEMO_EMAIL):
+            return False
+        return (self._local and not self._operators) or email.strip().lower() in self._operators
+
+    # --- one person's share ---------------------------------------------------------------------
+
+    def bill_to(self, user_id: uuid.UUID, email: str, left: int | None) -> None:
+        """Every call from here on in this request is taken off this person's credits."""
+        _payer.set(Payer(user_id, None if self.is_operator(email) else left))
+
+    async def bill_to_user(self, tx: Any, user_id: uuid.UUID) -> None:
+        """The same for someone who is not here, such as the owner of a payment link that a customer opened."""
+        row = await tx.fetch_one("SELECT email, left_micro FROM app.ai_credit_payer(%(u)s)", {"u": user_id})
+        if row is not None:
+            self.bill_to(user_id, row["email"], row["left_micro"])
+
+    @property
+    def refusal(self) -> tuple[str, str] | None:
+        """Why this person cannot use Sarvam now, as (code, words for them), or None."""
+        if self.off:
+            return "switched_off", SWITCHED_OFF
+        payer = _payer.get()
+        if payer is not None and payer.left is not None and payer.left <= 0:
+            return "no_credits", NO_CREDITS
+        return None
 
     def editable_by(self, email: str) -> bool:
         """One key serves every workspace on the server, so on a hosted server only its operators set the limits."""
@@ -135,8 +176,8 @@ class SpendMeter:
         await self.load()
 
     def check(self) -> None:
-        if self.off:
-            raise AIUnavailable(SWITCHED_OFF, code="switched_off")
+        if refusal := self.refusal:
+            raise AIUnavailable(refusal[1], code=refusal[0])
         if self.paused:
             raise AIUnavailable("The Sarvam spending limit for this workspace server is reached.", code="credit_limit")
 
@@ -155,10 +196,15 @@ class SpendMeter:
 
     async def _save(self, capability: str, model: str, cost: int) -> None:
         self._counted += cost
+        payer = _payer.get()
+        if payer is not None and payer.left is not None:
+            payer.left -= cost      # at once, for the next call of this same request
         try:
             async with self._db.system() as tx:
                 total = int(await tx.fetch_val("SELECT app.ai_spend_add(%(c)s, %(m)s, %(x)s)",
                                                {"c": capability, "m": model, "x": cost}))
+                if payer is not None:
+                    await tx.execute("SELECT app.ai_credit_spend(%(u)s, %(c)s, %(x)s)", {"u": payer.user_id, "c": capability, "x": cost})
             self._counted = max(self._counted, total)
         except Exception as exc:
             log.warning("ai.spend_not_saved", reason=type(exc).__name__)

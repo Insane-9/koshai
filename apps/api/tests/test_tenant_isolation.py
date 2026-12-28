@@ -23,7 +23,7 @@ async def test_schema_lint_every_tenant_table_is_rls_forced_and_app_role_is_powe
         "FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
         "JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'org_id' AND NOT a.attisdropped "
         "WHERE n.nspname = 'public' AND c.relkind = 'r'")
-    exempt = {"sessions", "api_keys", "invitations"}  # identity plane: no grants to koshai_app at all
+    exempt = {"sessions", "api_keys", "invitations", "demo_businesses"}  # identity plane: no grants to koshai_app at all
     bad = [r[0] for r in rows if r[0] not in exempt and not (r[1] and r[2] and r[3] >= 1)]
     assert not bad, f"tenant tables without forced RLS + policy: {bad}"
     for table in exempt:

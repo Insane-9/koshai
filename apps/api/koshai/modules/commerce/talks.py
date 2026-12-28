@@ -323,6 +323,9 @@ async def start_call(c: Container, secret: str | None, language: str, *, ip: str
         _still_open(talk)
         if talk["calls"] >= MAX_CALLS:
             raise Conflict("Please pick a date instead.", code="too_many_calls")
+        await c.spend.bill_to_user(tx, talk["created_by"])      # the call uses the credits of whoever sent the link
+        if c.spend.refusal:
+            raise Conflict("Talking is not available right now. Please pick a date instead.", code="voice_off")
         await tx.execute("UPDATE payment_talks SET calls = calls + 1 WHERE org_id = app.current_org() AND id = %(i)s", {"i": talk_id})
         known = _public(c, talk)
     s = c.settings

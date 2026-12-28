@@ -35,7 +35,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from koshai.ai.audio import pcm16_to_wav
 from koshai.ai.gateway import AIError
-from koshai.ai.spend import SWITCHED_OFF
 from koshai.ai.usage import collect_usage
 from koshai.core import security
 from koshai.core.container import Container
@@ -366,8 +365,9 @@ async def capture_stream(ws: WebSocket) -> None:
         return
     language = str(start.get("language") or "unknown")[:16]
     language = "unknown" if language == "auto" else language
-    if c.spend.off:
-        await fail("ai_switched_off", SWITCHED_OFF, WS_UNAVAILABLE)
+    c.spend.bill_to(p.user_id, p.email, p.credits_left_micro)
+    if refusal := c.spend.refusal:
+        await fail(f"ai_{refusal[0]}", refusal[1], WS_UNAVAILABLE)
         return
     if not c.ai.available:
         await fail("ai_unavailable", "Live dictation is not configured. Type the entry instead.", WS_UNAVAILABLE)

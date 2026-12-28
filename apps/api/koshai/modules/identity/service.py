@@ -385,6 +385,14 @@ async def do_it_later(c: Container, challenge_token: str | None, *, ip: str | No
         return await _create_session(c, tx, ch["user_id"], ip, ua, second_lock=False)
 
 
+async def start_demo_session(c: Container, user_id: uuid.UUID, *, ip: str | None, ua: str | None) -> SessionIssued:
+    """For a visitor in a sample business. Only ever for a demo user: nobody else gets in without signing in."""
+    async with c.db.auth() as tx:
+        if not await tx.fetch_val("SELECT is_demo FROM users WHERE id = %(u)s", {"u": user_id}):
+            raise Forbidden("This account needs a sign-in.")
+        return await _create_session(c, tx, user_id, ip, ua, second_lock=False)
+
+
 async def remind_later(c: Container, principal: Principal) -> None:
     async with c.db.auth() as tx:
         await _asked(tx, principal.user_id, principal.ip, None)
@@ -396,7 +404,7 @@ async def _asked(tx: Tx, user_id: uuid.UUID, ip: str | None, ua: str | None) -> 
 
 
 def reminder_due(p: Principal) -> bool:
-    return (p.session_id is not None and not p.second_lock_on
+    return (p.session_id is not None and not p.is_demo and not p.second_lock_on
             and (p.second_lock_asked_at is None or p.second_lock_asked_at <= _now() - REMIND_AFTER))
 
 
@@ -529,6 +537,7 @@ _SESSION_SQL = """
 SELECT s.id AS session_id, s.user_id, s.org_id, s.idle_expires_at, s.absolute_expires_at,
        s.mfa_verified_at, s.step_up_at, s.last_seen_at,
        u.email, u.full_name, u.status AS user_status, u.email_verified_at, u.mfa_enrolled_at, u.second_lock_asked_at,
+       u.is_demo, app.ai_credit_left(u.id) AS credits_left_micro,
        o.status AS org_status, o.name AS org_name, o.settings->'ai'->>'chat_model' AS chat_model,
        -- "solo" while one person can approve; "team" from the moment a second one exists.
        CASE WHEN (SELECT count(*) FROM memberships cm JOIN roles cr ON cr.id = cm.role_id
@@ -578,6 +587,7 @@ def _principal_from_row(row: dict[str, Any], *, ip: str | None, request_id: str 
         email_verified=row.get("email_verified_at", True) is not None,
         second_lock_on=row.get("mfa_enrolled_at", True) is not None, second_lock_asked_at=row.get("second_lock_asked_at"),
         request_id=request_id, ip=ip, chat_model=row.get("chat_model") if member_ok else None,
+        is_demo=bool(row.get("is_demo")), credits_left_micro=row.get("credits_left_micro"),
     )
 
 
@@ -891,6 +901,7 @@ async def authenticate_api_key(c: Container, raw: str, *, ip: str | None, reques
         row = await tx.fetch_one(
             "SELECT k.id AS api_key_id, k.key_hash, k.scopes, k.expires_at, k.revoked_at, k.last_used_at, "
             "       k.org_id, k.created_by AS user_id, u.email, u.full_name, u.status AS user_status, "
+            "       u.is_demo, app.ai_credit_left(u.id) AS credits_left_micro, "
             "       o.status AS org_status, o.mode AS org_mode, o.name AS org_name, "
             "       o.settings->'ai'->>'chat_model' AS chat_model, "
             "       m.status AS membership_status, m.expires_at AS membership_expires_at, m.entity_scope, "
