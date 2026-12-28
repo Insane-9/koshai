@@ -32,6 +32,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  interactiveWidget: "resizes-content", // Android: the page gets shorter when the keyboard opens, so nothing is behind it
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

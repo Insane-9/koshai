@@ -319,6 +319,42 @@ a, button, summary, input, select, textarea, label, tr[tabindex],
   .stagger > *:nth-child(n + 7) { animation-delay: 240ms; }
 }
 
+/* The welcome after signing in (components/shell/welcome.tsx) */
+.welcome-card { animation: welcome-in 0.3s var(--ease-out-expo) both; }
+.welcome-glow {
+  position: absolute; inset: -40% -20% auto; height: 320px; pointer-events: none; opacity: 0.55;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 34%, transparent), transparent);
+  animation: welcome-drift 7s ease-in-out infinite alternate;
+}
+.welcome-caret { display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -0.14em; background: var(--accent); animation: welcome-blink 0.9s steps(1) infinite; }
+@keyframes welcome-in { from { opacity: 0; transform: translateY(24px) scale(0.9); } to { opacity: 1; transform: none; } }
+@keyframes welcome-drift { from { transform: translateX(-12%); } to { transform: translateX(12%); } }
+@keyframes welcome-blink { 50% { opacity: 0; } }
+
+/* Mira's living diamond (components/kosh/mira-gem.tsx). --heard is how loud the voice is, 0 to 1. Only transform and opacity move, so it costs little. */
+.mira-gem { position: relative; display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; isolation: isolate; transform: scale(calc(1 + var(--heard) * 0.14)); transition: transform 0.12s ease-out; }
+.mira-gem > * { position: absolute; }
+.mira-gem-glow { inset: -14%; z-index: -1; border-radius: 50%; background: conic-gradient(#ff8a3d, #ff4f8b, #9b5cff, #38b6ff, #ffc857, #ff8a3d); filter: blur(10px); opacity: calc(0.45 + var(--heard) * 0.5); transform: scale(calc(1 + var(--heard) * 0.45)); transition: transform 0.12s ease-out, opacity 0.12s ease-out; }
+.mira-gem-stone { inset: 0; overflow: hidden; border-radius: 50%; background: #7a2cc9; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35), 0 6px 18px rgb(0 0 0 / 0.35); transition: filter 0.5s; }
+.mira-gem-stone > * { position: absolute; inset: 0; }
+.mira-gem .mira-gem-flow { inset: -25%; background: conic-gradient(from 20deg, #ff7a1a, #ffc857 14%, #ff4f8b 32%, #9b5cff 50%, #38b6ff 64%, #ff4f8b 82%, #ff7a1a); filter: blur(7px); animation: mira-spin 7s linear infinite; }
+.mira-gem .mira-gem-back { background: conic-gradient(from 200deg, transparent, rgb(255 255 255 / 0.75) 7%, transparent 16%, #ff7a1a 42%, transparent 58%, rgb(255 236 190 / 0.8) 66%, transparent 76%); filter: blur(5px); opacity: 0.75; animation: mira-spin 4.6s linear infinite reverse; }
+.mira-gem-cut { width: 100%; height: 100%; animation: mira-turn 2.6s ease-in-out infinite alternate; }
+.mira-gem-turn { animation-delay: -2.6s; }
+.mira-gem-gloss { border-radius: 50%; background: radial-gradient(circle at 32% 22%, rgb(255 255 255 / 0.85), transparent 26%), radial-gradient(circle at 50% 50%, transparent 58%, rgb(40 0 60 / 0.45)); }
+.mira-gem-spark { width: 26%; height: 26%; top: 2%; right: 4%; animation: mira-spark 2.4s ease-in-out infinite; }
+.mira-gem-spark + .mira-gem-spark { width: 18%; height: 18%; top: 62%; right: 74%; animation-delay: -0.9s; }
+.mira-gem-spark + .mira-gem-spark + .mira-gem-spark { width: 14%; height: 14%; top: 78%; right: 18%; animation-delay: -1.7s; }
+.mira-gem[data-gem="thinking"] .mira-gem-flow { animation-duration: 1.6s; }
+.mira-gem[data-gem="speaking"] .mira-gem-stone { animation: mira-talk 0.7s ease-in-out infinite alternate; }
+.mira-gem[data-gem="still"] .mira-gem-stone { filter: grayscale(0.92) brightness(0.72); }
+.mira-gem[data-gem="still"] :is(.mira-gem-flow, .mira-gem-cut) { animation-play-state: paused; }
+.mira-gem[data-gem="still"] :is(.mira-gem-spark, .mira-gem-glow) { display: none; }
+@keyframes mira-spin { to { transform: rotate(1turn); } }
+@keyframes mira-turn { from { opacity: 0; transform: rotate(-9deg) scale(1.04); } to { opacity: 1; transform: rotate(9deg) scale(1.04); } }
+@keyframes mira-spark { 0%, 55%, 100% { opacity: 0; transform: scale(0.2) rotate(0deg); } 75% { opacity: 1; transform: scale(1) rotate(45deg); } }
+@keyframes mira-talk { from { transform: scale(0.97); } to { transform: scale(1.07); } }
+
 /* "Hey Mira" was heard (components/kosh/wake-flash.tsx) */
 .wake-edge {
   box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 110px 10px color-mix(in srgb, var(--accent) 60%, transparent);

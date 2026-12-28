@@ -1,16 +1,18 @@
 "use client";
 
-import { Ear, History, Mic, SlidersHorizontal, SquarePen, X } from "lucide-react";
+import { Ear, History, SlidersHorizontal, SquarePen, X } from "lucide-react";
 import { Dialog as RDialog } from "radix-ui";
 import { useState } from "react";
 import { Select } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { MiraMark } from "@/components/brand";
 import { cn } from "@/lib/cn";
-import { MIRA_LANGUAGES } from "@/lib/kosh";
+import { useKeyboard } from "@/lib/use-keyboard";
+import { MIRA_LANGUAGES, MIRA_VOICES } from "@/lib/kosh";
 import { KoshConversation } from "./conversation";
 import { KoshHistory } from "./history";
 import { useKosh } from "./kosh-context";
+import { MiraOrb } from "./mira-orb";
 
 const WAKE_TEXT = {
   off: "Say “Hey Mira” with this tab open and I'll start listening.",
@@ -35,6 +37,12 @@ export function KoshSettings() {
         <span><span className="block font-medium text-ink">Answer me aloud</span><span className="block text-ink-3">When you speak, I speak back.</span></span>
         <Switch aria-label="Answer me aloud" checked={kosh.voiceReplies} onCheckedChange={kosh.setVoiceReplies} />
       </label>
+      <div className="flex items-center justify-between gap-4">
+        <label htmlFor="mira-voice"><span className="block font-medium text-ink">Mira’s voice</span><span className="block text-ink-3">In English and Hinglish. Other languages have a voice of their own.</span></label>
+        <div className="w-44 shrink-0"><Select id="mira-voice" value={kosh.speaker} onChange={(e) => kosh.setSpeaker(e.target.value)}>
+          {MIRA_VOICES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </Select></div>
+      </div>
       <label className="flex items-center justify-between gap-4 border-t border-line pt-3">
         <span><span className="block font-medium text-ink">Let me check my words first</span><span className="block text-ink-3">The microphone writes in the message box and you press send.</span></span>
         <Switch aria-label="Let me check my words first" checked={kosh.checkFirst} onCheckedChange={kosh.setCheckFirst} />
@@ -83,20 +91,19 @@ export function KoshHeaderActions({ panel, onPanel }: { panel: KoshPanel; onPane
 export function KoshWindow() {
   const kosh = useKosh();
   const [panel, setPanel] = useState<KoshPanel>(null);
+  const keyboard = useKeyboard();
   return (
     <>
       {!kosh.isOpen && (
-        <button type="button" onClick={() => kosh.open()} aria-label="Talk to Mira"
-          className="fixed bottom-5 left-1/2 z-30 flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-full text-white shadow-lg transition-transform active:scale-95 md:hidden"
-          style={{ background: "radial-gradient(circle at 32% 28%, #ffb27d 0%, var(--accent) 45%, #a83c05 100%)" }}>
-          <Mic className="h-6 w-6" />
-        </button>
+        <MiraOrb />
       )}
       <RDialog.Root open={kosh.isOpen} onOpenChange={(next) => { if (next) kosh.open(); else { setPanel(null); kosh.close(); } }}>
         <RDialog.Portal>
           <RDialog.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[3px] data-[state=closed]:animate-fade-out data-[state=open]:animate-fade" />
           <RDialog.Content onOpenAutoFocus={(e) => e.preventDefault()}
-            className="fixed inset-x-0 bottom-0 z-50 mx-auto flex h-[min(720px,92dvh)] w-full max-w-[640px] flex-col rounded-t-[22px] border border-line bg-bg shadow-lg outline-none data-[state=closed]:animate-[dock-out_0.18s_ease-in_both] data-[state=open]:animate-[dock-in_0.4s_var(--ease-out-expo)] sm:bottom-6 sm:rounded-[22px]">
+            // On an iPhone the keyboard lies over the page: stand on top of it, in the height that is left.
+            style={keyboard.covers ? { bottom: keyboard.covers, height: keyboard.left - 8 } : undefined}
+            className="fixed inset-x-0 bottom-0 z-50 mx-auto flex h-[min(720px,92dvh)] w-full max-w-[640px] flex-col transition-[bottom,height] duration-200 ease-out rounded-t-[22px] border border-line bg-bg shadow-lg outline-none data-[state=closed]:animate-[dock-out_0.18s_ease-in_both] data-[state=open]:animate-[dock-in_0.4s_var(--ease-out-expo)] sm:bottom-6 sm:rounded-[22px]">
             <div className="flex items-center justify-between px-5 pb-2 pt-4">
               <RDialog.Title className="flex items-center gap-2 text-[15px] font-semibold text-ink">
                 <MiraMark size={26} dotClassName={kosh.phase === "recording" ? "fill-accent" : kosh.speaking ? "fill-info" : "fill-pos"} /> Mira

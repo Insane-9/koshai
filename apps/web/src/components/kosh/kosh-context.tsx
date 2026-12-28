@@ -26,7 +26,6 @@ export interface KoshState {
   wantsFile: boolean;
   phase: "idle" | "recording" | "working";
   workingLabel: string;
-  level: number;
   seconds: number;
   maxSeconds: number;
   holding: boolean;
@@ -46,6 +45,12 @@ export interface KoshController extends KoshState {
   /** Open the conversation at a reminder: Mira asks its question again. */
   answerReminder: (id: string) => void;
   listen: () => void;
+  /** A conversation is on: the microphone stays open, also while she thinks and speaks, until it is ended. */
+  talking: boolean;
+  /** The person is speaking at this moment. */
+  hearing: boolean;
+  startTalk: () => void;
+  endTalk: () => void;
   finishListening: () => void;
   cancelListening: () => void;
   speakLast: () => void;
@@ -68,12 +73,19 @@ export interface KoshController extends KoshState {
   /** What Mira answers in; "auto" follows the person. */
   language: string;
   setLanguage: (code: string) => void;
+  /** Who speaks English and Hinglish; other languages have one voice each. */
+  speaker: string;
+  setSpeaker: (id: string) => void;
   wakeEnabled: boolean;
   setWakeEnabled: (on: boolean) => void;
   wake: WakeState;
 }
 
 export const KoshContext = createContext<KoshController | null>(null);
+
+/** How loud the microphone is right now. Apart from the rest: it changes many times a second, and only the gem needs it. */
+export const KoshLevelContext = createContext(0);
+export const useKoshLevel = () => useContext(KoshLevelContext);
 
 export function useKosh(): KoshController {
   const value = useContext(KoshContext);

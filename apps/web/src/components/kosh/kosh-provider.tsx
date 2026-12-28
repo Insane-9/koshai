@@ -3,19 +3,22 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { isHerself } from "@/lib/ear";
+import { TalkMic } from "@/lib/talk-mic";
+import { WAKE_TOLD } from "@/lib/welcome";
 import { toast } from "sonner";
 import { CaptureContext, type CaptureController } from "@/components/voice/capture-context";
 import { useRecorder } from "@/components/voice/use-recorder";
-import { errorMessage } from "@/lib/api";
+import { ApiError, errorMessage } from "@/lib/api";
 import { captureApi, isOfflineError, offlineQueue, type Draft } from "@/lib/capture";
-import { koshApi, MIRA_LANGUAGES, type KoshCurrent, type KoshTurn } from "@/lib/kosh";
+import { koshApi, MIRA_LANGUAGES, MIRA_VOICES, type KoshCurrent, type KoshTurn } from "@/lib/kosh";
 import { useSession } from "@/lib/session";
 import { speakAloud, stopSpeaking } from "@/lib/speech";
 import { useMicTaken } from "@/lib/microphone";
 import { useStored } from "@/lib/use-stored";
 import { MY_CREDITS, NO_CREDITS, useMyCredits } from "@/lib/credits";
 import { chatText, openReport, SWITCHED_OFF } from "@/lib/report";
-import { KoshContext, type KoshController, type Message } from "./kosh-context";
+import { KoshContext, KoshLevelContext, type KoshController, type Message } from "./kosh-context";
 import { KoshWindow } from "./kosh-window";
 import { WakeFlash } from "./wake-flash";
 import { useWakeWord } from "./use-wake-word";
@@ -31,6 +34,8 @@ function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "BUTTON", "A"].includes(target.tagName) || target.getAttribute("role") === "button";
 }
+
+const SILENCE_MS = 3 * 60_000; // an open microphone nobody talks to is closed; she still answers to her name
 
 /** One conversation for the whole app: the floating window and the Copilot page show the same one. */
 export function KoshProvider({ children }: { children: ReactNode }) {
@@ -56,8 +61,12 @@ export function KoshProvider({ children }: { children: ReactNode }) {
   const [queued, setQueued] = useState(0);
   const [seed, setSeed] = useState<KoshController["seed"]>({ text: "", at: 0 });
   const [voicePref, setVoicePref] = useStored("koshai.kosh.voice", "1");
+  const [speakerPref, setSpeaker] = useStored("koshai.kosh.speaker", MIRA_VOICES[0][0]);
+  const speaker = MIRA_VOICES.some(([id]) => id === speakerPref) ? speakerPref : MIRA_VOICES[0][0];
+  const chosenSpeaker = useRef(speaker);
+  useEffect(() => { chosenSpeaker.current = speaker; }, [speaker]);
   const [wakePref, setWakePref] = useStored("koshai.kosh.wake", "1"); // on unless switched off: the browser asks for the microphone when the app opens
-  const [wakeTold, setWakeTold] = useStored("koshai.kosh.wake-told", "0");
+  const [, setWakeTold] = useStored(WAKE_TOLD, "0");
   const [checkPref, setCheckPref] = useStored("koshai.kosh.check", "0");
   const [languagePref, setLanguagePref] = useStored("koshai.kosh.language", "auto");
   const language = MIRA_LANGUAGES.some(([code]) => code === languagePref) ? languagePref : "auto";
@@ -71,14 +80,37 @@ export function KoshProvider({ children }: { children: ReactNode }) {
   const setSession = useCallback((id: string | null) => { sessionId.current = id; setShownSession(id); }, []);
   const busy = useRef(false);
   const showing = useRef(false);
+  const inlineRef = useRef(false);
   const spoken = useRef(0); // counts replies spoken or silenced
   const spaceHeld = useRef(false);
+  const [talking, setTalking] = useState(false);
+  const [micDenied, setMicDenied] = useState(false);
+  const [hearing, setHearing] = useState(false);
+  const [talkLevel, setTalkLevel] = useState(0);
+  const mic = useRef<TalkMic | null>(null); // open = a conversation is on
+  const waiting = useRef<{ wav: Blob; overHer: boolean }[]>([]); // said while she was still thinking
+  const lastSaid = useRef(""); // what she spoke last, to know her own voice
+  const lastHeardAt = useRef(0);
+  const troubles = useRef(0); // failures in a row
+  const hearRef = useRef<(wav: Blob, overHer: boolean) => void>(() => undefined);
+  const nextRef = useRef<() => void>(() => undefined);
   const typing = useRef(false); // this recording is for the message box
   const cancelRef = useRef<() => void>(() => undefined);
   const listenRef = useRef<(handsFree: boolean, toType?: boolean) => Promise<void>>(async () => undefined);
-  useEffect(() => { showing.current = isOpen || inline; }, [isOpen, inline]);
+  useEffect(() => { showing.current = isOpen || inline; inlineRef.current = inline; }, [isOpen, inline]);
 
   const say = useCallback((message: Omit<Message, "id">) => setMessages((all) => [...all, { ...message, id: nextId() }].slice(-500)), []);
+
+  /** Back to waiting for her name. What was already said is still answered. */
+  const endTalk = useCallback(() => {
+    if (!mic.current) return;
+    mic.current.close();
+    mic.current = null;
+    waiting.current = [];
+    setTalking(false);
+    setHearing(false);
+    setTalkLevel(0);
+  }, []);
 
   const refresh = useCallback(() => {
     for (const key of [["badge"], ["capture"], ["dashboard"], ["home"], ["reminders"]]) void queryClient.invalidateQueries({ queryKey: key });
@@ -94,13 +126,14 @@ export function KoshProvider({ children }: { children: ReactNode }) {
     setSpeaking(true);
     let finished = false;
     try {
-      const voice = await koshApi.speak(sessionId.current);
+      const voice = await koshApi.speak(sessionId.current, chosenSpeaker.current);
       if (mine !== spoken.current) return; // closed, or something else was said meanwhile
+      lastSaid.current = voice.text;
       finished = await speakAloud(voice);
     } catch { /* the reply is on screen; a missing voice is not an error */ }
     if (mine !== spoken.current) return;
     setSpeaking(false);
-    if (then === "listen" && finished && showing.current && !busy.current) void listenRef.current(true);
+    if (then === "listen" && finished && !mic.current && showing.current && !busy.current) void listenRef.current(true);
   }, []);
 
   const receive = useCallback((result: KoshTurn, said: Said) => {
@@ -116,24 +149,36 @@ export function KoshProvider({ children }: { children: ReactNode }) {
     setTurn({ options: result.options, quick: result.quick_replies, draft: result.draft, progress: result.progress, wantsFile: result.wants_file ?? false });
     if (result.kind === "done") void queryClient.invalidateQueries(); // it may have changed any screen: show the new figures everywhere
     else if (result.kind !== "answer" && result.kind !== "found") refresh();
+    if (result.leave) { // they asked to exit: nothing more is spoken, and she waits for her name again
+      endTalk();
+      if (showing.current && !inlineRef.current) toast.message(result.reply);
+      setOpen(false);
+      return;
+    }
     if (result.card?.go && result.card.href) router.push(result.card.href);
-    if (said === "spoken" && voiceReplies && showing.current) void speakReply(result.expects_reply ? "listen" : "stop");
-  }, [say, refresh, voiceReplies, speakReply, setSession, queryClient, router]);
+    if (mic.current) {
+      // Still talking, or said more meanwhile: do not speak over them. The reply is on the screen.
+      if (voiceReplies && showing.current && !mic.current.ear.speaking && waiting.current.length === 0) void speakReply("stop");
+    } else if (said === "spoken" && voiceReplies && showing.current) void speakReply(result.expects_reply ? "listen" : "stop");
+  }, [say, refresh, voiceReplies, speakReply, setSession, queryClient, router, endTalk]);
 
-  const run = useCallback(async (label: string, said: Said, work: () => Promise<KoshTurn>, onError?: (err: unknown) => Promise<boolean>) => {
+  const run = useCallback(async (label: string, said: Said, work: () => Promise<KoshTurn | null>, onError?: (err: unknown) => Promise<boolean>) => {
     if (busy.current) return;
     busy.current = true;
     hush();
     setWorkingLabel(label);
     setPhase("working");
     try {
-      receive(await work(), said);
+      const result = await work();
+      troubles.current = 0;
+      if (result) receive(result, said);
     } catch (err) {
       if (!(await onError?.(err))) say({ role: "kosh", text: errorMessage(err), kind: "error" });
     } finally {
       busy.current = false;
       setPhase("idle");
       void queryClient.invalidateQueries({ queryKey: MY_CREDITS });
+      nextRef.current();
     }
   }, [hush, receive, say, queryClient]);
 
@@ -194,8 +239,75 @@ export function KoshProvider({ children }: { children: ReactNode }) {
 
   const recorder = useRecorder((blob) => sendAudio(blob), () => setPhase("idle"));
 
+  /** One thing they said in a conversation. */
+  const hear = useCallback((wav: Blob, overHer: boolean) => {
+    if (busy.current) { waiting.current.push({ wav, overHer }); return; }
+    setTurn((t) => ({ ...t, options: [], quick: [] }));
+    void run("Thinking…", "spoken", async () => {
+      if (!overHer) return koshApi.voice(wav, sessionId.current, language);
+      // It began while she was speaking, so it may be her own voice from the speaker. Read it before answering it.
+      const { text } = await koshApi.transcribe(wav);
+      if (isHerself(text, lastSaid.current)) { mic.current?.ear.mistaken(); return null; }
+      const result = await koshApi.turn({ text, session_id: sessionId.current, language });
+      return { ...result, transcript: text };
+    }, async (err) => {
+      if (err instanceof ApiError && err.code === "empty_transcript") { if (overHer) mic.current?.ear.mistaken(); return true; } // a cough, a door: no words to answer
+      troubles.current += 1;
+      if (troubles.current >= 2) endTalk(); // do not go on sending into a fault
+      return false;
+    });
+  }, [run, language, endTalk]);
+  useEffect(() => {
+    hearRef.current = hear;
+    nextRef.current = () => { const next = waiting.current.shift(); if (next) hear(next.wav, next.overHer); };
+  }, [hear]);
+
+  /** Start a conversation: she listens until it is ended, and stops speaking the moment the person speaks. */
+  const startTalk = useCallback(async () => {
+    if (mic.current) return;
+    if (switchedOff) { toast.error(SWITCHED_OFF); return; }
+    if (noCredits) { toast.error(NO_CREDITS); return; }
+    if (!sarvamVoice) {
+      toast.message("Voice needs a Sarvam API key", { description: "Type instead. Everything else works the same." });
+      return;
+    }
+    cancelRef.current();
+    if (!busy.current) hush();
+    let shownAt = 0;
+    const here = new TalkMic({
+      onStart: () => { lastHeardAt.current = Date.now(); setHearing(true); hush(); },
+      onWords: (wav, overHer) => {
+        lastHeardAt.current = Date.now();
+        setHearing(false);
+        if (wav) hearRef.current(wav, overHer);
+      },
+      onLevel: (level) => { const now = performance.now(); if (now - shownAt > 90) { shownAt = now; setTalkLevel(level); } },
+      onLost: () => { if (mic.current === here) endTalk(); },
+    });
+    mic.current = here;
+    lastHeardAt.current = Date.now();
+    troubles.current = 0;
+    setMicDenied(false);
+    setTalking(true);
+    if (!(await here.open()) && mic.current === here) { endTalk(); setMicDenied(true); }
+  }, [switchedOff, noCredits, sarvamVoice, hush, endTalk]);
+
+  // The end of a conversation nobody ended: another tab, a dictated text box, no credits, or a long silence.
+  useEffect(() => {
+    if (!talking) return;
+    const hidden = () => { if (document.visibilityState === "hidden") endTalk(); };
+    document.addEventListener("visibilitychange", hidden);
+    const t = setInterval(() => {
+      if (busy.current || Date.now() - lastHeardAt.current < SILENCE_MS) return;
+      endTalk();
+      toast.message("Mira stopped listening after 3 quiet minutes", { description: "Say “Hey Mira” or press the diamond to carry on." });
+    }, 5000);
+    return () => { document.removeEventListener("visibilitychange", hidden); clearInterval(t); };
+  }, [talking, endTalk]);
+  useEffect(() => { if (talking && (micTaken || noCredits || switchedOff)) { const t = setTimeout(endTalk, 0); return () => clearTimeout(t); } }, [talking, micTaken, noCredits, switchedOff, endTalk]);
+
   const listen = useCallback(async (handsFree: boolean, toType = false) => {
-    if (busy.current) return;
+    if (busy.current || mic.current) return;
     typing.current = toType;
     hush();
     if (switchedOff) {
@@ -247,6 +359,7 @@ export function KoshProvider({ children }: { children: ReactNode }) {
 
   const reset = useCallback(() => {
     cancelListening();
+    waiting.current = [];
     hush();
     setSession(null);
     setMessages([]);
@@ -263,8 +376,8 @@ export function KoshProvider({ children }: { children: ReactNode }) {
     if (!allowed) return;
     openFresh();
     setSeed({ text: opts?.text ?? "", at: Date.now() });
-    if (opts?.listen) void listenRef.current(false, checkFirst);
-  }, [allowed, openFresh, checkFirst]);
+    if (opts?.listen) void (checkFirst ? listenRef.current(true, true) : startTalk());
+  }, [allowed, openFresh, checkFirst, startTalk]);
 
   const answerReminder = useCallback((id: string) => {
     if (!allowed) return;
@@ -274,35 +387,24 @@ export function KoshProvider({ children }: { children: ReactNode }) {
 
   /** The Copilot page hosts the conversation itself, so the floating window steps aside. */
 
-  const close = useCallback(() => { cancelListening(); hush(); setOpen(false); }, [cancelListening, hush]);
+  const close = useCallback(() => { cancelListening(); endTalk(); hush(); setOpen(false); }, [cancelListening, endTalk, hush]);
 
   // The conversation left the screen (closed, or its page was left): she must not go on listening to it, or she misses her name.
   const onScreen = isOpen || inline;
-  useEffect(() => (onScreen ? () => { cancelRef.current(); hush(); setPhase((p) => (p === "recording" ? "idle" : p)); } : undefined), [onScreen, hush]);
+  useEffect(() => (onScreen ? () => { cancelRef.current(); endTalk(); hush(); setPhase((p) => (p === "recording" ? "idle" : p)); } : undefined), [onScreen, hush, endTalk]);
 
   const [called, setCalled] = useState<{ times: number; asked: boolean } | null>(null); // she has just heard her name
-  const { state: wake, retry: retryWake } = useWakeWord({
+  const { state: wake, level: wakeLevel, retry: retryWake } = useWakeWord({
     enabled: allowed && wakeEnabled,
     supported: sarvamVoice,
-    paused: phase !== "idle" || speaking || micTaken,
+    paused: phase !== "idle" || speaking || micTaken || talking,
     onWake: (rest) => {
       setCalled((c) => ({ times: (c?.times ?? 0) + 1, asked: rest !== "" }));
       if (!showing.current) openFresh(); // with the conversation on screen, her name carries on with it
       if (rest) send(rest, undefined, "spoken");
-      else void listenRef.current(true);
+      void startTalk(); // and the conversation is on, until they end it
     },
   });
-
-  // Once per device, as the browser asks for the microphone: what it is for, what leaves the device, and how to say no.
-  useEffect(() => {
-    if (wake !== "listening" || wakeTold === "1") return;
-    toast.message("Say “Hey Mira” to talk to KoshAI", {
-      id: "hey-mira", duration: 15_000,
-      description: "While the app is open, short clips of talk near this device go to Sarvam to check for her name, then are dropped.",
-      action: { label: "Turn off", onClick: () => setWakePref("0") },
-      onDismiss: () => setWakeTold("1"), onAutoClose: () => setWakeTold("1"),
-    });
-  }, [wake, wakeTold, setWakeTold, setWakePref]);
 
   // Too much talk without her name: she stops, to save credit. Say so, or she just seems deaf.
   useEffect(() => {
@@ -317,7 +419,7 @@ export function KoshProvider({ children }: { children: ReactNode }) {
     const down = (e: KeyboardEvent) => {
       if (e.code !== "Space" || e.repeat || e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return;
       if (document.querySelector('[role="dialog"]') && !isOpen) return; // another dialog owns the keyboard
-      if (phase !== "idle") return;
+      if (phase !== "idle" || mic.current) return;
       e.preventDefault();
       spaceHeld.current = true;
       setHolding(true);
@@ -362,30 +464,33 @@ export function KoshProvider({ children }: { children: ReactNode }) {
       text: action === "discarded" ? "Okay, it's gone. Nothing was recorded." : draft.status === "posted" ? "Done. It's in your books." : "Done. It's waiting for approval." });
   }, [say]);
 
-  const micProblem = recorder.state === "denied" ? "Microphone access is blocked. Allow it in your browser's site settings, or type instead."
+  const micProblem = recorder.state === "denied" || micDenied ? "Microphone access is blocked. Allow it in your browser's site settings, or type instead."
     : recorder.state === "unsupported" ? "This browser cannot record audio. Typing works everywhere." : null;
 
   const value: KoshController = {
-    ...turn, messages, phase, workingLabel, level: recorder.level, seconds: recorder.seconds, maxSeconds: recorder.maxSeconds,
+    ...turn, messages, phase, workingLabel, seconds: recorder.seconds, maxSeconds: recorder.maxSeconds,
     holding, speaking, micProblem, queued, canSpeakBack: messages.at(-1)?.role === "kosh" && messages.at(-1)?.kind !== "error",
     isOpen, open, close, send: (text, choice, shown) => send(text, choice, "typed", shown), upload, answerReminder,
-    listen: () => void listen(true, checkFirst), finishListening: () => void finishListening(), cancelListening,
+    listen: () => void (checkFirst ? listen(true, true) : startTalk()), talking, hearing, startTalk: () => void startTalk(), endTalk: () => { endTalk(); hush(); }, finishListening: () => void finishListening(), cancelListening,
     speakLast: () => void speakReply("stop"), hush,
     reset, sessionId: shownSession, openPast, setDraft, draftFinished, seed, setInline,
     voiceReplies, setVoiceReplies: (on) => { setVoicePref(on ? "1" : "0"); if (!on) hush(); },
     checkFirst, setCheckFirst: (on) => setCheckPref(on ? "1" : "0"),
     language, setLanguage: setLanguagePref,
+    speaker, setSpeaker,
     wakeEnabled, setWakeEnabled: (on) => { setWakePref(on ? "1" : "0"); setWakeTold("1"); retryWake(); }, wake,
   };
   const capture = useMemo<CaptureController>(() => ({ isOpen, open, close }), [isOpen, open, close]);
 
   return (
     <KoshContext.Provider value={value}>
+      <KoshLevelContext.Provider value={talking ? talkLevel : phase === "recording" ? recorder.level : wakeLevel}>
       <CaptureContext.Provider value={capture}>
         {children}
         {allowed && !inline && <KoshWindow />}
         {called && <WakeFlash key={called.times} asked={called.asked} onDone={() => setCalled(null)} />}
       </CaptureContext.Provider>
+      </KoshLevelContext.Provider>
     </KoshContext.Provider>
   );
 }

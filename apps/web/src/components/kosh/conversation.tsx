@@ -16,27 +16,14 @@ import { useSession } from "@/lib/session";
 import { ReportLink } from "@/components/report/problem";
 import { OutOfCredits } from "@/components/shell/my-credits";
 import { chatText, SWITCHED_OFF } from "@/lib/report";
-import { useKosh, type Message } from "./kosh-context";
+import { useKosh, useKoshLevel, type Message } from "./kosh-context";
+import { MiraGem, useMood } from "./mira-gem";
+import { MiraOrb } from "./mira-orb";
 
 const STARTERS = ["Paid 2,000 cash for petrol", "Rohan Traders owes me 12,000", "What is my cash balance?", "Create an invoice", "Which bills are due?", "Run payroll for this month", "Do you know the TDS rule for rent?"];
 const GROUNDING: Record<string, string> = {
   verified_corpus: "Verified corpus", unverified_or_stale: "Unverified / stale law", general_principle: "General principle", no_grounding: "No legal grounding",
 };
-
-export function Orb({ level, active, size = 72 }: { level: number; active: boolean; size?: number }) {
-  return (
-    <div className="relative flex items-center justify-center" style={{ width: size * 1.8, height: size * 1.6 }} aria-hidden="true">
-      {active && [0, 1, 2].map((i) => (
-        <span key={i} className="absolute rounded-full bg-accent/15 transition-transform duration-150 ease-out"
-          style={{ width: size, height: size, transform: `scale(${1 + level * (0.35 + i * 0.28) + i * 0.12})`, opacity: 0.55 - i * 0.15 }} />
-      ))}
-      <span className="relative flex items-center justify-center rounded-full text-white shadow-lg transition-transform duration-150"
-        style={{ width: size, height: size, transform: `scale(${1 + (active ? level * 0.08 : 0)})`, background: "radial-gradient(circle at 32% 28%, #ffb27d 0%, var(--accent) 45%, #a83c05 100%)" }}>
-        <Mic style={{ width: size * 0.36, height: size * 0.36 }} strokeWidth={1.7} />
-      </span>
-    </div>
-  );
-}
 
 function AnswerNotes({ answer }: { answer: KoshAnswer }) {
   if (answer.refused) return null;
@@ -144,6 +131,21 @@ function InvoiceButton() {
   );
 }
 
+/** What she is doing in a conversation, above the message box. */
+function Talking() {
+  const kosh = useKosh();
+  const mood = useMood();
+  const level = useKoshLevel();
+  const [now, more] = mood === "hearing" ? ["I hear you…", ""] : mood === "thinking" ? ["One moment…", "You can add something"] : mood === "speaking" ? ["Speaking…", "Just talk to stop me"] : ["Listening…", "Talk when you like, or say “I’m done”"];
+  return (
+    <div className="mb-2 flex items-center gap-2 px-1 text-[13px]" role="status">
+      <span className="flex h-4 items-center gap-[3px]" aria-hidden="true">{[0.6, 1, 0.75].map((h, i) => <span key={i} className="w-[3px] rounded-full bg-accent transition-[height] duration-100" style={{ height: 4 + (mood === "hearing" || mood === "listening" ? level * 12 * h : 0) }} />)}</span>
+      <span className="font-medium text-ink">{now}</span><span className="min-w-0 truncate text-ink-3">{more}</span>
+      <button type="button" onClick={kosh.endTalk} className="ml-auto shrink-0 rounded-full px-2.5 py-1 font-medium text-ink-2 hover:bg-surface-2 hover:text-ink">End</button>
+    </div>
+  );
+}
+
 function Composer({ autoFocus }: { autoFocus: boolean }) {
   const kosh = useKosh();
   const { can } = useSession();
@@ -156,7 +158,11 @@ function Composer({ autoFocus }: { autoFocus: boolean }) {
     if (kosh.seed.text) setText(kosh.seed.append ? joinText(text, kosh.seed.text, 1000) : kosh.seed.text);
   }
   const ready = kosh.phase === "idle";
-  useEffect(() => { if (autoFocus && ready) box.current?.focus({ preventScroll: true }); }, [autoFocus, ready, kosh.seed.at]);
+  // Not on a phone, where it would bring up the keyboard over what she has just said, and not while they are talking.
+  const { talking } = kosh;
+  useEffect(() => {
+    if (autoFocus && ready && !talking && window.matchMedia("(hover: hover) and (pointer: fine)").matches) box.current?.focus({ preventScroll: true });
+  }, [autoFocus, ready, talking, kosh.seed.at]);
 
   const submit = () => {
     if (!text.trim() || !ready) return;
@@ -167,7 +173,7 @@ function Composer({ autoFocus }: { autoFocus: boolean }) {
   if (kosh.phase === "recording") {
     return (
       <div className="flex animate-fade flex-col items-center pb-1" role="status" aria-live="polite">
-        <Orb level={kosh.level} active />
+        <MiraGem mood="hearing" size={76} className="my-5" />
         <p className="display text-[21px] leading-tight text-ink">Listening…</p>
         <p className="num mt-0.5 text-xs text-ink-3">0:{String(kosh.seconds).padStart(2, "0")} / 0:{kosh.maxSeconds}</p>
         <div className="mt-2.5 flex items-center gap-2">
@@ -182,7 +188,9 @@ function Composer({ autoFocus }: { autoFocus: boolean }) {
 
   return (
     <div>
-      <div className="flex items-end gap-1 rounded-[16px] border border-line-strong bg-surface p-1.5 shadow-sm transition-[border-color,box-shadow] focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20">
+      {talking && <Talking />}
+      <div className="flex items-end gap-2">
+      <div className="flex min-w-0 flex-1 items-end gap-1 rounded-[16px] border border-line-strong bg-surface p-1.5 shadow-sm transition-[border-color,box-shadow] focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20">
         {can("capture.create") && (
           <>
             <input ref={file} type="file" accept={FILE_TYPES} className="sr-only" tabIndex={-1} aria-label="Bill or receipt file"
@@ -196,8 +204,9 @@ function Composer({ autoFocus }: { autoFocus: boolean }) {
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }}
           placeholder="Tell me what happened, or ask anything about your business"
           className="field-sizing-content max-h-32 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-[15px] leading-6 text-ink outline-none placeholder:text-ink-3" />
-        <button type="button" onClick={kosh.listen} disabled={!ready} aria-label="Speak" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent hover:bg-accent hover:text-accent-ink disabled:opacity-40"><Mic className="h-4 w-4" /></button>
         <button type="button" onClick={submit} disabled={!text.trim() || !ready} aria-label="Send" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-ink-inverse disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button>
+      </div>
+      <MiraOrb inChat />
       </div>
       {kosh.micProblem && <p className="mt-2 text-[13px] text-neg" role="alert">{kosh.micProblem}</p>}
       <p className="mt-2 hidden flex-wrap items-center gap-x-1.5 px-1 text-[11.5px] text-ink-3 sm:flex">
@@ -258,6 +267,7 @@ export function KoshConversation({ className, autoFocus = false }: { className?:
   const { session } = useSession();
   const end = useRef<HTMLDivElement>(null);
   const { draft, phase } = kosh;
+  const mood = useMood();
   const list = useRef<HTMLUListElement>(null);
   const asked = kosh.messages.findLastIndex((m) => m.role === "user");
   const entry = draft !== null || kosh.options.length > 0;
@@ -269,6 +279,15 @@ export function KoshConversation({ className, autoFocus = false }: { className?:
     if (tall && !entry && phase !== "working") question.scrollIntoView({ block: "start", behavior: "smooth" });
     else end.current.scrollIntoView({ block: "end", behavior: "smooth" });
   }, [kosh.messages.length, asked, entry, phase, draft?.status, kosh.options.length]);
+  // The keyboard opened and there is less room: keep the last lines in sight.
+  useEffect(() => {
+    const log = end.current?.parentElement;
+    if (!log) return;
+    let before = log.clientHeight;
+    const watch = new ResizeObserver(() => { const less = before - log.clientHeight; before = log.clientHeight; if (less > 0) log.scrollTop += less; });
+    watch.observe(log);
+    return () => watch.disconnect();
+  }, []);
   const showCard = draft !== null && draft.status !== "needs_clarification" && draft.status !== "discarded" && draft.status !== "rejected";
 
   return (
@@ -276,7 +295,7 @@ export function KoshConversation({ className, autoFocus = false }: { className?:
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-3 sm:px-5" role="log" aria-label="Conversation with Mira" aria-live="polite">
         {kosh.messages.length === 0 ? (
           <div className="flex flex-col items-center py-7 text-center animate-rise">
-            <Orb level={0} active={false} size={60} />
+            <MiraGem mood={mood} size={68} className="mb-5 mt-2" />
             <p className="display text-[26px] leading-tight text-ink">How may I help you?</p>
             <p className="mt-1 max-w-sm text-[13.5px] text-ink-3">Tell me what to do and I’ll do it: log money, raise invoices, run payroll, check the books. Or ask me anything about your business.</p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
