@@ -2,6 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from "react";
+import { arrived } from "./welcome";
 import { api, ApiError, onUnauthenticated, setCsrfToken } from "@/lib/api";
 import { keepLayouts } from "@/lib/dashboard/versions";
 
@@ -76,7 +77,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   const refresh = useCallback(async () => {
+    const before = queryClient.getQueryData<SessionData | null>(SESSION_KEY);
     const data = await fetchSession();
+    if (data && !before) arrived();
     queryClient.setQueryData(SESSION_KEY, data);
     return data;
   }, [queryClient]);

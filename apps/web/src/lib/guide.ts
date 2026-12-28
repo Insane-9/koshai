@@ -36,7 +36,7 @@ export const GUIDE: Chapter[] = [
         "She reads the entry back. Say yes, or tell her what to change.",
       ],
       say: ["Paid 5,000 for office chairs", "Ramesh ko 5000 diye", "Who owes me money?", "Remind me to upload the invoice tomorrow at 10 am"],
-      tip: "To switch off “Hey Mira”, open Mira and press “Voice settings”. While it is on, short clips of talk near your device go to Sarvam to check for her name, and are then dropped. If a reply is wrong, press “Report” under it." },
+      tip: "To change Mira’s voice or switch off “Hey Mira”, open Mira and press “Voice settings”. While it is on, short clips of talk near your device go to Sarvam to check for her name, and are then dropped. Once you talk she keeps listening: talk over her to stop her, and say “I’m done” to finish. The diamond in the corner is Mira: press it to talk, type or switch “Hey Mira” off, and drag it anywhere. If a reply is wrong, press “Report” under it." },
     { id: "whole-day", title: "Tell your whole day", gain: "Speak for up to five minutes and get a list of entries.",
       steps: ["Open “Tell Mira” and press “Tell your whole day”.", "Press “Start talking” and say every payment, one after another.", "Press “I am done”. Check the list, correct what is wrong, and add it."],
       open: { href: "/capture", label: "Open Tell Mira" } },

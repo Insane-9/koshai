@@ -8,7 +8,6 @@ import { LookInto } from "@/components/assistant/look-into";
 import { CashPlanCard } from "@/components/commerce/cash-plan";
 import { Dashboard } from "@/components/dashboard/dashboard";
 import type { DashboardWidget } from "@/components/dashboard/grid";
-import { DemoTries } from "@/components/shell/demo";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader, Skeleton } from "@/components/ui/card";
 import { BarList, TrendChart } from "@/components/ui/charts";
@@ -153,18 +152,6 @@ export default function HomePage() {
               </div>
             </div>
           </div>
-          {can("capture.create") && (
-            <button type="button" onClick={() => capture.open()} className="group flex items-center gap-4 rounded-[18px] border border-accent-line bg-accent-soft/70 px-5 py-4 text-left transition-shadow hover:shadow-md">
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-white shadow-md transition-transform group-hover:scale-105" style={{ background: "radial-gradient(circle at 32% 28%, #ffb27d 0%, var(--accent) 45%, #a83c05 100%)" }}>
-                <Mic className="h-6 w-6" />
-              </span>
-              <span>
-                <span className="block text-[15px] font-semibold text-ink">Say what happened</span>
-                <span className="block text-[13px] text-ink-2">“Paid 2,000 cash for petrol”</span>
-                <span className="mt-1 block text-xs text-ink-3"><span className="pointer-coarse:hidden">Hold Space anywhere to talk</span><span className="pointer-fine:hidden">Or say “Hey Mira”</span></span>
-              </span>
-            </button>
-          )}
         </div>
       </section>
     ) },
@@ -263,5 +250,5 @@ export default function HomePage() {
     ) },
   ];
 
-  return <Page wide><DemoTries /><Dashboard id="home" name="Home" widgets={widgets} /></Page>;
+  return <Page wide><Dashboard id="home" name="Home" widgets={widgets} /></Page>;
 }

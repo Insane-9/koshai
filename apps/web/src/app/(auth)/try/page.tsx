@@ -9,6 +9,7 @@ import { Problem } from "@/components/report/problem";
 import { Button } from "@/components/ui/button";
 import { api, errorMessage, setCsrfToken } from "@/lib/api";
 import { useSession, type SessionData } from "@/lib/session";
+import { arrived } from "@/lib/welcome";
 
 const INSIDE = ["Tell Mira about an expense, check the entry, and see it in the ledger", "See the day money runs short, and who to ask for it", "Rearrange the dashboard by asking"];
 const CHOICE = "flex h-11 items-center justify-center rounded-[10px] border border-line-strong bg-surface text-[14px] font-medium text-ink hover:border-ink";
@@ -28,6 +29,7 @@ function Try() {
         setCsrfToken((await api.post<SessionData>("/demo", undefined, { quiet401: true })).csrf_token);
         await refresh();
       }
+      arrived();
       router.replace("/home");
     } catch (err) {
       setError(errorMessage(err));

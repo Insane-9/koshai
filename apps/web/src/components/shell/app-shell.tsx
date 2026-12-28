@@ -8,7 +8,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { useOnline, useStored } from "@/lib/use-stored";
 import { Mark } from "@/components/brand";
 import { SecondLockReminder, VerifyEmailBanner } from "@/components/auth/account-checks";
-import { ThemeMenu } from "@/components/theme-menu";
 import { openReport } from "@/lib/report";
 import { useTheme } from "@/components/theme";
 import { Avatar, Badge, Kbd } from "@/components/ui/card";
@@ -21,6 +20,7 @@ import { cn } from "@/lib/cn";
 import { relativeTime, titleCase } from "@/lib/format";
 import { useReminders } from "@/lib/reminders";
 import { useSession } from "@/lib/session";
+import { showWelcome } from "@/lib/welcome";
 import { ReminderAlert } from "@/components/reminders/reminder-alert";
 import { CommandPalette } from "./command-palette";
 import { IdleLock } from "./idle-lock";
@@ -29,6 +29,7 @@ import { CreditRequests } from "./credit-requests";
 import { DemoBanner } from "./demo";
 import { MyCreditsChip } from "./my-credits";
 import { SarvamCredits } from "./sarvam-credits";
+import { Welcome } from "./welcome";
 import { SHORTCUT_CHORDS, ShortcutsDialog } from "./shortcuts-dialog";
 
 interface Workspace { id: string; name: string; mode: string; status: string; role_key: string; role_name: string }
@@ -246,15 +247,16 @@ function UserMenu({ onOpenShortcuts }: { onOpenShortcuts: () => void }) {
         <MenuSeparator />
         <MenuItem onSelect={() => router.push("/settings")}><Settings className="h-4 w-4" /> Settings &amp; security</MenuItem>
         <MenuItem onSelect={onOpenShortcuts}><Keyboard className="h-4 w-4" /> Keyboard shortcuts <Kbd className="ml-auto">?</Kbd></MenuItem>
+        <MenuItem onSelect={showWelcome}><Mic className="h-4 w-4" /> What to say to Mira</MenuItem>
         <MenuItem onSelect={() => router.push("/settings?tab=about")}><Info className="h-4 w-4" /> About KoshAI</MenuItem>
         <MenuItem onSelect={() => openReport({ source: "other", shown: "Reported from the menu" })}><Flag className="h-4 w-4" /> Report a problem</MenuItem>
         <MenuLabel>Theme</MenuLabel>
         <div className="flex gap-1 px-2 pb-1.5">
-          {([["light", Sun], ["dark", Moon], ["system", Monitor]] as const).map(([value, Icon]) => (
-            <button key={value} type="button" onClick={() => setTheme(value)} aria-pressed={theme === value}
-              className={cn("flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[7px] text-xs font-medium capitalize", theme === value ? "bg-surface-2 text-ink ring-1 ring-line" : "text-ink-3 hover:text-ink")}>
-              <Icon className="h-3.5 w-3.5" /> {value}
-            </button>
+          {([["light", "Light", Sun], ["dark", "Dark", Moon], ["system", "System", Monitor]] as const).map(([value, label, Icon]) => (
+            <MenuItem key={value} role="menuitemradio" aria-checked={theme === value} onSelect={(e) => { e.preventDefault(); setTheme(value); }}
+              className={cn("h-8 flex-1 justify-center gap-1.5 px-1 text-xs font-medium", theme === value ? "bg-surface-2 text-ink ring-1 ring-line" : "text-ink-3")}>
+              <Icon className="h-3.5 w-3.5" /> {label}
+            </MenuItem>
           ))}
         </div>
         <MenuSeparator />
@@ -268,7 +270,7 @@ function UserMenu({ onOpenShortcuts }: { onOpenShortcuts: () => void }) {
 const COLLAPSE_KEY = "koshai.sidebar";
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { session, can } = useSession();
+  const { session } = useSession();
   const router = useRouter();
   const capture = useCapture();
   const online = useOnline();
@@ -387,25 +389,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Tooltip>
             )}
             <button type="button" className="flex h-9 w-9 items-center justify-center rounded-[9px] text-ink-2 hover:bg-surface-2 sm:hidden" onClick={() => setPaletteOpen(true)} aria-label="Search"><Search className="h-[18px] w-[18px]" /></button>
-            {(can("capture.create") || can("copilot.ask")) && (
-              <Tooltip content={<span>Log or ask <Kbd className="ml-1 border-white/20 bg-white/10 text-ink-inverse">Space</Kbd></span>}>
-                <button type="button" onClick={() => capture.open()} className="hidden h-9 items-center gap-2 rounded-[9px] bg-accent px-3 text-[13.5px] font-medium text-accent-ink shadow-sm hover:brightness-105 md:flex">
-                  <Mic className="h-4 w-4" /> Ask Mira
-                </button>
-              </Tooltip>
-            )}
-            <ThemeMenu />
-            <Tooltip content={<span>Keyboard shortcuts <Kbd className="ml-1 border-white/20 bg-white/10 text-ink-inverse">?</Kbd></span>}>
-              <button
-                type="button"
-                onClick={() => setShortcutsOpen(true)}
-                // Phones have no keyboard; the account menu still lists the shortcuts.
-                className="hidden h-9 w-9 items-center justify-center rounded-[9px] text-ink-2 hover:bg-surface-2 hover:text-ink sm:flex"
-                aria-label="Keyboard shortcuts"
-              >
-                <Keyboard className="h-[18px] w-[18px]" strokeWidth={1.9} />
-              </button>
-            </Tooltip>
             <Notifications />
             <UserMenu onOpenShortcuts={() => setShortcutsOpen(true)} />
           </div>
@@ -421,6 +404,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
 
+        <Welcome />
         <main ref={main} id="main" className="relative min-h-0 flex-1 overflow-y-auto pb-24 lg:pb-0">{children}</main>
       </div>
 
