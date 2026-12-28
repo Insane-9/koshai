@@ -27,7 +27,7 @@ try {
   await signUp(page, BASE, "guide");
   await page.getByRole("link", { name: "How to use KoshAI" }).first().click();
   await page.waitForURL("**/guide");
-  const links = await page.locator("article > a").evaluateAll((all) => all.map((a) => a.getAttribute("href")).filter((h) => h !== "/signup"));
+  const links = await page.locator("article > a").evaluateAll((all) => all.map((a) => a.getAttribute("href")).filter((h) => h !== "/signup" && h !== "/try"));
   for (const href of new Set(links)) {
     await page.goto(BASE + href);
     await page.locator("main h1").first().waitFor();

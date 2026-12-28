@@ -14,6 +14,10 @@ export interface Chapter { title: string; topics: Topic[] }
 
 export const GUIDE: Chapter[] = [
   { title: "Start here", topics: [
+    { id: "try", title: "Look around without an account", gain: "A sample business, open in one press.",
+      steps: ["On the front page press “Try it now”, then “Continue without an account”.", "You get a coffee business of your own, with invented names and amounts. Nobody else sees what you change.", "On “Home”, press one of the sentences under “Start here”. Mira writes the entry, you check it and say yes, and it is in the ledger.", "To keep your own books, press “Create a free account” at the top. The sample closes after a day, and nothing moves over from it."],
+      tip: "Connecting real accounts, inviting people and making keys need an account.",
+      open: { href: "/try", label: "Try it now" } },
     { id: "first-day", title: "Your first ten minutes", gain: "From nothing to knowing whether your money will last.",
       steps: [
         "Create an account. Scan the QR code with an authenticator app such as Google Authenticator, and keep the recovery codes somewhere safe.",
@@ -108,6 +112,9 @@ export const GUIDE: Chapter[] = [
     { id: "rules", title: "Automatic rules", gain: "Say what should happen, and test it before it runs.",
       steps: ["Open “Automatic rules” and press “New workflow”.", "Describe it in plain words, test it, then switch it on.", "Rules can tell, tag, remind and suggest. They never move money or post an entry by themselves."],
       say: ["When a bill over ₹50,000 is posted, tell the finance manager"], open: { href: "/workflows", label: "Open Automatic rules" } },
+    { id: "credits", title: "Your AI credits", gain: "See what is left, and ask for more.",
+      steps: ["The number at the top of the screen is what you have left. One credit is about one rupee of AI cost.", "Press it to see what used your credits. Opening pages is free: only speech, answers and reading bills use them.", "When they run out, press “Ask for more credits”. You get an email when the admin adds them.", "Without credits you can still type simple entries, and your books and reports work as before."],
+      tip: "While “Hey Mira” is on, talk near your device is checked for her name and uses a little." },
     { id: "your-data", title: "What happens to your data", gain: "You decide what is saved, and you can take it all with you.",
       steps: ["Speech, photos of bills and questions go to Sarvam’s models in India to be read. The sums are done by KoshAI itself, not by AI.", "Nothing Mira prepares reaches your books until you say yes.", "A workspace owner can download a complete archive, or delete the workspace for good."] },
   ] },
