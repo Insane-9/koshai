@@ -78,3 +78,11 @@ async def test_a_real_account_never_gets_in_this_way(world, container) -> None:
     founder = await world.founder()
     with pytest.raises(Forbidden):
         await identity.start_demo_session(container, founder.user_id, ip=None, ua=None)
+
+
+async def test_the_sentences_on_home_get_real_answers(world) -> None:
+    guest = await _visitor(world)
+    late = await guest.ok("post", "/assistant/turn", {"text": "Who is late to pay me?"})
+    assert "1 overdue invoice" in late["reply"] and "Meridian" in str(late), late
+    plan = await guest.ok("post", "/assistant/turn", {"text": "Will I have enough money for salaries?", "session_id": late["session_id"]})
+    assert "4,20,000" in plan["reply"], plan
