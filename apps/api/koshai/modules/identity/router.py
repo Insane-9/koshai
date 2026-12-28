@@ -329,7 +329,8 @@ async def logout(response: Response, c: Container = Depends(container),
     if p is not None and p.session_id is not None:
         await service.logout(c, p.session_id)
     _clear_cookies(response, c)
-    response.headers["Clear-Site-Data"] = '"cache", "storage"'
+    if p is None or not p.is_demo:      # a demo holds nothing real, and a browser can take many seconds over this
+        response.headers["Clear-Site-Data"] = '"cache", "storage"'
 
 
 @router.post("/auth/logout-all", status_code=204)

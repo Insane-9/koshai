@@ -52,7 +52,8 @@ async def test_visitors_do_not_share_a_business_and_stay_inside(world) -> None:
         r = await getattr(one, method)(path, {})
         assert (r.status_code, r.json()["error"]["code"]) == (403, "demo_only"), (path, r.text)
     assert (await one.get("/support/admin")).status_code == 404     # never an operator, not even on a developer's machine
-    assert (await one.post("/auth/logout")).status_code == 204
+    left = await one.post("/auth/logout")
+    assert left.status_code == 204 and "clear-site-data" not in left.headers     # slow in some browsers, and nothing here is real
     assert (await one.get("/auth/session")).status_code == 401
     assert (await two.get("/auth/session")).status_code == 200
 

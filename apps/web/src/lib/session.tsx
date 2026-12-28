@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { arrived } from "./welcome";
 import { api, ApiError, onUnauthenticated, setCsrfToken } from "@/lib/api";
 import { keepLayouts } from "@/lib/dashboard/versions";
@@ -63,8 +63,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: SESSION_KEY, queryFn: fetchSession, staleTime: 60_000, retry: 1 });
 
+  const leaving = useRef(false); // signing out: what is still loading gets a 401 now, and must not send them somewhere else
+
   useEffect(() => {
     onUnauthenticated(() => {
+      if (leaving.current) return;
       const demo = queryClient.getQueryData<SessionData | null>(SESSION_KEY)?.is_demo;
       setCsrfToken(null);
       if (!demo) queryClient.setQueryData(SESSION_KEY, null); // a demo goes to its own page below, not to sign-in
@@ -87,15 +90,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(
     async (everywhere = false) => {
       const demo = queryClient.getQueryData<SessionData | null>(SESSION_KEY)?.is_demo;
+      leaving.current = true;
       try {
         await keepLayouts(() => api.post(everywhere ? "/auth/logout-all" : "/auth/logout", undefined, { quiet401: true }));
-      } finally {
-        setCsrfToken(null);
-        if (!demo) queryClient.setQueryData(SESSION_KEY, null);
-        queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "session" });
-        // A hard replace drops every in-memory trace of the previous user and prevents Back returning to an authenticated page.
-        window.location.replace(demo ? "/" : "/login");
+      } catch (err) {
+        // Still signed in, so the front page would only bring them back into the demo: say so instead.
+        if (demo && !(err instanceof ApiError && err.status === 401)) { leaving.current = false; throw err; }
       }
+      setCsrfToken(null);
+      if (!demo) queryClient.setQueryData(SESSION_KEY, null);
+      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "session" });
+      // A hard replace drops every in-memory trace of the previous user and prevents Back returning to an authenticated page.
+      window.location.replace(demo ? "/" : "/login");
     },
     [queryClient],
   );

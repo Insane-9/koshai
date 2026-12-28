@@ -46,7 +46,7 @@ Report a vulnerability: `/.well-known/security.txt` (served by the API).
 | CSRF | Per-session token (HMAC of the session token) required on every state-changing request **and** an Origin / `Sec-Fetch-Site` check before any handler runs (also closes login-CSRF) | `core/deps.py`, `main.py` | `test_state_changes_need_the_csrf_token` |
 | Step-up | Sensitive actions need a TOTP verification within the last 5 minutes; recovery codes cannot be used for step-up; API keys can never satisfy it | `require(step_up=True)` | `test_password_change_needs_step_up…`, approval tests |
 | API keys | `ksk_<prefix>_<secret>`, secret stored hashed, scoped to permissions the creator holds, never security/membership administration, revocable instantly | `service.create_api_key` | `test_api_key_is_scoped…` |
-| Browser | Idle prompt at 25 min and local sign-out; `Clear-Site-Data` on logout; nothing sensitive in web storage | `components/shell/idle-lock.tsx`, `lib/api.ts` | e2e smoke |
+| Browser | Idle prompt at 25 min and local sign-out; `Clear-Site-Data` on logout (not for a demo, which holds nothing real); nothing sensitive in web storage | `components/shell/idle-lock.tsx`, `lib/api.ts` | e2e smoke |
 
 **Why not JWTs?** The spec proposes short-lived JWTs with refresh rotation. Every request
 already opens a database transaction, so stateless tokens save nothing, while opaque

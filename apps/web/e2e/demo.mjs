@@ -112,9 +112,17 @@ try {
   check(true, "the visitor has credits again");
 
   console.log("leaving, and small screens");
+  // The browser is slow to finish signing out, and "Hey Mira" or a page still loading asks for something meanwhile.
+  await guest.context().route("**/auth/logout", async (route) => { const r = await route.fetch(); await guest.waitForTimeout(5000); await route.fulfill({ response: r }); });
+  const visited = [];
+  guest.on("framenavigated", (f) => { if (f === guest.mainFrame()) visited.push(new URL(f.url()).pathname); });
   await guest.getByRole("button", { name: "Leave", exact: true }).click();
-  await guest.waitForURL(`${BASE}/`);
-  check(true, "leaving goes back to the front page");
+  await guest.getByRole("button", { name: "Leaving…" }).waitFor({ timeout: 800 }).catch(() => problems.push("pressing Leave shows nothing"));
+  await guest.waitForTimeout(600);
+  await guest.getByRole("link", { name: "Bills to pay" }).first().evaluate((a) => a.click());
+  await guest.waitForURL(`${BASE}/`).catch(() => undefined);
+  await guest.waitForTimeout(800);
+  check(visited.length > 0 && visited.at(-1) === "/" && !visited.includes("/try"), `leaving goes to the front page and nowhere else (${visited.join(", ") || "nowhere"})`);
   for (const [width, height] of [[320, 640], [390, 844], [820, 1100]]) {
     const phone = await person(width, height);
     await withSarvam(phone);
