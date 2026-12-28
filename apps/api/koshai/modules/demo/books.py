@@ -79,6 +79,7 @@ async def _customers(c: Container, tx: Tx, p: Principal, today: date) -> None:
         customer = await parties.create_party(tx, c, p, "customer", parties.PartyIn(name=name, email=email, state_code="KA", payment_terms_days=30))
         invoice = await invoices.create_invoice(tx, p, invoices.InvoiceIn(
             customer_id=customer["id"], invoice_date=today - timedelta(days=days_ago),
+            # nosemgrep: koshai-no-statutory-constants - what is printed on an invented bill, not a tax rule
             lines=[invoices.InvoiceLineIn(description=what, rate_minor=paise, gst_rate_bps=1800)]))
         await invoices.submit_invoice(tx, p, invoice["id"])
         if paid_ago is not None:
@@ -96,6 +97,7 @@ async def _suppliers(c: Container, tx: Tx, p: Principal, today: date) -> None:
         vendor = await parties.create_party(tx, c, p, "vendor", parties.PartyIn(name=name, email=email, gstin=gstin, state_code="KA", payment_terms_days=30))
         bill = await bills.create_bill(tx, p, bills.BillIn(
             vendor_id=vendor["id"], invoice_number=number, bill_date=today - timedelta(days=days_ago), apply_tds=False,
+            # nosemgrep: koshai-no-statutory-constants - what is printed on an invented bill, not a tax rule
             lines=[bills.BillLineIn(description=what, rate_minor=paise, gst_rate_bps=1800, account=account)]))
         await bills.submit_bill(tx, p, bill["id"])
 
