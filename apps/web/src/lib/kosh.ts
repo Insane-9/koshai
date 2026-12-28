@@ -17,7 +17,7 @@ export interface KoshAnswer {
   refused: boolean;
   cached: boolean;
 }
-export type KoshKind = "ask" | "options" | "confirm" | "done" | "answer" | "greet" | "help" | "off_topic" | "flagged" | "refused" | "discarded" | "saved_draft" | "reminder" | "found";
+export type KoshKind = "ask" | "options" | "confirm" | "done" | "answer" | "greet" | "help" | "off_topic" | "flagged" | "refused" | "discarded" | "saved_draft" | "reminder" | "found" | "leave";
 
 /** What a tool collected, found or did: plain rows, and the page it belongs to. */
 export interface KoshCard { title: string; rows: { label: string; value: string; note: string | null }[]; href: string | null; link: string | null; go?: boolean; ready?: boolean }
@@ -41,6 +41,8 @@ export interface KoshTurn {
   wants_file?: boolean;
   /** They asked to report something: open the form. */
   report?: boolean;
+  /** They asked to exit: close the window. */
+  leave?: boolean;
   card?: KoshCard | null;
 }
 export interface KoshLine { role: "user" | "kosh"; text: string; kind?: KoshKind | null; spoken?: boolean; answer?: KoshAnswer | null }
@@ -59,6 +61,9 @@ function audioForm(audio: Blob): FormData {
 /** What Mira answers in. "auto" follows the person. The same list as LANGUAGES in the API (capture/languages.py). */
 export const MIRA_LANGUAGES = [["auto", "Same as mine"], ["en-IN", "English"], ["hi-IN", "Hindi (Hinglish)"], ["bn-IN", "বাংলা · Bengali"], ["mr-IN", "मराठी · Marathi"], ["ta-IN", "தமிழ் · Tamil"], ["te-IN", "తెలుగు · Telugu"],
   ["gu-IN", "ગુજરાતી · Gujarati"], ["kn-IN", "ಕನ್ನಡ · Kannada"], ["ml-IN", "മലയാളം · Malayalam"], ["pa-IN", "ਪੰਜਾਬੀ · Punjabi"], ["od-IN", "ଓଡ଼ିଆ · Odia"]] as const;
+
+/** Who speaks English and Hinglish. The same ids as _VOICES in the API (capture/speech.py); the first is the usual one. */
+export const MIRA_VOICES = [["simran", "Simran"], ["aparna", "Aparna"]] as const;
 
 export const koshApi = {
   turn: (body: { text?: string; session_id: string | null; choice?: string; draft_id?: string; reminder_id?: string; language?: string }) => api.post<KoshTurn>("/assistant/turn", body),
@@ -81,7 +86,7 @@ export const koshApi = {
     return api.upload<KoshTurn>("/assistant/attach", form);
   },
   tools: () => api.get<{ items: KoshTool[] }>("/assistant/tools"),
-  speak: (sessionId: string) => api.post<KoshSpeech>("/assistant/speak", { session_id: sessionId }),
+  speak: (sessionId: string, voice: string) => api.post<KoshSpeech>("/assistant/speak", { session_id: sessionId, voice }),
   past: (q: string, before?: string) => {
     const query = new URLSearchParams();
     if (q) query.set("q", q);

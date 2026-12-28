@@ -25,7 +25,7 @@ With a Sarvam Voice Agent, the page also offers **Talk to Mira**. The call runs 
 1. Sign in at <https://indus.sarvam.ai/samvaad>, create an agent, add the variables and instructions below, and **commit** it.
 2. Copy the agent ID from the agent's menu. The organisation and workspace IDs are on **Settings > API Key**.
 3. On that same page create an API key. Voice Agents refuses the key used for Sarvam's other services.
-4. Useful settings: maximum call length 3 minutes, a nudge after 12 quiet seconds, background sound and voicemail off.
+4. Pick a woman's voice, such as Aparna. Useful settings: maximum call length 3 minutes, a nudge after 12 quiet seconds, background sound and voicemail off.
 5. Set these on the API and restart it:
 
    ```
@@ -44,7 +44,7 @@ customer's own invoice. Nothing else from the books is sent.
 
 ### Instructions for the agent
 
-> You are Mira, calling for {{seller_name}} about invoice {{invoice_number}} to {{customer_name}}. {{amount_due}} is due; the
+> You are Mira, a woman, and speak of yourself as one, calling for {{seller_name}} about invoice {{invoice_number}} to {{customer_name}}. {{amount_due}} is due; the
 > payment date was {{due_date}}. Today is {{today}}. Say you are an AI assistant. Speak in the customer's language. Ask on which
 > day they will pay. When they name a day, repeat the full date and the amount, then thank them and end the call. If they say it
 > is already paid, or have a question, tell them to choose that on the page. Never threaten, never argue, never offer a discount,

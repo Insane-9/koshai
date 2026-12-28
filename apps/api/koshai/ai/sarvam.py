@@ -68,6 +68,7 @@ from koshai.config import Settings
 MODEL_STT = "saaras:v4"
 MODEL_DICTATE = "dictate-v1"
 MODEL_TTS = "bulbul:v4-flash"
+DEFAULT_SPEAKER = "simran_en_customer"  # Mira is a woman; Sarvam's own default is a man's voice for adverts
 MODEL_DECIDE_TEXT = "sarvam-prism"
 MODEL_DECIDE_VISION = "clef"
 MODEL_EMBED = "embeddinggemma-2"
@@ -548,9 +549,8 @@ class SarvamGateway:
                 payload: dict[str, Any] = {
                     "text": chunk, "language_code": language, "model": MODEL_TTS,
                     "output_audio_codec": "wav", "enable_preprocessing": True,
+                    "speaker": speaker or DEFAULT_SPEAKER,
                 }
-                if speaker:
-                    payload["speaker"] = speaker  # omitted => the model's documented default persona
                 response = await self._send(meter, "speak", "POST", "/text-to-speech", service="speech",
                                             budget="speak", json=payload)
                 body = self._json(response, "text-to-speech")

@@ -129,7 +129,7 @@ async def test_speak_uses_text_and_language_code_fields_and_v4_flash(gw, api):
     assert body["text"] == "Expense of 12,500 rupees to AWS." and body["language_code"] == "en-IN"
     assert body["model"] == "bulbul:v4-flash"  # omitted => bulbul:v3, so it is always explicit
     assert "inputs" not in body and "target_language_code" not in body  # the older request shape
-    assert "speaker" not in body  # no voice asked for => the model's documented default persona
+    assert body["speaker"] == "simran_en_customer"  # never Sarvam's own default, a man's voice
     assert audio.mime == "audio/wav" and audio.audio[:4] == b"RIFF"
     assert used[0].capability == "speak" and used[0].model == "bulbul:v4-flash"
     assert used[0].characters == len("Expense of 12,500 rupees to AWS.")

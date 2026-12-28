@@ -31,6 +31,7 @@ from koshai.core.db import J, Tx
 from koshai.core.deps import Principal
 from koshai.core.errors import AppError, Invalid, Unavailable
 from koshai.modules.capture import assist, config, documents, languages, review, service
+from koshai.modules.capture import speech as speech_voice
 from koshai.modules.capture.nlu import dates
 from koshai.modules.capture.nlu import intent as nlu
 from koshai.modules.capture.nlu.intent import Analysis, CaptureIntent, WorkspaceContext
@@ -506,7 +507,7 @@ async def speak_readback(c: Container, p: Principal, draft_id: uuid.UUID, *, aud
     if audio and c.ai.available:
         with collect_usage() as used:
             try:
-                speech = await c.ai.speak(spoken.speech, language=spoken.language)
+                speech = await c.ai.speak(speech_voice.for_voice(spoken.speech, spoken.language), language=spoken.language, voice=speech_voice.voice_for(spoken.language))
                 audio_b64, mime = base64.b64encode(speech.audio).decode("ascii"), speech.mime
             except AIError as exc:
                 log.info("capture.readback_tts_failed", code=exc.code)

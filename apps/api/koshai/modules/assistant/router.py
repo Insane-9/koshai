@@ -23,6 +23,7 @@ from koshai.modules.assistant.caller import Caller
 from koshai.modules.capture import config, ingest
 from koshai.modules.capture import service as capture
 from koshai.modules.capture.languages import Choice
+from koshai.modules.capture.speech import DEFAULT_VOICE, Voice
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
 TALK = require_any("capture.create", "copilot.ask")
@@ -48,6 +49,7 @@ class TurnIn(BaseModel):
 class SpeakIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     session_id: uuid.UUID
+    voice: Voice = DEFAULT_VOICE
 
 
 class LayoutIn(BaseModel):
@@ -141,7 +143,7 @@ async def attach_invoice(file: UploadFile = File(...), session_id: uuid.UUID = F
 async def transcribe(audio: UploadFile = File(...), wake: bool = Form(False), p: Principal = Depends(TALK), c: Container = Depends(container)) -> dict[str, str]:
     """Speak to type: the words, for the person to check and send themselves. Nothing is logged.
     ``wake`` is the check for "Hey Mira". No hints go with it: given her name, the model wrote "Hey Mira" for silence, a fan and babble."""
-    allowed, retry = await c.limiter.hit(f"transcribe:{p.user_id}", 20, 60)
+    allowed, retry = await c.limiter.hit(f"{'wake' if wake else 'transcribe'}:{p.user_id}", 40 if wake else 20, 60)  # a busy room must not use up what they dictate
     if not allowed:
         raise AppError("You're going a little fast. Try again in a moment.", code="rate_limited", status=429, details={"retry_after": retry})
     data = await audio.read(config.MAX_AUDIO_BYTES + 1)
@@ -186,7 +188,7 @@ async def fill_form(body: FillIn, p: Principal = Depends(org_principal), c: Cont
 @router.post("/speak")
 async def speak_reply(body: SpeakIn, p: Principal = Depends(TALK), c: Container = Depends(container)) -> dict[str, Any]:
     """Audio for Mira's last reply. ``audio_base64`` is null when no voice is configured."""
-    return await service.speak(c, p, body.session_id)
+    return await service.speak(c, p, body.session_id, body.voice)
 
 
 @router.get("/current")
