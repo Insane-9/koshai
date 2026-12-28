@@ -6,7 +6,7 @@ from datetime import date
 
 import pytest
 
-from koshai.modules.assistant import dialogue
+from koshai.modules.assistant import dialogue, recall
 from koshai.modules.copilot.tools import period
 from tests.assistant.conftest import Chat
 from tests.capture.conftest import add_hdfc_card
@@ -202,3 +202,44 @@ async def test_a_whole_question_about_the_books_is_never_joined(world, fake_ai):
     fake_ai.chat_output = {"kind": "about_chat", "text": "Aapne TDS ke baare mein pucha tha."}
     r = await mira("aur GST kab bharna hai?")
     assert "GSTR-3B" in r["reply"] and "rent" not in r["reply"].lower(), r["reply"]
+
+
+@pytest.mark.parametrize("words", ["हाँ अभी exit कर दो, बंद करो इसे।", "exit", "Exit kar do", "band karo", "okay bye Mira", "please close the chat", "thank you, goodbye!", "चैट बंद कर दो", "I'm done", "okay, that's all, thank you", "bas itna hi", "stop listening", "nahi, aur kuch nahi"])
+async def test_asking_her_to_exit_closes_the_window(world, words):
+    _, mira = await _mira(world)
+    r = await mira(words)
+    assert r["leave"] and r["kind"] == "leave" and not r["expects_reply"], r["reply"]
+
+
+@pytest.mark.parametrize("words", ["close the March books", "band kaise karun?", "close this entry", "bye-laws kya hote hain?", "don't close it", "isko band mat karo", "company band karni hai",
+                                   "no", "cancel", "paid 500 to close the deal", "chat with Ramesh"])
+def test_words_that_only_look_like_goodbye(words):
+    assert not dialogue.wants_to_leave(words)
+
+
+async def test_leaving_in_the_middle_keeps_the_entry_as_a_draft(world):
+    founder, mira = await _mira(world)
+    assert (await mira("paid 1200 cash for chai samosa"))["kind"] == "confirm"
+    r = await mira("exit kar do")
+    assert r["leave"] and "draft" in r["reply"] and r["draft"] is None and not r["expects_reply"]
+    assert len((await founder.ok("get", "/capture/drafts"))["items"]) == 1
+
+
+async def test_sarvam_can_say_the_owner_is_leaving(world, fake_ai):
+    _, mira = await _mira(world)
+    await mira("hello")
+    fake_ai.chat_output = {"kind": "leave", "text": ""}
+    assert (await mira("bas ho gaya, ab tum jao"))["leave"]
+
+
+async def test_a_note_about_the_user_is_never_her_reply(world, fake_ai):
+    _, mira = await _mira(world)
+    await mira("hello")
+    fake_ai.chat_output = {"kind": "about_chat", "text": "The user has asked to exit and close the session."}
+    assert "The user has" not in (await mira("achha ab main nikalta hoon yahan se"))["reply"]
+
+
+@pytest.mark.parametrize(("text", "note"), [("The user has asked to exit.", True), ("User wants to close.", True), ("यूज़र ने बंद करने को कहा।", True),
+                                            ("The owner of the company must sign.", False), ("You asked me to save it.", False), ("The user fee is ₹500.", False)])
+def test_notes_about_the_person_are_spotted(text, note):
+    assert recall.narrates(text) is note

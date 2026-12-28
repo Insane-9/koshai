@@ -46,6 +46,7 @@ from koshai.modules.assistant.caller import Caller
 from koshai.modules.assistant.phrases import field_name, join, question, say, thing
 from koshai.modules.capture import ingest, languages, readback, readback_words
 from koshai.modules.capture import service as capture
+from koshai.modules.capture import speech as speech_voice
 from koshai.modules.capture.nlu import guard as capture_guard
 from koshai.modules.capture.nlu import intent as nlu
 from koshai.modules.capture.nlu.dates import IST
@@ -107,6 +108,7 @@ class Turn:
     complete: bool = False                  # ``text`` now says everything itself
     stands_alone: bool = False              # Sarvam read the chat and says this message needs none of it
     report: bool = False                    # open the report form
+    leave: bool = False                     # close the window
     fixed: str | None = None                # the end of the reply that is already in that language
 
     def quick_replies(self, *names: str) -> list[dict[str, str]]:
@@ -1029,6 +1031,10 @@ async def _ask_copilot(t: Turn, asked: str) -> None:
     t.state["last_question"] = asked if t.complete or t.stands_alone or not dialogue.is_follow_up(asked) else t.state["last_question"]
     t.answer = {**out, "cached": cached, "disclaimer": DISCLAIMER}  # one line under each reply; the Copilot page carries the full notice
     text = out["answer"].split(DISCLAIMER)[0].strip()
+    if recall.narrates(text):
+        t.answer = None
+        t.respond("help", t.say("how_help"))
+        return
     t.respond("refused" if out["refused"] else "answer", text, speech=_spoken_answer(t, out["answer"]))
 
 
@@ -1161,6 +1167,15 @@ def _appealing(t: Turn) -> bool:
     return pending is not None and (pending["stage"] == "explain" or dialogue.is_pushback(t.text))
 
 
+def _leave(t: Turn) -> None:
+    """Close Mira. An open entry stays a draft; anything else half done was never saved."""
+    unfinished = bool(t.state["draft_id"])
+    _clear_draft(t.state)
+    t.state.update(task=None, remind=None, followup=None, topic=None)
+    t.options, t.quick, t.card, t.leave = [], [], None, True
+    t.respond("leave", t.say("leave_open" if unfinished else "leave"))
+
+
 async def _route(t: Turn) -> None:
     refusal = guard.screen(t.text)
     order = _instruction(t.text) if refusal is None else None
@@ -1180,6 +1195,11 @@ async def _route(t: Turn) -> None:
     if refusal is None and dialogue.wants_report(t.text):
         t.report = True
         t.respond("help", t.say("how_report"))
+        return
+
+    waiting = bool(t.state["followup"] or t.state["remind"] or t.state["task"])
+    if refusal is None and t.choice is None and (dialogue.wants_to_leave(t.text) or (not waiting and dialogue.done_talking(t.text))):
+        _leave(t)
         return
 
     row: dict[str, Any] | None = None
@@ -1244,7 +1264,7 @@ async def _route(t: Turn) -> None:
     else:
         await _fresh(t, in_entry=row is not None)
 
-    if row is not None and t.state["draft_id"] and t.kind in ("answer", "off_topic", "refused", "greet", "help", "reminder"):
+    if row is not None and not t.leave and t.state["draft_id"] and t.kind in ("answer", "off_topic", "refused", "greet", "help", "reminder"):
         # The question in the middle is answered; pick the entry up where it was.
         reply, speech, kind, answer = t.reply, t.speech, t.kind, t.answer
         _ask_next(t, row)
@@ -1292,6 +1312,9 @@ async def _recall(t: Turn) -> bool:
     if found.kind == "complete":
         t.stands_alone = True
         return False
+    if found.kind == "leave":
+        _leave(t)
+        return True
     if found.kind == "about_chat":
         t.respond("answer", found.text)
         return True
@@ -1445,7 +1468,7 @@ async def turn(c: Container, p: Principal, text: str, *, session_id: uuid.UUID |
     return {"session_id": session["id"], "kind": t.kind, "reply": t.reply, "transcript": original if heard else None,
             "speech": state["speech"], "options": t.options, "quick_replies": t.quick, "draft": t.draft, "progress": _progress(t.draft),
             "answer": t.answer, "card": t.card, "expects_reply": t.kind in ("ask", "options", "confirm") or bool(state["draft_id"] or state["remind"] or state["followup"] or state["task"]),
-            "flagged": t.flagged, "wants_file": _invoice_target(state) is not None, "report": t.report}
+            "flagged": t.flagged, "wants_file": _invoice_target(state) is not None, "report": t.report, "leave": t.leave}
 
 
 async def attach(c: Container, p: Principal, session_id: uuid.UUID, data: bytes, filename: str | None) -> dict[str, Any]:
@@ -1469,7 +1492,7 @@ async def turn_voice(c: Container, p: Principal, audio: bytes, *, session_id: uu
     return await turn(c, p, heard.text, session_id=session_id, heard=heard, call=call, language=language)
 
 
-async def speak(c: Container, p: Principal, session_id: uuid.UUID) -> dict[str, Any]:
+async def speak(c: Container, p: Principal, session_id: uuid.UUID, choice: speech_voice.Voice = speech_voice.DEFAULT_VOICE) -> dict[str, Any]:
     """Speech for Mira's last reply in this conversation. Takes no text, so it cannot be used as free text-to-speech."""
     session = await _load(c, p, session_id)
     speech = _state(session["state"])["speech"]
@@ -1478,14 +1501,14 @@ async def speak(c: Container, p: Principal, session_id: uuid.UUID) -> dict[str, 
     out = {"text": speech["text"], "language": speech["language"], "audio_base64": None, "mime": None, "cached": False}
     if not c.ai.available:
         return out
-    voice = languages.LANGUAGES[speech["language"]].voice if speech["language"] in languages.LANGUAGES else None
-    k = cache.key("speech", p.org_id, speech["language"], speech["text"])
+    voice = speech_voice.voice_for(speech["language"], choice)
+    k = cache.key("speech", p.org_id, speech["language"], voice or "", speech["text"])
     hit = cache.SPEECH.get(k)
     if hit is not None:
         return {**out, "audio_base64": hit[0], "mime": hit[1], "cached": True}
     with collect_usage() as used:
         try:
-            audio = await c.ai.speak(speech["text"], language=speech["language"], voice=voice)
+            audio = await c.ai.speak(speech_voice.for_voice(speech["text"], speech["language"]), language=speech["language"], voice=voice)
             encoded = base64.b64encode(audio.audio).decode("ascii")
             cache.SPEECH.put(k, (encoded, audio.mime), size=len(encoded))
             out.update(audio_base64=encoded, mime=audio.mime)

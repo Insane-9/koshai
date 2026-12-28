@@ -495,6 +495,33 @@ def wants_report(text: str) -> bool:
     return bool(_REPORT.match(text))
 
 
+# Every word must be one of these, so "close the March books" and "band kaise karun" are not a goodbye.
+_LEAVE = frozenset("exit quit close closed bye goodbye byebye band alvida बंद बन्द एग्जिट एक्जिट एग्ज़िट एक्ज़िट क्लोज क्लोज़ बाय अलविदा".split())
+_LEAVE_WITH = frozenset(
+    "yes yeah ok okay no now right just please and then so it this that mira meera the chat window conversation session can could you u i want to me my for thank thanks good "
+    "haan han haa ji abhi ab ise isko yeh ye bas chalo karo kar do kardo de dijiye kijiye karna hai hain theek thik shukriya dhanyavad "
+    "हाँ हां जी अभी अब इसे इसको यह ये बस चलो करो कर दो दे दीजिए कीजिए करना है हैं ठीक शुक्रिया धन्यवाद मीरा चैट विंडो को प्लीज और तो नहीं".split())
+
+
+_DONE_TALKING = re.compile(
+    r"^\W*(?:(?:ok(?:ay)?|no|nahi|thanks?|thank\s+you|theek\s+hai|thik\s+hai|haan?|bas|and|mira|meera)[\s,.!]+)*"
+    r"(?:i\s*a?'?m\s+(?:all\s+)?done(?:\s+(?:now|for\s+(?:now|today)|talking))?|(?:that(?:'?s|\s+is)\s+(?:all|it)|that\s+will\s+be\s+all)(?:\s+for\s+(?:now|today))?|nothing\s+else|"
+    r"stop\s+(?:listening|the\s+conversation)|(?:sunna|suna?na)\s+band\s+kar\w*(?:\s+do)?|bas\s+(?:itna|itni)\s+h[iy](?:\s+(?:tha|hai))?|aur\s+kuch\s+nahi|"
+    r"बस\s+इतना\s+ही(?:\s+(?:था|है))?|और\s+कुछ\s+नहीं|सुनना\s+बंद\s+कर(?:ो|\s+दो)?)"
+    r"(?:[\s,.!]+(?:thanks?|thank\s+you|mira|meera|shukriya|dhanyavad|शुक्रिया|धन्यवाद))*\W*$", re.IGNORECASE)
+
+
+def done_talking(text: str) -> bool:
+    """"I'm done", "bas itna hi": the end of the conversation, unless she has just asked whether something was done."""
+    return bool(_DONE_TALKING.match(text))
+
+
+def wants_to_leave(text: str) -> bool:
+    """"Exit kar do, band karo ise": close Mira's window. The whole message must say it."""
+    words = re.sub(r"[^\w\s\u0900-\u0963]", " ", text.lower().replace("-", "")).replace("।", " ").split()
+    return 0 < len(words) <= 16 and any(w in _LEAVE for w in words) and all(w in _LEAVE or w in _LEAVE_WITH for w in words)
+
+
 def control(text: str) -> Reply | None:
     """Words that steer the conversation, whatever was asked."""
     short = len(text.split()) <= 8

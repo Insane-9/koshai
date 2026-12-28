@@ -41,6 +41,9 @@ _P: dict[str, tuple[str, str]] = {
     "task_how": ("Just tell me and I'll do it. For example: “{example}”. I read it back before anything is saved. To do it by hand, use the button below.",
                  "Mujhse kahiye, main kar dungi. Jaise: “{example}”. Save karne se pehle main padh kar sunaungi. Khud karna ho to neeche ka button dabaiye."),
     "task_give_up": ("Let's do this one on its page, where you can see every box.", "Ise page par karte hain, wahan sab boxes dikhenge."),
+    "leave": ("Okay, closing. Call me whenever you need me.", "Theek hai, band kar rahi hoon. Jab zaroorat ho, bula lijiye."),
+    "leave_open": ("Okay, closing. Your unfinished entry is kept as a draft in Capture. It is not in your books yet.",
+                   "Theek hai, band kar rahi hoon. Aapki adhoori entry Capture mein draft hai. Books mein abhi nahi gayi."),
     "thanks": ("Happy to help. Anything else?", "Khushi hui madad karke. Aur kuch?"),
     "help": ("I'm Mira, short for Memory and Intelligence Repository of Answers. Tell me what you spent or received and I'll prepare the entry. "
              "Ask about your cash, profit, dues or runway. Or ask about GST, TDS, payroll and company law. How may I help you?",
