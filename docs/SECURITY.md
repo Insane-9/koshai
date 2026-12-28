@@ -98,7 +98,8 @@ server-side sessions give *immediate* revocation — which incident containment 
 | Stale or invented law | Statutory numbers come only from effective-dated rules with provenance; unverified rules are labelled; missing rules stop the computation. The copilot refuses to cite what is not in its corpus and never mixes repealed and current section numbers. |
 | Data leaving India / training on customer data | All inference goes to Sarvam AI's India-hosted endpoints under zero-retention terms; the gateway is the only egress point for model calls; an offline mode needs no egress at all. |
 | Poisoned regulatory corpus | Corpus entries are curated, versioned and carry verification status; tenants cannot write to the shared corpus. |
-| Private data in prompts leaking across tenants | Retrieval and SQL tools run inside the caller's tenant transaction (RLS applies to vector search as well). |
+| Private data in prompts leaking across tenants | Retrieval and SQL tools run inside the caller's tenant transaction (RLS applies to vector search as well). `tests/assistant/test_safety.py` reads everything sent to Sarvam for one business and finds nothing of another. |
+| Asking Mira for someone else's data, passwords, codes or her instructions | Refused by fixed patterns in English, Hinglish and Hindi before any model is called (`copilot/guard.py`); other languages are translated first. Wording can always be talked around, so the line above is the real control. |
 
 ---
 

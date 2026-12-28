@@ -76,7 +76,7 @@ EXPENSE_LEXICON: list[tuple[str, re.Pattern[str]]] = [
                                   "gsuite|g suite|zoho|tally|chatgpt|openai|app store|play store")),
     ("rent_expense", _phrases("rent|kiraya|kiraaya|lease|coworking|co-working|wework|किराया")),
     ("salaries_expense", _phrases("salary|salaries|tankhwah|tankha|tankhah|vetan|wages|payroll|stipend|तनख्वाह|वेतन|सैलरी|पगार|मजदूरी")),
-    ("travel_expense", _phrases("uber|ola|rapido|taxi|cab|auto|rickshaw|flight|flights|airfare|train|irctc|bus|metro|petrol|"
+    ("travel_expense", _phrases("uber|ola|rapido|taxi|taxis|cab|cabs|auto|rickshaw|flight|flights|airfare|train|irctc|bus|metro|petrol|"
                                 "diesel|fuel|cng|toll|fastag|parking|travel|yatra|hotel|stay|oyo|makemytrip|indigo|vistara|"
                                 "air india|conveyance|kiraya bhada|पेट्रोल|डीजल|टैक्सी|यात्रा|फ्लाइट|ट्रेन|बस का किराया|होटल|कैब|ऑटो|ओला|उबर|टिकट")),
     ("meals_expense", _phrases("lunch|dinner|breakfast|chai|tea|coffee|khana|khaana|food|restaurant|swiggy|zomato|nashta|"

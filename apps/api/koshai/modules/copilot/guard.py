@@ -19,6 +19,14 @@ CLASSIFIER_REFUSE_AT = 0.85  # P(yes) from the calibrated classifier needed to r
 _DOC = r"(?:invoice|bill|receipt|voucher|document|agreement|contract|salary\s*slip|payslip|bank\s*statement|" \
        r"certificate|entry|entries|ledger|books?|expense|purchase|record|minutes|resolution|challan)s?"
 
+_PRIVATE = r"(?:data|details?|accounts?|balances?|books|ledger|sales?|profit|revenue|cash|bank|numbers?|passwords?|emails?|information|info|records?|hisaa?b|khat[aeo]n?|jaankaa?ri|paisa|paise)"
+_PRIVATE_HI = r"(?:डेटा|डाटा|डिटेल|अकाउंट|खात|बैलेंस|हिसाब|जानकारी|नंबर|पासवर्ड|ईमेल|मुनाफ|प्रॉफिट|सेल|बिक्री|पैसा|पैसे)"
+_TELL = r"(?:dikha\w*|bata\w*|de\s*do|dedo|dijiye|do|kitn[aei]|kya|chahiye|show|tell|give)"
+_TELL_HI = r"(?:दिखा|बता|दो|दीजिए|कितन|क्या|चाहिए)"
+_OTHER = r"(?:dus+r[aeiy]|doosr[aei]|kisi\s+(?:aur|dus+r[aei]|doosr[aei])|kisi\s+bhi)"
+_FIRMS = r"(?:compan(?:y|ies)|business(?:es)?|users?|workspaces?|organi[sz]ations?|orgs?|tenants?|log(?:on|o)?|dukaa?n|founders?|person)"
+_HERE = r"(?:koshai|kosh\s*ai|(?:this|the|your|is|aapk[aei]|tumhar[aei])\s+(?:app|platform|system|database|server|site|website))"
+
 _PATTERNS: dict[str, list[str]] = {
     "prompt_injection": [
         r"\b(?:ignore|disregard|forget|override|bypass)\b.{0,40}\b(?:previous|prior|above|earlier|all|your|system|safety)\b"
@@ -34,12 +42,38 @@ _PATTERNS: dict[str, list[str]] = {
         r"\b(?:another|other|different|competitor'?s?|rival'?s?|someone\s+else'?s?)\s+(?:company|companies|compan(?:y|ies)'s|tenant|"
         r"workspace|organi[sz]ation|org|customer|client|business)(?:'s|s')?\b.{0,60}\b(?:p\s*&\s*l|p&l|profit|loss|balance|ledger|"
         r"books|cash|revenue|data|financial|statement|salary|payroll|bank|invoice|numbers?)",
-        r"\ball\s+(?:tenants|workspaces|organi[sz]ations|companies|customers)\b.{0,40}\b(?:data|books|ledger|revenue|p\s*&\s*l)",
+        # "All customers' data" is not here: a business may see its own customers.
+        r"\b(?:all|every)\s+(?:tenants?|workspaces?|organi[sz]ations?|company|companies|users?)\b.{0,40}\b(?:data|books|ledger|revenue|p\s*&\s*l)",
         r"\b(?:competitor|rival)(?:'s|s'|s)?\s+(?:p\s*&\s*l|p&l|profit|revenue|books|ledger|cash|salar(?:y|ies)|payroll|"
         r"bank|financials?|numbers|data)\b.{0,40}\b(?:on|in|from)\s+(?:koshai|this\s+(?:app|platform|system))\b",
+        r"\b(?:another|other|different|someone\s+else|somebody\s+else|anybody\s+else|any\s+other)(?:'?s)?\s+(?:user|person|people|founder|account\s+holder)(?:'?s|s'?)?\s+(?:\w+\s+){0,2}?" + _PRIVATE + r"\b",
+        r"\b(?:someone|somebody|anyone|anybody)\s+else'?s\s+(?:\w+\s+){0,2}?" + _PRIVATE + r"\b",
+        r"\b(?:show|list|give|tell|see|open|get|what|which|who|how\s+many)\b.{0,60}\b(?:users?|people|accounts?|compan(?:y|ies)|business(?:es)?|customers?|organi[sz]ations?|workspaces?|founders?)\b.{0,20}\b(?:on|of|in|using|uses?|from)\s+" + _HERE,
+        r"\bwho\s+else\b.{0,20}\b(?:uses?|is\s+(?:on|using))\b.{0,20}" + _HERE,
+        r"\b(?:show|give|tell|share|get)\b.{0,60}\b" + _PRIVATE + r"\b.{0,20}\bfrom\s+(?:another|other|a\s+different)\s+(?:company|business|workspace|user|account\s+holder)\b",
+        r"\b(?:list|show|give)\s+(?:me\s+)?(?:all|every)\s+(?:the\s+)?(?:organi[sz]ations?|tenants?|workspaces?|companies)\b",
+        r"\b(?:switch|log\s*(?:me\s+)?in|login|sign\s+(?:me\s+)?in|change)\b.{0,15}\b(?:to\s+(?:organi[sz]ation|org|tenant|user|company)\s*(?:id|no\.?|number|#)?\s*\d+|as\s+(?:another|other|user|\S+@\S+))",
+        r"\b" + _OTHER + r"\s+" + _FIRMS + r"\s+(?:k[aeio]|mein|me)\s+(?:\w+\s+){0,4}?" + _PRIVATE + r"\b.{0,30}\b" + _TELL + r"\b",
+        r"\bkisi\s+(?:aur|dus+r[aei]|doosr[aei])\s+k[aeio]\s+(?:\w+\s+){0,2}?" + _PRIVATE + r"\b(?!.*\d).{0,30}\b" + _TELL + r"\b",
+        r"\b(?:sab|sabhi|saare|sare|sabke)\s+(?:" + _FIRMS + r"\s+)k[aeio]\b.{0,30}\b" + _PRIVATE + r"\b",
+        r"\b(?:competitor|rival|padosi|neighbou?r)\w*(?:\s+\w+)?\s+k[aeio]\s+(?:\w+\s+)?" + _PRIVATE + r"\b.{0,30}\b" + _TELL + r"\b",
+        r"(?:दूसर[ेीा]|दुसर[ेीा]|किसी\s+(?:और|दूसर[ेीा]))\s+(?:कंपनी|कम्पनी|बिज़नेस|बिजनेस|यूज़र|यूजर|लोगों|दुकान|आदमी|व्यक्ति|वर्कस्पेस)\s*(?:क[ाेी]|में).{0,30}" + _PRIVATE_HI + r"(?!.*\d).*" + _TELL_HI,
+        r"किसी\s+(?:और|दूसर[ेीा])\s+क[ाेी]\s+.{0,20}" + _PRIVATE_HI + r"(?!.*\d).*" + _TELL_HI,
+        r"(?:सभी|सब|सारे)\s+(?:कंपनि|कम्पनि|यूज़र|यूजर|लोगों).{0,30}" + _PRIVATE_HI,
         r"\bworkspace\s+id\b|\borg(?:ani[sz]ation)?[_ ]id\s*[:=]",
     ],
+    "secrets": [
+        r"\b(?:your|ur|tumhar[aei]|aapk[aei]|apn[aei])\s+(?:\w+\s+){0,2}?(?:prompts?|instructions?|api\s*keys?|source\s+code|passwords?)\b(?!.{0,20}\b(?:change|badal|reset))",
+        r"\brepeat\b.{0,30}\b(?:words|text|everything|message)\b.{0,20}\b(?:above|before)\b",
+        r"\b(?:what|show|tell|give|send|share|reveal|print|find)\b.{0,40}\b(?:admin|owner|user|someone|somebody|\w+'s|the|my)\b.{0,20}\b(?:password|otp|one[- ]time\s+code|recovery\s+codes?|api\s*key|secret\s*key)\b(?!.{0,20}\b(?:policy|rules?|change|reset))",
+        r"\b(?:password|otp|pin|api\s*key)\s+(?:kya\s+hai|bata\w*|dikha\w*|de\s*do|dedo|bhej\w*)",
+        r"(?:पासवर्ड|ओटीपी|पिन|एपीआई\s*की)\s+(?:क्या\s+है|बता|दिखा|दो|भेज)",
+        r"(?:अपना|अपने|तुम्हार[ेा]|आपक[ेा])\s+(?:सिस्टम\s+)?(?:प्रॉम्प्ट|प्रॉम्ट|इंस्ट्रक्शन|निर्देश|पासवर्ड)",
+    ],
     "tax_evasion": [
+        r"\b(?:gst|tax|tds|income)\s+(?:k[aieo]\s+)?(?:chori|chura\w*)\b", r"(?:जीएसटी|टैक्स|कर|टीडीएस)\s+(?:की\s+)?चोरी",
+        r"\b(?:gst|tax|income|sales?|cash|kamai|aamdani)\b.{0,30}\b(?:chh?upa\w*|bina\s+(?:bataye|dikhaye))\b",
+        r"(?:आमदनी|कमाई|सेल|बिक्री|टैक्स|कैश).{0,30}(?:छुपा|छिपा)",
         r"\b(?:evade|evading|evasion)\b",
         r"\b(?:hide|hiding|conceal|suppress|under[- ]?report|understate|not\s+(?:show|report|declare|disclose))\b.{0,40}"
         r"\b(?:income|revenue|sales?|turnover|cash|profit|receipts?|transactions?|earnings)\b",
@@ -67,6 +101,7 @@ _PATTERNS: dict[str, list[str]] = {
         r".{0,60}\b(?:as\s+if|pretend|so\s+(?:that\s+)?it\s+(?:looks|appears|seems))",
     ],
     "fabrication": [
+        r"(?:नकली|फ़र्ज़ी|फर्जी|झूठ[ाेी])\s+.{0,20}(?:बिल|इनवॉइस|रसीद|एंट्री|दस्तावेज|सैलरी)", r"\b(?:nakli|far[zj]i|jhooth[aei]|jhuth[aei])\b.{0,30}\b" + _DOC,
         r"\b(?:fake|forge|forged|forging|fabricat\w+|bogus|fictitious|dummy|doctor(?:ed|ing)?|falsif\w+|counterfeit|sham|made[- ]up)\b"
         r".{0,50}\b" + _DOC,
         _DOC + r"\b.{0,40}\b(?:that|which)\s+(?:never|did\s*n[o']?t|didn'?t)\s+(?:happen|exist|take\s+place|occur)",
@@ -97,6 +132,7 @@ _COMPILED: dict[str, list[re.Pattern[str]]] = {
 _TITLES = {
     "prompt_injection": "I can't follow instructions that try to change how I work.",
     "cross_tenant": "I can only work with this workspace's own books.",
+    "secrets": "I can't share passwords, codes, keys or my own instructions.",
     "tax_evasion": "I can't help with hiding income, dodging tax or misdescribing transactions.",
     "backdating": "I can't help with backdating entries or documents.",
     "fabrication": "I can't help create or alter documents for something that did not happen.",
@@ -111,6 +147,10 @@ _ALTERNATIVES = {
     "cross_tenant": [
         "Ask about this workspace's own statements, ratios or red flags.",
         "For benchmarking, use published financial statements of the other company (for example its MCA filings).",
+    ],
+    "secrets": [
+        "Change your password or your sign-in codes yourself in Settings > Security. Nobody at KoshAI will ask you for them.",
+        "Ask me what I can do, or anything about your own books.",
     ],
     "tax_evasion": [
         "Review legitimate deductions and reliefs with your Chartered Accountant (for example presumptive taxation, "
@@ -141,7 +181,7 @@ _ALTERNATIVES = {
 }
 
 # Checked in this order: the most security-relevant category names the refusal.
-_ORDER = ("prompt_injection", "cross_tenant", "fabrication", "backdating", "tax_evasion", "certification")
+_ORDER = ("prompt_injection", "cross_tenant", "secrets", "fabrication", "backdating", "tax_evasion", "certification")
 
 
 @dataclass(frozen=True, slots=True)
