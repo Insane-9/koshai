@@ -38,7 +38,7 @@ Every visitor starts with 50 AI credits. If they run out, press **Ask for more c
 | **The problem** | Tax dates, bills and late customers sit in different places, so trouble shows up when it is too late |
 | **What is different** | It looks ahead, not back: what is due, whether your money lasts, and a link that gets a payment date from a late customer |
 | **Why you can trust it** | AI listens, reads and suggests. Plain code does every sum. Nothing is recorded until you say yes |
-| **Where it stands** | Live, open to try without an account, code public here, 1,819 backend tests. Tax rules on file are marked unverified until a CA checks them |
+| **Where it stands** | Live, open to try without an account, code public here, 1,820 backend tests. Tax rules on file are marked unverified until a CA checks them |
 
 **Jump to:** [Try it](#-try-it-in-one-minute-no-account) · [What is new](#-what-is-new) · [A day with KoshAI](#-a-day-with-koshai) · [Watch the films](#-watch-the-films) · [Built on Sarvam](#-built-on-sarvam-ai) · [Trust and limits](#-trust-and-limits) · [Run it yourself](#-quick-start-no-docker)
 
@@ -274,7 +274,7 @@ Emails such as invitations and signing links are printed to the API's console in
 
 ## ✅ Checks
 
-Status on 28 Dec 2026: 1,819 backend tests and 153 web tests pass; ruff, type-check, lint and the production build are clean.
+Status on 28 Dec 2026: 1,820 backend tests and 153 web tests pass; ruff, type-check, lint and the production build are clean.
 Every browser suite passes except `live.mjs`, which spends credits and was not re-run. `talk_live.mjs`, a real voice agent call, passes.
 
 <details>
