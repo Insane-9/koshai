@@ -63,9 +63,10 @@ export function useRecorder(onAutoStop?: (blob: Blob) => void, onNobodySpoke?: (
   /**
    * `handsFree` ends the recording by itself once the speaker goes quiet (the blob arrives via `onAutoStop`).
    * `hold` keeps the microphone open afterwards, so the next `start` misses nothing; `cancel` lets go of it.
+   * `leastMs` is how much sound counts as talking: a knock or a click is shorter, and the recording goes on.
    * Resolves true when recording, false when there is no microphone to use, null when it was cancelled before it began.
    */
-  const start = useCallback(async ({ handsFree = false, hold = false, quietMs = QUIET_AFTER_SPEECH_MS }: { handsFree?: boolean; hold?: boolean; quietMs?: number } = {}): Promise<boolean | null> => {
+  const start = useCallback(async ({ handsFree = false, hold = false, quietMs = QUIET_AFTER_SPEECH_MS, leastMs = 0 }: { handsFree?: boolean; hold?: boolean; quietMs?: number; leastMs?: number } = {}): Promise<boolean | null> => {
     if (recorder.current) return true;
     const mine = (attempt.current += 1);
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
@@ -128,6 +129,8 @@ export function useRecorder(onAutoStop?: (blob: Blob) => void, onNobodySpoke?: (
     const openedAt = performance.now();
     let lastSpeech: number | null = null;
     let peak = 0;
+    let talked = 0; // milliseconds above the room
+    let before = openedAt;
     if (openedAt - (recent.current.at(-1)?.at ?? 0) > 500) recent.current = []; // the microphone was off meanwhile
     const tick = () => {
       analyser.getByteTimeDomainData(buffer);
@@ -141,10 +144,14 @@ export function useRecorder(onAutoStop?: (blob: Blob) => void, onNobodySpoke?: (
         past.push({ at: now, level: smooth });
         while (past.length && now - past[0]!.at > DIP_MS) past.shift();
         const steady = past.length && now - past[0]!.at > DIP_MS * 0.9 ? Math.min(...past.map((p) => p.level)) * ABOVE_STEADY : 0;
-        if (smooth > Math.max(steady, Math.min(LOUDEST_ROOM, Math.max(QUIETEST_SPEECH, room.current * ABOVE_ROOM)))) { lastSpeech = now; peak = Math.max(peak, smooth); }
-        if (lastSpeech !== null && peak < steady) { lastSpeech = null; peak = 0; } // what sounded like the start of talk was only the room
+        if (smooth > Math.max(steady, Math.min(LOUDEST_ROOM, Math.max(QUIETEST_SPEECH, room.current * ABOVE_ROOM)))) { lastSpeech = now; peak = Math.max(peak, smooth); talked += Math.min(100, now - before); }
+        before = now;
+        if (lastSpeech !== null && peak < steady) { lastSpeech = null; peak = 0; talked = 0; } // what sounded like the start of talk was only the room
         if (now - openedAt > SETTLE_MS) room.current = Math.min(smooth, room.current + 0.0001);
-        if (lastSpeech !== null && now - lastSpeech > quietMs) { rec.stop(); return; }
+        if (lastSpeech !== null && now - lastSpeech > quietMs) {
+          if (talked >= leastMs) { rec.stop(); return; }
+          lastSpeech = null; peak = 0; talked = 0;
+        }
         if (lastSpeech === null && now - openedAt > NOBODY_SPOKE_MS) {
           resolveStop.current = () => silent.current?.(); // nothing was said: throw it away, and say so once it has really stopped
           rec.stop();
