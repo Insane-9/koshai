@@ -26,11 +26,11 @@ salary weeks before it is due, and helps you get late customers to pay. In 11 In
 ![Try it now opens a sample coffee business; an expense told to Mira becomes an entry, is confirmed, and is sealed in the ledger](docs/images/flow/demo.webp)
 
 1. Open **[koshai.onrender.com/try](https://koshai.onrender.com/try)** and press **Continue without an account**. A sample coffee business opens. It is yours alone, and its names and amounts are invented.
-2. On Home, press **“Paid 2,500 to Ramesh for petrol, cash”**. Mira writes the entry. Change any field, then say yes.
+2. Press **Mira’s diamond** in the corner, then **Type**, and write “Paid 2,500 to Ramesh for petrol, cash”. Mira writes the entry. Change any field, then say yes.
 3. Press **View entry**. It is in the ledger, sealed to the entry before it.
 4. Ask **“Who is late to pay me?”**, then open **Cash plan** to see the day money runs short and who to ask for it.
 
-Every visitor starts with a few AI credits, enough for many questions. If they run out, press **Ask for more credits**.
+Every visitor starts with 5 AI credits. If they run out, press **Ask for more credits**.
 
 | | |
 |---|---|
@@ -38,7 +38,7 @@ Every visitor starts with a few AI credits, enough for many questions. If they r
 | **The problem** | Tax dates, bills and late customers sit in different places, so trouble shows up when it is too late |
 | **What is different** | It looks ahead, not back: what is due, whether your money lasts, and a link that gets a payment date from a late customer |
 | **Why you can trust it** | AI listens, reads and suggests. Plain code does every sum. Nothing is recorded until you say yes |
-| **Where it stands** | Live, open to try without an account, code public here, 1,821 backend tests. Tax rules on file are marked unverified until a CA checks them |
+| **Where it stands** | Live, open to try without an account, code public here, 1,913 backend tests. Tax rules on file are marked unverified until a CA checks them |
 
 **Jump to:** [Try it](#-try-it-in-one-minute-no-account) · [What is new](#-what-is-new) · [A day with KoshAI](#-a-day-with-koshai) · [Watch the films](#-watch-the-films) · [Built on Sarvam](#-built-on-sarvam-ai) · [Trust and limits](#-trust-and-limits) · [Run it yourself](#-quick-start-no-docker)
 
@@ -49,7 +49,7 @@ Every visitor starts with a few AI credits, enough for many questions. If they r
 | Testers said | What we built |
 |---|---|
 | “Check my business” asks for an account at once. Let me look first | **Try it now**: a full sample business for each visitor, without an account, closed after a day |
-| Show an expense turning into an entry I can edit, then the result in the ledger | One press on Home does exactly that, with the real Mira and the real ledger |
+| Show an expense turning into an entry I can edit, then the result in the ledger | Three examples behind Mira’s diamond do exactly that, with the real Mira and the real ledger |
 | My credits went down just from clicking around | The number at the top was the whole server's balance. **Each person now has their own credits** and can see what used them. Opening pages is free |
 | A new workspace said 11 filings were overdue | Dates from before you joined now say **“Before you joined”**, not “Overdue” |
 
@@ -69,6 +69,9 @@ credits, a person with an account gets an email too.
 - **Safer sign-up:** email codes, passwords found in known leaks refused, authenticator app set up on the phone itself.
 - **Payroll:** final settlements when someone leaves, and one-time pay.
 - **“Hey Mira”** works on phones and in noisy rooms.
+- **A real conversation.** After “Hey Mira” she keeps listening. Talk over her and she stops, in about a quarter of a second in our browser test. Say “I'm done” or press the diamond to end it.
+- **A welcome** after signing in types out what you can say, then folds up to a line at the top.
+- **She says no plainly**, also in Hindi and Hinglish, to questions about other people's accounts, passwords, her own instructions, tax evasion and fake bills.
 - **Report** under every message and error, and an admin page to read them.
 
 </details>
@@ -174,7 +177,7 @@ Her work agent in **Cowork** can use KoshAI too: who is late, what is due, who i
 |---|---|
 | 🎙️ **Saaras v4** | Hears you, in any of the 11 languages |
 | 📝 **Dictate** | Turns “tell your whole day” into clean text, which KoshAI splits into entries |
-| 🔊 **Bulbul v4** | Mira's voice |
+| 🔊 **Bulbul v4 Flash** | Mira's voice, in 11 languages. [What we tested and changed](docs/VOICE.md) |
 | 🧠 **Sarvam 105B** and **105B Conversations** | Understands requests and writes answers; you pick which in the app |
 | ⚡ **Sarvam Prism** | Quick yes-or-no style decisions |
 | 📄 **Sarvam Vision** (Document AI) | Reads bills and receipts |
@@ -185,6 +188,21 @@ Her work agent in **Cowork** can use KoshAI too: who is late, what is due, who i
 | 🌐 **Mayura** | Carries notes between a founder and a customer who speak different languages |
 
 The models listen, read and suggest. Plain code does every sum, and nothing is recorded until you say yes.
+
+### 🔊 We tested Bulbul v4 Flash, and Mira sounds better for it
+
+We had Bulbul speak lines Mira really says, had Saaras write them down again, and counted the mistakes.
+
+| | Before | After |
+|---|---|---|
+| **Voice** | Sarvam's default: a man's voice for adverts | A woman's voice, because Mira is a woman: in 10 languages, as Sarvam has none for Punjabi yet. Two to choose from in English and Hinglish |
+| **Hinglish clips with a wrong word** | 7 of 15 | **0 of 15** |
+| **“use kholkar”** (open it) | read as the English word “use” · [listen](docs/voice/1-before.mp3) | उसे खोलकर · [listen](docs/voice/1-after.mp3) |
+| **Extra cost and waiting** | | none |
+
+- **The mistakes were ours:** we named no voice, and sent Hindi words in English letters. Now KoshAI writes them in Hindi letters before the voice reads them.
+- **Against Bulbul v3:** v4 Flash answered in 0.8 to 0.9 seconds, not 1.4, and costs a third less. But it misreads Hindi in English letters more often than v3.
+- **Small test:** five hard sentences, three times each. All results, limits and what we would ask Sarvam to fix: [docs/VOICE.md](docs/VOICE.md)
 
 ## 🔒 Trust and limits
 
@@ -266,7 +284,7 @@ Sarvam at `KOSHAI_SARVAM_STOP_AT_PERCENT` of it. The same
 panel picks the chat model for the workspace (`koshai/ai/models.py`). It is an estimate from published prices (`koshai/ai/spend.py`), because
 Sarvam has no balance endpoint. After a top-up, open the credit chip, or **Settings > Admin**, and type the balance from Sarvam's billing page; the percentage at which KoshAI stops is changed there too. On a hosted server only the people in `KOSHAI_OPERATOR_EMAILS` can.
 
-**Credits of each person.** `koshai/ai/spend.py` charges every call to whoever made it (a customer's call to whoever sent the link) and refuses the next one at zero. Tables and functions: `db/migrations/0350_people_credits_and_demo.sql`.
+**Credits of each person.** `koshai/ai/spend.py` charges every call to whoever made it (a customer's call to whoever sent the link) and refuses the next one at zero. Tables and functions: `db/migrations/0350_people_credits_and_demo.sql`. A demo visitor starts with 5, and all visitors together can use 50 a day; an admin changes both in the app.
 
 **Sample businesses.** `POST /api/v1/demo` opens one (`koshai/modules/demo`). `KOSHAI_DEMO_READY` keeps some made in advance: five on a public server, none on your computer.
 
@@ -274,7 +292,7 @@ Emails such as invitations and signing links are printed to the API's console in
 
 ## ✅ Checks
 
-Status on 28 Dec 2026: 1,821 backend tests and 153 web tests pass; ruff, type-check, lint and the production build are clean.
+Status on 28 Dec 2026: 1,913 backend tests and 178 web tests pass; ruff, type-check, lint and the production build are clean.
 Every browser suite passes except `live.mjs`, which spends credits and was not re-run. `talk_live.mjs`, a real voice agent call, passes.
 
 <details>
@@ -305,6 +323,9 @@ node e2e/compliance.mjs
 node e2e/features.mjs   --api-log api.log   # tour of every area, incl. a second approver
 node e2e/kosh.mjs                           # the assistant: logging, asking, guardrails, "Hey Mira"
 node e2e/wake.mjs                           # "Hey Mira" after closing her, in a noisy room, after leaving her page
+node e2e/converse.mjs                       # a conversation: cutting her off, her own echo, "I'm done", the round button, a phone's keyboard
+node e2e/again.mjs                          # every way to end a conversation, and after each she answers to her name again
+node e2e/welcome.mjs                        # the welcome after signing in
 node e2e/signin.mjs     --api-log api.log   # emailed code, authenticator on phone and computer, "do it later" (API needs KOSHAI_MAIL_TO_LOG=true)
 node e2e/support.mjs                        # reporting a problem, and the admin page with the Sarvam switch
 node e2e/people.mjs                         # expense claims, one-time pay, and an empty workspace that claims nothing
@@ -395,7 +416,7 @@ the Sarvam balance, the reports, and one switch that stops every Sarvam call for
 Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Engineering rules: [docs/ENGINEERING.md](docs/ENGINEERING.md) ·
 Frontend: [docs/FRONTEND.md](docs/FRONTEND.md) · Security: [docs/SECURITY.md](docs/SECURITY.md) · Plugins: [docs/PLUGINS.md](docs/PLUGINS.md) ·
 Deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) · Payment links: [docs/PAYMENT-TALKS.md](docs/PAYMENT-TALKS.md) ·
-Managed Agents: [docs/MANAGED-AGENTS.md](docs/MANAGED-AGENTS.md) · Cowork: [docs/COWORK.md](docs/COWORK.md)
+Managed Agents: [docs/MANAGED-AGENTS.md](docs/MANAGED-AGENTS.md) · Voice test: [docs/VOICE.md](docs/VOICE.md) · Cowork: [docs/COWORK.md](docs/COWORK.md)
 
 ---
 

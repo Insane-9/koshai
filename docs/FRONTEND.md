@@ -68,6 +68,11 @@ API calls. The studio may call only `/assistant/layout` (and
 **Speak to type.** Put `<DictateButton value onChange maxLength />` (`voice/dictate-button.tsx`) beside any chat-style
 box. It only fills the box; sending stays with the person. It pauses "Hey Mira" while it listens.
 
+**A conversation** (`lib/ear.ts`, `lib/talk-mic.ts`, `kosh-provider.tsx`). One microphone stays open until the conversation ends. `Ear` finds where words begin and end; it learns the room's noise, how
+much of Mira's own voice comes back, and how long this person pauses. Speech over her stops her at once; that clip is first written down and dropped if it is her own words. Only clips with speech leave the
+page. It ends on "I'm done", the round button (`mira-orb.tsx`), closing the window, another tab, or three quiet minutes, and then "Hey Mira" is on again.
+Mira has one button outside the chat, the same `MiraOrb`: its panel holds talk, type, examples and the "Hey Mira" switch. Do not add another one. Her look is `MiraGem` (`mira-gem.tsx`) everywhere; `--heard` is the loudness from `KoshLevelContext`.
+
 Primary action per screen: one `variant="primary"` (ink) button. `variant="accent"` is
 reserved for capture/confirm moments. Destructive: `variant="danger"`, always behind a
 confirmation that names the thing being destroyed.
