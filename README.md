@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://koshai.onrender.com"><img src="https://img.shields.io/badge/Open_KoshAI-c2410c?style=for-the-badge" alt="Open KoshAI"></a>
+  <a href="https://koshai.onrender.com/try"><img src="https://img.shields.io/badge/Try_it_now,_no_account-c2410c?style=for-the-badge" alt="Try it now, no account needed"></a>
   <a href="https://drive.google.com/file/d/1Wi2aoIBTMOWqF9Z-dRfAZhEx3vneaVOm/view?usp=sharing"><img src="https://img.shields.io/badge/▶_Watch_the_ad-9a1720?style=for-the-badge" alt="Watch the ad"></a>
   <a href="https://drive.google.com/file/d/1putigzHM3pw0ABEEkpNVwKiBZ6b5S-aR/view?usp=drive_link"><img src="https://img.shields.io/badge/▶_Take_the_tour-5b34ad?style=for-the-badge" alt="Take the tour"></a>
   <a href="https://koshai.onrender.com/guide"><img src="https://img.shields.io/badge/Read_the_guide-12866a?style=for-the-badge" alt="Read the guide"></a>
@@ -21,7 +21,16 @@
 **No founder should be surprised by a tax bill.** KoshAI keeps your books when you simply say what happened, shows every tax, bill and
 salary weeks before it is due, and helps you get late customers to pay. In 11 Indian languages, built on Sarvam AI.
 
-**Try it now, no account needed:** open **[koshai.onrender.com](https://koshai.onrender.com)** and press “Ask them when they will pay”.
+## 🚪 Try it in one minute, no account
+
+![Try it now opens a sample coffee business; an expense told to Mira becomes an entry, is confirmed, and is sealed in the ledger](docs/images/flow/demo.webp)
+
+1. Open **[koshai.onrender.com/try](https://koshai.onrender.com/try)** and press **Continue without an account**. A sample coffee business opens. It is yours alone, and its names and amounts are invented.
+2. On Home, press **“Paid 2,500 to Ramesh for petrol, cash”**. Mira writes the entry. Change any field, then say yes.
+3. Press **View entry**. It is in the ledger, sealed to the entry before it.
+4. Ask **“Who is late to pay me?”**, then open **Cash plan** to see the day money runs short and who to ask for it.
+
+Every visitor starts with 50 AI credits. If they run out, press **Ask for more credits**.
 
 | | |
 |---|---|
@@ -29,9 +38,40 @@ salary weeks before it is due, and helps you get late customers to pay. In 11 In
 | **The problem** | Tax dates, bills and late customers sit in different places, so trouble shows up when it is too late |
 | **What is different** | It looks ahead, not back: what is due, whether your money lasts, and a link that gets a payment date from a late customer |
 | **Why you can trust it** | AI listens, reads and suggests. Plain code does every sum. Nothing is recorded until you say yes |
-| **Where it stands** | Live, code public here, 1,806 backend tests. Tax rules on file are marked unverified until a CA checks them |
+| **Where it stands** | Live, open to try without an account, code public here, 1,819 backend tests. Tax rules on file are marked unverified until a CA checks them |
 
-**Jump to:** [A day with KoshAI](#-a-day-with-koshai) · [Watch the films](#-watch-the-films) · [Built on Sarvam](#-built-on-sarvam-ai) · [Trust and limits](#-trust-and-limits) · [Run it yourself](#-quick-start-no-docker)
+**Jump to:** [Try it](#-try-it-in-one-minute-no-account) · [What is new](#-what-is-new) · [A day with KoshAI](#-a-day-with-koshai) · [Watch the films](#-watch-the-films) · [Built on Sarvam](#-built-on-sarvam-ai) · [Trust and limits](#-trust-and-limits) · [Run it yourself](#-quick-start-no-docker)
+
+## 🆕 What is new
+
+**28 December 2026: what testers asked for**
+
+| Testers said | What we built |
+|---|---|
+| “Check my business” asks for an account at once. Let me look first | **Try it now**: a full sample business for each visitor, without an account, closed after a day |
+| Show an expense turning into an entry I can edit, then the result in the ledger | One press on Home does exactly that, with the real Mira and the real ledger |
+| My credits went down just from clicking around | The number at the top was the whole server's balance. **Each person now has their own credits** and can see what used them. Opening pages is free |
+| A new workspace said 11 filings were overdue | Dates from before you joined now say **“Before you joined”**, not “Overdue” |
+
+**Credits, start to finish.** A new account gets 10, a demo visitor 50. One credit is about one rupee of Sarvam cost, estimated from Sarvam's prices and taken off
+after each call. At zero, Mira says so and typed entries keep working. **Ask for more** opens a window for the admin in the app and sends them an email. When the admin adds
+credits, a person with an account gets an email too.
+
+<details>
+<summary><b>26 to 28 December: everything else that changed</b></summary>
+
+- **Mira reads the whole chat.** Every message goes to Sarvam with that chat, so “usko 2000 aur diye” and “put it in cash” work. A figure that nobody said is refused.
+- **“What are my obligations?”** is answered from the books. Tax answers give the limit, rate and date on file, with their source.
+- **Look into it:** a Sarvam Managed Agent reads the books with your own permissions, and every amount it reports is checked.
+- **Payment links:** a late customer picks a day, or talks to a Sarvam Voice Agent, or hears the founder's own voice in their language.
+- **Sarvam Cowork** can ask KoshAI who is late, what is due and who holds an approval.
+- **Cash plan** looks 90 days ahead and warns 30 and 10 days before a tax.
+- **Safer sign-up:** email codes, passwords found in known leaks refused, authenticator app set up on the phone itself.
+- **Payroll:** final settlements when someone leaves, and one-time pay.
+- **“Hey Mira”** works on phones and in noisy rooms.
+- **Report** under every message and error, and an admin page to read them.
+
+</details>
 
 ## 🎬 A day with KoshAI
 
@@ -106,7 +146,7 @@ Her work agent in **Cowork** can use KoshAI too: who is late, what is due, who i
 <details>
 <summary><b>What is real in these films</b></summary>
 
-- The app is real and the replies in steps 2, 3, 6 and 7 came from Sarvam. The company, its people and its bills are made up. Waiting time is cut short.
+- The app is real and the replies in the demo at the top and in steps 2, 3, 6 and 7 came from Sarvam. The company, its people and its bills are made up. Waiting time is cut short.
 - Step 5 uses practice logins, not a real Gmail or Razorpay account.
 - In steps 9 and 10 the pages are real, but Sarvam's side was played by our test script, to save credits. Both have also been run with the real Sarvam services.
 - In step 11 the chat window is a drawing. The figures in it came from KoshAI's connector. We tried the connector in Cowork itself on 26 December 2026.
@@ -154,6 +194,7 @@ The models listen, read and suggest. Plain code does every sum, and nothing is r
 | Every amount in an answer is checked against your books, or the answer is not shown | Tax rates and dates on file are marked **unverified** until a CA attests them |
 | Entries are sealed in a chain, so a changed one shows | An agent can still put a true amount next to the wrong name. Open the page before you act |
 | Each workspace is kept apart by the database itself | Reminders show inside the app, not by phone |
+| A demo is separate for each visitor and cannot connect accounts, invite people or export | A demo's records stay in the database after it closes, so type nothing private in it |
 | Agents can read, never approve, post or pay | What you say is sent to Sarvam to be understood, together with that chat |
 
 More: [security and known gaps](docs/SECURITY.md) · [how the agent is kept in check](docs/MANAGED-AGENTS.md)
@@ -220,16 +261,20 @@ offline mode, and typed capture, rule checks and the SQL-grounded copilot all wo
 speech, OCR and generation, put the key in `.env` at the repo root (see `.env.example`); only `scripts/dev.py`
 reads it, never the tests. `scripts/dev.py --no-ai` ignores the key, so testing costs nothing.
 
-**Credits.** With `KOSHAI_SARVAM_CREDIT_INR` set, the header shows roughly what is left and KoshAI stops calling
-Sarvam at `KOSHAI_SARVAM_STOP_AT_PERCENT` of it. After a top-up, raise the credit figure and restart. The same
+**Credits of the whole server.** With `KOSHAI_SARVAM_CREDIT_INR` set, an operator sees roughly what is left in the header and KoshAI stops calling
+Sarvam at `KOSHAI_SARVAM_STOP_AT_PERCENT` of it. The same
 panel picks the chat model for the workspace (`koshai/ai/models.py`). It is an estimate from published prices (`koshai/ai/spend.py`), because
-Sarvam has no balance endpoint. After a top-up, open the credit chip and type the balance from Sarvam's billing page; the percentage at which KoshAI stops is changed there too. On a hosted server, set `KOSHAI_SARVAM_CREDIT_INR` and `KOSHAI_SARVAM_STOP_AT_PERCENT` instead.
+Sarvam has no balance endpoint. After a top-up, open the credit chip, or **Settings > Admin**, and type the balance from Sarvam's billing page; the percentage at which KoshAI stops is changed there too. On a hosted server only the people in `KOSHAI_OPERATOR_EMAILS` can.
+
+**Credits of each person.** `koshai/ai/spend.py` charges every call to whoever made it (a customer's call to whoever sent the link) and refuses the next one at zero. Tables and functions: `db/migrations/0350_people_credits_and_demo.sql`.
+
+**Sample businesses.** `POST /api/v1/demo` opens one (`koshai/modules/demo`). `KOSHAI_DEMO_READY` keeps some made in advance: five on a public server, none on your computer.
 
 Emails such as invitations and signing links are printed to the API's console in development.
 
 ## ✅ Checks
 
-Status on 27 Dec 2026: 1,806 backend tests and 152 web tests pass; ruff, type-check, lint and the production build are clean.
+Status on 28 Dec 2026: 1,819 backend tests and 153 web tests pass; ruff, type-check, lint and the production build are clean.
 Every browser suite passes except `live.mjs`, which spends credits and was not re-run. `talk_live.mjs`, a real voice agent call, passes.
 
 <details>
@@ -274,6 +319,7 @@ node e2e/header.mjs                         # phones: every top-bar button stays
 node e2e/cash.mjs                           # the cash plan
 node e2e/talk.mjs                           # payment links, as founder and as customer
 node e2e/talk_live.mjs --mic customer.wav   # one real call to the voice agent: spends about ₹4
+node e2e/demo.mjs                           # try it without an account, run out of credits, ask, and the owner gives more
 node e2e/credits.mjs                        # credit panel and model selector: needs a key, spends nothing
 node e2e/live.mjs --clip speech.wav         # real Sarvam voice and layout: spends about 40 paise
 node e2e/transitions.mjs                    # every clickable, page, tab and overlay animates
@@ -290,6 +336,8 @@ KOSHAI_WEB_URL=http://localhost:3000 node e2e/responsive_matrix.mjs
 
 | Area | What works | Web |
 |---|---|---|
+| Sample business | Made from code for each visitor: six months of sales, bills, salaries, late customers and taxes, dated from today; closed after a day | `/try` |
+| AI credits | Each person's own balance, what used it, asking for more, giving it, and the emails for both | Top bar, Settings > Admin |
 | Identity | Argon2id passwords, mandatory TOTP, recovery codes, step-up for sensitive actions, sessions list and revoke, scoped API keys | Sign-up, sign-in, settings |
 | Organisation | Entities, departments/cost centres, positions, reporting lines, custom roles, invitations (token kept out of the URL) | `/org`, `/invite/accept` |
 | Approvals | Solo self-approval (marked in the audit trail), maker-checker when a second approver joins, quorum, delegation, escalation | `/approvals` |
@@ -339,8 +387,8 @@ pass through the same rules. That endpoint sees the request and card names, and 
 
 **Report a problem.** Every message, error and reply from Mira has a small **Report** button. It shows what will be sent before you send it.
 
-**Admin page.** The people named in `KOSHAI_OPERATOR_EMAILS` see **Settings > Admin**: the reports, and one switch that stops every Sarvam
-call for everyone. While it is off, whoever tries is told to contact the admin, and typed entries still work. Nobody else can see or open the page.
+**Admin page.** The people named in `KOSHAI_OPERATOR_EMAILS` see **Settings > Admin**: every account and demo visitor with their credits, what new people start with,
+the Sarvam balance, the reports, and one switch that stops every Sarvam call for everyone. When someone asks for credits, a window opens as soon as an admin is in the app. While it is off, whoever tries is told to contact the admin, and typed entries still work. Nobody else can see or open the page.
 
 </details>
 

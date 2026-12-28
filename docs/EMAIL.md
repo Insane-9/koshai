@@ -7,8 +7,9 @@ The emails go out through the **Gmail API**, from a Gmail account you choose. Th
 servers such as Render's, which block the ports ordinary mail (SMTP) uses. It costs nothing.
 Google limits how many emails a personal Gmail account may send in a day.
 
-Only these two kinds of email go this way. Invitations, reminders and signing links do not, so a
-stranger can never make your Gmail write to people of their choice.
+Two more go this way: a mail to the operators (`KOSHAI_OPERATOR_EMAILS`) when someone asks for AI credits, and a mail
+to that person when credits are added. Invitations, reminders and signing links do not, so a stranger can never make
+your Gmail write to people of their choice.
 
 ## Set up (once)
 

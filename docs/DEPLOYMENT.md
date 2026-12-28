@@ -32,6 +32,15 @@ if it is lost, they are lost.
 
 Render has no region in India; Singapore is the nearest.
 
+### Sample businesses and credits
+
+"Try it now" opens a sample business without an account. Making one takes hundreds of database steps, so a public
+server keeps five ready (`KOSHAI_DEMO_READY`, 0 to 10). Each takes about 0.3 MB; it is closed after a day, not deleted.
+One address can open 10 an hour, and everyone together 150 a day.
+
+Set `KOSHAI_OPERATOR_EMAILS` to your own sign-in, or nobody can give credits. New accounts start with 10 credits and
+demo visitors with 50, and all demo visitors together may use 150 a day. Change all three in **Settings > Admin**.
+
 ---
 
 ## Option B: Production Docker Compose

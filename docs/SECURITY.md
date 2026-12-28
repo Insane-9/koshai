@@ -232,3 +232,8 @@ These are stated plainly so nobody assumes more than exists.
 19. **Problem reports are read by whoever runs the server.** The form shows the message and lets the person leave out what they said.
     The report also holds their name, workspace, page address without its query, time and browser. Server faults are saved by
     themselves with the address pattern and kind of error only. Nobody else can read them: `KOSHAI_OPERATOR_EMAILS` decides.
+20. **Anyone can open a sample business without signing in.** Each visitor gets a workspace of their own under the same row-level
+    security. A demo cannot connect accounts, invite people, make keys, export or run plugins, takes files up to 3 MB, is never an
+    operator, and is limited per address, per day and in AI credits. It is closed after a day; its rows stay in the database.
+21. **AI credits are an estimate** from Sarvam's published prices, taken after each call, so the last call can go slightly over.
+    Operators see each person's name, email, workspace name and credit use, never their books.
