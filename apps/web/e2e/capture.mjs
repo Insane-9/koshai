@@ -8,6 +8,7 @@
  * and finds the entry in the journal. Then an instruction-like sentence must be refused.
  */
 import { chromium } from "playwright-core";
+import { openMira } from "./open-mira.mjs";
 import { mkdirSync } from "node:fs";
 import { totp } from "./totp.mjs";
 
@@ -29,7 +30,7 @@ async function shot(name) {
   console.log(`  ✓ ${name}`);
 }
 async function capture(text) {
-  await page.getByRole("button", { name: "Ask Mira" }).first().click();
+  await openMira(page);
   const box = page.getByLabel("Message Mira");
   await box.fill(text);
   await box.press("Enter");

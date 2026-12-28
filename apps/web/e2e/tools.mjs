@@ -17,7 +17,7 @@ page.setDefaultTimeout(15000);
 const shot = async (name) => { if (at > 0) await page.screenshot({ path: `${process.argv[at + 1]}/tools-${name}.png` }); console.log(`  ✓ ${name}`); };
 const bubbles = page.locator("[role=log] li:has(> div)");
 const last = (pattern) => bubbles.last().getByText(pattern).first().waitFor();
-const tell = async (text) => { await page.getByLabel("Message Mira").fill(text); await page.getByLabel("Message Mira").press("Enter"); await bubbles.filter({ hasText: text }).last().waitFor(); };
+const tell = async (text) => { await page.getByLabel("Message Mira").fill(text); await page.locator("button[aria-label=Send]:enabled").waitFor(); /* she is still answering until then */ await page.getByLabel("Message Mira").press("Enter"); await bubbles.filter({ hasText: text }).last().waitFor(); };
 let failed = "";
 try {
   await signUp(page, BASE, "tools");

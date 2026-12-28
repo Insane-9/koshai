@@ -6,6 +6,7 @@
  * With reduced motion, nothing may take noticeable time.
  */
 import { chromium } from "playwright-core";
+import { openMira } from "./open-mira.mjs";
 import { signUp } from "./signup.mjs";
 
 const BASE = process.env.KOSHAI_WEB_URL ?? "http://localhost:3000";
@@ -87,8 +88,8 @@ try {
   await overlay("user menu", () => page.locator("header [aria-haspopup=menu]").last().click(), escape, /^pop:open/, /^pop-out:closed/);
   await overlay("notifications", () => page.getByRole("button", { name: /notification/i }).first().click(), escape, /^pop:open/, /^pop-out:closed/);
   await overlay("command palette", () => page.keyboard.press("Control+k"), escape, /^pop:open/, /^pop-out:closed/);
-  await overlay("shortcuts dialog", () => page.getByRole("button", { name: "Keyboard shortcuts" }).click(), escape, /^pop:open/, /^pop-out:closed/);
-  await overlay("Mira", () => page.getByRole("button", { name: "Ask Mira" }).click(), escape, /^dock-in:open/, /^dock-out:closed/);
+  await overlay("shortcuts dialog", () => page.keyboard.press("Shift+/"), escape, /^pop:open/, /^pop-out:closed/);
+  await overlay("Mira", () => openMira(page), escape, /^dock-in:open/, /^dock-out:closed/);
   await page.goto(`${BASE}/home`);
   await page.waitForLoadState("networkidle");
   await overlay("dashboard studio (removed at once)", () => page.getByRole("button", { name: /^Customise/ }).click(), escape, /^dock-in:open/, /^dock-out:closed/);

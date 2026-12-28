@@ -3,6 +3,7 @@
  * It SPENDS CREDITS (well under one rupee), so it is not part of the normal suites. Start the API with a key in .env.
  */
 import { chromium } from "playwright-core";
+import { openMira } from "./open-mira.mjs";
 import { signUp } from "./signup.mjs";
 
 const BASE = process.env.KOSHAI_WEB_URL ?? "http://localhost:3000";
@@ -23,7 +24,7 @@ const shot = async (name) => { await page.waitForTimeout(600); if (SHOTS) await 
 try {
   await signUp(page, BASE, "live");
   await page.getByText(/^Sarvam ₹/).waitFor();
-  await page.getByRole("button", { name: "Ask Mira" }).click();
+  await openMira(page);
   const spoken = page.waitForResponse((r) => r.url().endsWith("/assistant/turn/voice"));
   const audio = page.waitForResponse((r) => r.url().endsWith("/assistant/speak"), { timeout: 45000 });
   await page.getByRole("dialog").getByRole("button", { name: /talk|speak|mic|record/i }).first().click();

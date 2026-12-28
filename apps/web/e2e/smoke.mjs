@@ -8,6 +8,7 @@
  * sign-out, and sign-in with password + TOTP. Fails loudly on any console error or CSP violation.
  */
 import { chromium } from "playwright-core";
+import { openMira } from "./open-mira.mjs";
 import { mkdirSync } from "node:fs";
 import { totp } from "./totp.mjs";
 
@@ -100,7 +101,7 @@ try {
   await shot("ledger-verified");
 
   console.log("kosh window");
-  await page.getByRole("button", { name: "Ask Mira" }).first().click();
+  await openMira(page);
   await page.getByLabel("Message Mira").waitFor();
   await shot("kosh-window");
   await page.keyboard.press("Escape");

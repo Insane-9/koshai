@@ -142,8 +142,9 @@ try {
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${BASE}/cash-plan`);
-  await page.getByRole("button", { name: "Theme", exact: true }).click();
+  await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("menuitemradio", { name: "Dark" }).click();
+  await page.keyboard.press("Escape");
   await page.waitForFunction(() => document.documentElement.classList.contains("dark"));
   await page.getByText(/You have enough until/).waitFor();
   await shot(page, "08-dark");

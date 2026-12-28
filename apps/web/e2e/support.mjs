@@ -4,6 +4,7 @@
  *   node e2e/support.mjs [--shots <dir>]
  */
 import { chromium } from "playwright-core";
+import { openMira } from "./open-mira.mjs";
 import { mkdirSync } from "node:fs";
 import { fakeVoice } from "./fake-voice.mjs";
 import { totp } from "./totp.mjs";
@@ -55,7 +56,7 @@ try {
   await page.waitForURL("**/home**");
 
   console.log("a reply from Mira can be reported from inside her window");
-  await page.getByRole("button", { name: "Ask Mira" }).click();
+  await openMira(page);
   await page.getByLabel("Message Mira").fill("paid 700 for lunch");
   await page.getByLabel("Message Mira").press("Enter");
   await page.getByRole("button", { name: "Report this reply" }).first().click();
@@ -93,7 +94,7 @@ try {
   const toastReport = page.locator("[data-sonner-toast]").filter({ hasText: "Sarvam is off for everyone" });
   await toastReport.getByRole("button", { name: "Report" }).waitFor(); // every short message can be reported
   await shot("switched-off");
-  await page.getByRole("button", { name: "Ask Mira" }).click();
+  await openMira(page);
   await page.getByRole("status").filter({ hasText: "Please contact the admin." }).waitFor();
   await page.getByRole("button", { name: "Speak", exact: true }).click();
   await page.locator("[data-sonner-toast]").filter({ hasText: "switched off in the admin settings" }).waitFor();

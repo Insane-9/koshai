@@ -10,13 +10,21 @@ const page = await context.newPage();
 page.setDefaultTimeout(20000);
 const dark = () => page.evaluate(() => document.documentElement.classList.contains("dark"));
 const choose = async (name) => {
-  await page.getByRole("button", { name: "Theme", exact: true }).click();
-  await page.getByRole("menuitemradio", { name }).click();
+  const inside = page.getByRole("button", { name: "Account menu" }); // in the app the theme is in the account menu
+  await page.getByRole("button", { name: "Theme", exact: true }).or(page.getByRole("button", { name: "Account menu" })).waitFor();
+  if (await inside.isVisible()) {
+    await inside.click();
+    await page.getByRole("menuitemradio", { name }).click();
+    await page.keyboard.press("Escape");
+  } else {
+    await page.getByRole("button", { name: "Theme", exact: true }).click();
+    await page.getByRole("menuitemradio", { name }).click();
+  }
   await page.waitForFunction((want) => document.documentElement.classList.contains("dark") === want, name === "Dark");
 };
 const check = async (path) => {
   await page.goto(BASE + path);
-  await page.getByRole("button", { name: "Theme", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Theme", exact: true }).or(page.getByRole("button", { name: "Account menu" })).waitFor();
   const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   if (extra > 0) throw new Error(`${path} is ${extra}px too wide on a phone`);
   if (!(await dark())) throw new Error(`${path} forgot the dark theme`);

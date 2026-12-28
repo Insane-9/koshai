@@ -150,7 +150,8 @@ try {
   await page.getByText("Go to page (press G then key)").waitFor({ timeout: 5000 });
   await page.keyboard.press("Escape");
 
-  await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("menuitem", { name: /^Keyboard shortcuts/ }).click();
   await page.getByText("Go to page (press G then key)").waitFor({ timeout: 5000 });
   await page.keyboard.press("Escape");
 
@@ -202,6 +203,7 @@ try {
   await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Talk to Mira" }).click();
+  await page.getByRole("button", { name: "Type", exact: true }).click();
   await page.getByLabel("Message Mira").waitFor();
   await checkLayout("/home#capture-dock", "mobile");
   await page.keyboard.press("Escape");

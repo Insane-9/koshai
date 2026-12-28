@@ -69,6 +69,7 @@ try {
   console.log("hey mira on a phone");
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "en-IN", timezoneId: "Asia/Kolkata", permissions: ["microphone"] });
   await ctx.addInitScript(() => {
+    window.localStorage.setItem("koshai.welcome-hidden", "1"); // it says the same notice itself; e2e/welcome.mjs
     window.__asked = 0;
     const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = (c) => { window.__asked += 1; return real(c); };
@@ -87,7 +88,7 @@ try {
   await page.goto(`${BASE}/home`); // opened afresh, nothing touched yet
   await page.waitForFunction(() => window.__asked === 1, null, { timeout: 8000 });
   check(true, "the microphone is asked for as soon as the app opens");
-  await page.getByText("Say “Hey Mira” to talk to KoshAI").waitFor();
+  await page.getByText(/short clips of talk near this device go to Sarvam/).waitFor(); // her panel opens itself once to say so
   await shot(page, "mira-asks");
   const until = async (done, ms) => { for (let t = 0; t < ms && !done(); t += 200) await page.waitForTimeout(200); return done(); };
   check(await until(() => clips >= 2, 20000), `a soft voice is heard without touching the screen (${clips} clips)`);

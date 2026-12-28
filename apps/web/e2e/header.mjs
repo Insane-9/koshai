@@ -11,11 +11,12 @@ const SHOTS = at > 0 ? process.argv[at + 1] : null;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const ROUTES = ["/home", "/cash-plan", "/capture", "/approvals", "/reminders", "/ledger", "/ledger/accounts", "/reports", "/ledger/close", "/payables", "/receivables", "/cards", "/payroll", "/people", "/contracts", "/copilot", "/compliance", "/org", "/audit", "/trust", "/integrations", "/workflows", "/settings"];
 const [part, parts] = (process.env.PART ?? "1/1").split("/").map(Number); // PART=1/2 and PART=2/2 can run side by side
-const NEEDED = ["Open navigation", "Sarvam credits", "Search", "Theme", "Notifications", "Account menu"];
+const NEEDED = ["Open navigation", "Sarvam credits", "Search", "Notifications", "Account menu"];
 const problems = [];
 
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: "block", locale: "en-IN", timezoneId: "Asia/Kolkata" });
+await ctx.addInitScript(() => window.localStorage.setItem("koshai.welcome-hidden", "1")); // it has its own suite
 const page = await ctx.newPage();
 page.setDefaultTimeout(15000);
 page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
@@ -78,7 +79,7 @@ try {
     await page.waitForTimeout(100);
     await check(`${route} after the keyboard closes`);
   }
-  await page.getByRole("button", { name: "Theme" }).click();
+  await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("menuitemradio", { name: "Dark" }).click();
   if (!(await page.evaluate(() => document.documentElement.classList.contains("dark") || document.documentElement.dataset.theme === "dark"))) problems.push("the theme button did not turn dark mode on");
 } catch (err) { problems.push(err.message); }

@@ -8,6 +8,7 @@
  * and the Sarvam voice path (audio in, audio out) with the two voice endpoints stubbed.
  */
 import { chromium } from "playwright-core";
+import { openMira } from "./open-mira.mjs";
 import { mkdirSync } from "node:fs";
 import { fakeVoice } from "./fake-voice.mjs";
 import { totp } from "./totp.mjs";
@@ -63,7 +64,7 @@ try {
   await page.waitForURL("**/home**");
 
   console.log("dedh lakh de do: one question at a time");
-  await page.getByRole("button", { name: "Ask Mira" }).click();
+  await openMira(page);
   await page.getByText("How may I help you?").waitFor();
   await shot("empty");
   await tell("dedh lakh de do");
@@ -104,7 +105,7 @@ try {
   await expect(/₹|rupee|Cash/i, "real questions still work after a flag");
 
   console.log("opening Mira starts fresh; past conversations are kept, found, carried on and deleted");
-  const asked = page.getByRole("button", { name: "Ask Mira" });
+  const asked = { click: () => openMira(page) };
   const empty = page.getByText("How may I help you?");
   const past = page.getByRole("region", { name: "Past conversations" });
   await page.keyboard.press("Escape");
@@ -140,9 +141,12 @@ try {
 
   console.log("hey mira");
   await page.goto(`${BASE}/home`);
-  await page.getByRole("button", { name: "Ask Mira" }).click();
+  await openMira(page);
   await page.getByRole("button", { name: "Voice settings" }).click();
   if (!await page.getByRole("switch", { name: "Listen for Hey Mira" }).isChecked()) problems.push("Hey Mira should be on from the start");
+  const speaker = page.getByLabel("Mira’s voice");
+  if (await speaker.inputValue() !== "simran") problems.push("Mira should have a woman's voice from the start");
+  await speaker.selectOption("aparna");    // checked below, where she speaks
   await shot("voice-settings");
   await page.keyboard.press("Escape");
   await page.getByLabel("Message Mira").waitFor({ state: "detached" });
@@ -197,12 +201,19 @@ try {
   if (await bubbles.count() <= before) problems.push("her name started a new conversation instead of carrying on");
   await page.keyboard.press("Escape");
 
+  console.log("asking her to exit closes the window");
+  await openMira(page);
+  await page.getByLabel("Message Mira").fill("हाँ अभी exit कर दो, बंद करो इसे।");
+  await page.getByLabel("Message Mira").press("Enter");
+  await page.getByLabel("Message Mira").waitFor({ state: "hidden", timeout: 8000 }).catch(() => problems.push("she stayed open after being asked to exit"));
+  await page.getByText(/band kar rahi hoon/).first().waitFor({ timeout: 5000 });
+
   console.log("sarvam voice path (stubbed endpoints)");
   const wav = () => { const n = 1600; const b = Buffer.alloc(44 + n * 2); b.write("RIFF", 0); b.writeUInt32LE(36 + n * 2, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(16000, 24); b.writeUInt32LE(32000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(n * 2, 40); return b.toString("base64"); };
   let voiceTurns = 0;
   let speaks = 0;
   await page.route("**/assistant/turn/voice", (route) => { voiceTurns += 1; return route.fulfill({ json: { session_id: "00000000-0000-4000-8000-000000000001", kind: "answer", reply: "Your cash is fine.", transcript: "how is my cash", speech: { text: "x", language: "en-IN" }, options: [], quick_replies: [], draft: null, progress: [], answer: null, expects_reply: false, flagged: false } }); });
-  await page.route("**/assistant/speak", (route) => { speaks += 1; return route.fulfill({ json: { text: "x", language: "en-IN", audio_base64: wav(), mime: "audio/wav" } }); });
+  await page.route("**/assistant/speak", (route) => { speaks += 1; if (route.request().postDataJSON().voice !== "aparna") problems.push("the chosen voice is not the one asked for"); return route.fulfill({ json: { text: "x", language: "en-IN", audio_base64: wav(), mime: "audio/wav" } }); });
   await page.evaluate(() => { window.localStorage.setItem("koshai.kosh.wake", "0"); const play = HTMLMediaElement.prototype.play; window.__played = []; HTMLMediaElement.prototype.play = function () { window.__played.push(this.src.slice(0, 5)); this.addEventListener("ended", () => window.__played.push("ended")); return play.call(this); }; });
   await page.reload();
   await page.getByRole("heading", { level: 1 }).waitFor();

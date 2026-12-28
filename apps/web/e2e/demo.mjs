@@ -2,6 +2,7 @@
 import { chromium } from "playwright-core";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { openMira } from "./open-mira.mjs";
 import { signUp } from "./signup.mjs";
 
 const BASE = process.env.KOSHAI_WEB_URL ?? "http://localhost:3000";
@@ -46,8 +47,11 @@ try {
   await shot(guest, "home");
 
   console.log("an expense becomes an entry");
-  await guest.getByRole("button", { name: "Paid 2,500 to Ramesh for petrol, cash" }).click();
+  check(await guest.getByRole("button", { name: "Ask Mira" }).count() === 0 && await guest.getByText("Say what happened").count() === 0, "one button for Mira");
+  await openMira(guest);
   const box = guest.getByLabel("Message Mira");
+  await box.fill("Paid 2,500 to Ramesh for petrol, cash");
+  await box.press("Enter");
   await guest.getByRole("button", { name: /^(Yes|Post|Log|Confirm|Save)/ }).first().waitFor();
   await shot(guest, "draft");
   await guest.waitForFunction(() => !document.querySelector("[aria-label='Message Mira']")?.disabled);
@@ -71,7 +75,7 @@ try {
   console.log("out of credits");
   await withSarvam(guest);
   await guest.reload();
-  await guest.getByRole("button", { name: "AI credits: 50 left" }).waitFor();
+  await guest.getByRole("button", { name: "AI credits: 5 left" }).waitFor();
   const owner = await person(1280, 860);
   await signUp(owner, BASE, "owner");
   await owner.goto(`${BASE}/settings?tab=admin`);
@@ -118,7 +122,7 @@ try {
     await phone.getByRole("button", { name: "Continue without an account" }).waitFor();
     check(await fits(phone), `/try at ${width}: nothing sticks out sideways`);
     await phone.getByRole("button", { name: "Continue without an account" }).click();
-    await phone.getByText("Start here: tell Mira something").waitFor();
+    await phone.getByRole("button", { name: "Talk to Mira" }).waitFor();
     await phone.waitForTimeout(700);
     check(await fits(phone), `the demo at ${width}: nothing sticks out sideways`);
     const menu = await phone.getByRole("button", { name: "Account menu" }).boundingBox();

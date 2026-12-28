@@ -8,6 +8,7 @@
  * scripted (see fake-voice.mjs).
  */
 import { chromium } from "playwright-core";
+import { openMira } from "./open-mira.mjs";
 import { mkdirSync } from "node:fs";
 import { fakeVoice } from "./fake-voice.mjs";
 import { signUp } from "./signup.mjs";
@@ -59,7 +60,7 @@ try {
   await signUp(page, BASE, "reminders");
 
   console.log("a laptop, with some answers left for later");
-  await page.getByRole("button", { name: "Ask Mira" }).click();
+  await openMira(page);
   await tell("log a 1 lakh laptop from HDFC card");
   await page.getByRole("group", { name: "Options" }).getByRole("button", { name: /Fixed Assets/ }).waitFor();
   await shot("fixed-assets-offered");
