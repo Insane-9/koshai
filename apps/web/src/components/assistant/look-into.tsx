@@ -30,6 +30,7 @@ const PAGES: Record<string, { href: string; label: string }> = {
 };
 const WHY: Record<string, string> = {
   switched_off: "Sarvam calls have been switched off in the admin settings. Please contact the admin.",
+  no_credits: "You ran out of AI credits. Ask the admin for more, then ask this again.",
   figures_did_not_match: "The answer had amounts or dates that are not in your books, so it is not shown. Please ask again.",
   nothing_read: "Nothing in your books could be read for this. Try asking about money, bills, approvals or month end.",
   stopped: "This was interrupted. Please ask again.",

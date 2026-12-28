@@ -13,6 +13,7 @@ import { useSession } from "@/lib/session";
 import { speakAloud, stopSpeaking } from "@/lib/speech";
 import { useMicTaken } from "@/lib/microphone";
 import { useStored } from "@/lib/use-stored";
+import { MY_CREDITS, NO_CREDITS, useMyCredits } from "@/lib/credits";
 import { chatText, openReport, SWITCHED_OFF } from "@/lib/report";
 import { KoshContext, type KoshController, type Message } from "./kosh-context";
 import { KoshWindow } from "./kosh-window";
@@ -38,8 +39,9 @@ export function KoshProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const allowed = can("capture.create") || can("copilot.ask");
   const canLog = can("capture.create");
+  const { out: noCredits } = useMyCredits();
   const switchedOff = session?.ai_off ?? false;
-  const sarvamVoice = session?.ai_provider !== "offline" && !switchedOff;
+  const sarvamVoice = session?.ai_provider !== "offline" && !switchedOff && !noCredits;
 
   const [isOpen, setOpen] = useState(false);
   const [inline, setInline] = useState(false);
@@ -62,7 +64,7 @@ export function KoshProvider({ children }: { children: ReactNode }) {
   const checkFirst = checkPref === "1";
   const micTaken = useMicTaken();
   const voiceReplies = voicePref === "1";
-  const wakeEnabled = wakePref === "1";
+  const wakeEnabled = wakePref === "1" && !session?.is_demo; // someone only looking around is not asked for the microphone at the door
 
   const sessionId = useRef<string | null>(null);
   const [shownSession, setShownSession] = useState<string | null>(null);
@@ -131,8 +133,9 @@ export function KoshProvider({ children }: { children: ReactNode }) {
     } finally {
       busy.current = false;
       setPhase("idle");
+      void queryClient.invalidateQueries({ queryKey: MY_CREDITS });
     }
-  }, [hush, receive, say]);
+  }, [hush, receive, say, queryClient]);
 
   const send = useCallback((raw: string, choice?: string, said: Said = "typed", shown?: string) => {
     const text = raw.trim();
@@ -199,12 +202,16 @@ export function KoshProvider({ children }: { children: ReactNode }) {
       toast.error(SWITCHED_OFF);
       return;
     }
+    if (noCredits) {
+      toast.error(NO_CREDITS);
+      return;
+    }
     if (!sarvamVoice) {
       toast.message("Voice needs a Sarvam API key", { description: "Type instead. Everything else works the same." });
       return;
     }
     if (await recorder.start({ handsFree })) setPhase("recording");
-  }, [hush, sarvamVoice, switchedOff, recorder]);
+  }, [hush, sarvamVoice, switchedOff, noCredits, recorder]);
   useEffect(() => { listenRef.current = listen; cancelRef.current = recorder.cancel; });
 
   const finishListening = useCallback(async () => {

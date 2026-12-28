@@ -25,6 +25,9 @@ import { ReminderAlert } from "@/components/reminders/reminder-alert";
 import { CommandPalette } from "./command-palette";
 import { IdleLock } from "./idle-lock";
 import { activeHref, SECONDARY, visibleNav, type NavGroup, type NavItem } from "./nav";
+import { CreditRequests } from "./credit-requests";
+import { DemoBanner } from "./demo";
+import { MyCreditsChip } from "./my-credits";
 import { SarvamCredits } from "./sarvam-credits";
 import { SHORTCUT_CHORDS, ShortcutsDialog } from "./shortcuts-dialog";
 
@@ -168,8 +171,7 @@ function WorkspaceSwitcher() {
             {w.id === session?.workspace?.id && <Check className="h-4 w-4 text-accent" />}
           </MenuItem>
         ))}
-        <MenuSeparator />
-        <MenuItem onSelect={() => router.push("/onboarding?new=1")}><Plus className="h-4 w-4" /> New workspace</MenuItem>
+        {!session?.is_demo && <><MenuSeparator /><MenuItem onSelect={() => router.push("/onboarding?new=1")}><Plus className="h-4 w-4" /> New workspace</MenuItem></>}
       </MenuContent>
     </Menu>
   );
@@ -238,7 +240,7 @@ function UserMenu({ onOpenShortcuts }: { onOpenShortcuts: () => void }) {
       <MenuContent className="w-64">
         <div className="px-2.5 py-2">
           <div className="truncate text-sm font-semibold text-ink">{session.user.full_name}</div>
-          <div className="truncate text-xs text-ink-3">{session.user.email}</div>
+          <div className="truncate text-xs text-ink-3">{session.is_demo ? "Sample business, no account" : session.user.email}</div>
           {session.role && <Badge className="mt-2">{titleCase(session.role)}</Badge>}
         </div>
         <MenuSeparator />
@@ -378,6 +380,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
             {!online && <Badge tone="warn" className="mr-1"><WifiOff className="h-3 w-3" /> <span className="max-sm:sr-only">Offline</span></Badge>}
             <SarvamCredits />
+            <MyCreditsChip />
             {session?.ai_provider === "offline" && (
               <Tooltip content="No Sarvam API key is configured. Typed capture and rule-based parsing work; speech, OCR and generated explanations are off.">
                 <span><Badge tone="neutral" className="mr-1 hidden md:inline-flex">AI offline</Badge></span>
@@ -408,6 +411,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
+        <DemoBanner />
         <VerifyEmailBanner />
         {frozen && (
           <div role="alert" className="flex items-center gap-2 border-b border-neg/30 bg-neg-soft px-4 py-2 text-[13px] text-neg">
@@ -424,6 +428,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       <ReminderAlert />
       <SecondLockReminder />
+      <CreditRequests />
       <IdleLock />
     </div>
   );

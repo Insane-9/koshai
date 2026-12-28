@@ -8,6 +8,7 @@ import { LookInto } from "@/components/assistant/look-into";
 import { CashPlanCard } from "@/components/commerce/cash-plan";
 import { Dashboard } from "@/components/dashboard/dashboard";
 import type { DashboardWidget } from "@/components/dashboard/grid";
+import { DemoTries } from "@/components/shell/demo";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader, Skeleton } from "@/components/ui/card";
 import { BarList, TrendChart } from "@/components/ui/charts";
@@ -262,5 +263,5 @@ export default function HomePage() {
     ) },
   ];
 
-  return <Page wide><Dashboard id="home" name="Home" widgets={widgets} /></Page>;
+  return <Page wide><DemoTries /><Dashboard id="home" name="Home" widgets={widgets} /></Page>;
 }

@@ -21,8 +21,10 @@ export interface SessionData {
   ai_provider: "sarvam" | "offline" | string;
   /** Sarvam is switched off for everyone on this server. */
   ai_off: boolean;
-  /** Runs this server, so may switch Sarvam off and read problem reports. */
+  /** Runs this server, so may switch Sarvam off, give credits and read problem reports. */
   is_operator: boolean;
+  /** A visitor in a sample business, without an account. */
+  is_demo: boolean;
 }
 
 interface SessionContextValue {
@@ -62,13 +64,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     onUnauthenticated(() => {
+      const demo = queryClient.getQueryData<SessionData | null>(SESSION_KEY)?.is_demo;
       setCsrfToken(null);
-      queryClient.setQueryData(SESSION_KEY, null);
+      if (!demo) queryClient.setQueryData(SESSION_KEY, null); // a demo goes to its own page below, not to sign-in
       const here = window.location.pathname + window.location.search;
-      const isPublic = /^\/(login|signup|forgot-password|reset-password|sign(?:[/?]|$)|invite\/|offline)/.test(here);
+      const isPublic = /^\/(login|signup|try|forgot-password|reset-password|sign(?:[/?]|$)|invite\/|offline)/.test(here);
       // A full page load on purpose: it discards every in-memory trace of the ended session.
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      if (!isPublic) window.location.assign(`/login?next=${encodeURIComponent(here)}`);
+      if (!isPublic) window.location.assign(demo ? "/try?over=1" : `/login?next=${encodeURIComponent(here)}`);
     });
     return () => onUnauthenticated(null);
   }, [queryClient]);
@@ -81,14 +83,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(
     async (everywhere = false) => {
+      const demo = queryClient.getQueryData<SessionData | null>(SESSION_KEY)?.is_demo;
       try {
         await keepLayouts(() => api.post(everywhere ? "/auth/logout-all" : "/auth/logout", undefined, { quiet401: true }));
       } finally {
         setCsrfToken(null);
-        queryClient.setQueryData(SESSION_KEY, null);
+        if (!demo) queryClient.setQueryData(SESSION_KEY, null);
         queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "session" });
         // A hard replace drops every in-memory trace of the previous user and prevents Back returning to an authenticated page.
-        window.location.replace("/login");
+        window.location.replace(demo ? "/" : "/login");
       }
     },
     [queryClient],

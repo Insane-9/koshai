@@ -127,7 +127,7 @@ export default function SignupPage() {
         </Button>
       </form>
       <p className="mt-5 text-[13px] text-ink-3">
-        Already have an account? <Link href="/login" className="font-medium text-accent hover:underline">Sign in</Link>
+        Already have an account? <Link href="/login" className="font-medium text-accent hover:underline">Sign in</Link>. Just looking? <Link href="/try" className="font-medium text-accent hover:underline">Try it without an account</Link>.
       </p>
     </>
   );

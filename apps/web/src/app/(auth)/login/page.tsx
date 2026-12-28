@@ -154,6 +154,7 @@ function LoginFlow() {
         <Link href="/forgot-password" className="text-ink-3 hover:text-ink">Forgot password?</Link>
         <Link href="/signup" className="font-medium text-accent hover:underline">Create an account</Link>
       </div>
+      <p className="mt-4 text-[13px] text-ink-3">Just looking? <Link href="/try" className="font-medium text-accent hover:underline">Try it without an account</Link></p>
       <p className="mt-8 flex items-center gap-2 text-xs text-ink-3"><LockKeyhole className="h-3.5 w-3.5" /> Next: the code from your authenticator app, if you have set it up.</p>
     </>
   );

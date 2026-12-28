@@ -99,7 +99,7 @@ async function signedIn(): Promise<boolean> {
     const res = await fetch(new URL("/api/v1/auth/session", getBackendUrl()), {
       headers: { cookie: `${cookie.name}=${cookie.value}` }, cache: "no-store", signal: AbortSignal.timeout(2000),
     });
-    return res.ok;
+    return res.ok && !((await res.json()) as { is_demo?: boolean }).is_demo; // a visitor in the demo may still read this page
   } catch {
     return false;
   }
@@ -130,7 +130,7 @@ export default async function Landing() {
               <h1 className="display text-balance text-[50px] leading-[0.98] sm:text-[70px] lg:text-[76px]"><span className="sm:whitespace-nowrap"><span className="whitespace-nowrap">₹10 lakh tax</span><br /><span className="whitespace-nowrap">due in 10 days.</span><br />Did you know?</span></h1>
               <p className="mt-6 max-w-[40ch] text-[18px] leading-relaxed text-[#fbdcd2]">KoshAI shows every tax, bill and salary weeks before it is due, and helps you get late customers to pay in time. You just talk to it.</p>
               <div className="mt-8 flex flex-wrap gap-3">
-                <Link href="/signup" className={`${LINK} h-12 bg-[#fff6ec] px-6 text-[15px] text-[#7c1018] hover:bg-white`}>Check my business</Link>
+                <Link href="/try" className={`${LINK} h-12 bg-[#fff6ec] px-6 text-[15px] text-[#7c1018] hover:bg-white`}>Try it now</Link>
                 <a href="#how" className={`${LINK} h-12 border border-[#d98a84] px-6 text-[15px] text-[#fff6ec] hover:bg-white/10`}>How it works</a>
               </div>
             </div>
@@ -242,7 +242,7 @@ export default async function Landing() {
         <section className="khata text-[#fff6ec]">
           <div className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-6 px-5 py-14 sm:px-8 sm:py-16">
             <h2 className="display text-[36px] leading-tight sm:text-[52px]">No more surprises.</h2>
-            <Link href="/signup" className={`${LINK} h-12 bg-[#fff6ec] px-6 text-[15px] text-[#7c1018] hover:bg-white`}>Check my business</Link>
+            <Link href="/try" className={`${LINK} h-12 bg-[#fff6ec] px-6 text-[15px] text-[#7c1018] hover:bg-white`}>Try it now</Link>
           </div>
         </section>
       </main>

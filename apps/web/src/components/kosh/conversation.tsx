@@ -14,6 +14,7 @@ import { fmtDate, titleCase } from "@/lib/format";
 import { koshApi, type KoshAnswer, type KoshCard } from "@/lib/kosh";
 import { useSession } from "@/lib/session";
 import { ReportLink } from "@/components/report/problem";
+import { OutOfCredits } from "@/components/shell/my-credits";
 import { chatText, SWITCHED_OFF } from "@/lib/report";
 import { useKosh, type Message } from "./kosh-context";
 
@@ -324,6 +325,7 @@ export function KoshConversation({ className, autoFocus = false }: { className?:
       </div>
       <div className="border-t border-line px-4 pb-3.5 pt-3 sm:px-5">
         {session?.ai_off && <p role="status" className="mb-2 rounded-[10px] border border-warn/30 bg-warn-soft px-3 py-2 text-[12.5px] text-ink-2">{SWITCHED_OFF} You can still type simple entries.</p>}
+        <OutOfCredits />
         {kosh.queued > 0 && <p className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-warn"><CloudOff className="h-3 w-3" /> {kosh.queued} waiting to sync</p>}
         <Composer autoFocus={autoFocus} />
       </div>

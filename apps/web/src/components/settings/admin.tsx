@@ -3,6 +3,8 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
+import { PeopleCredits, WelcomeCredits } from "@/components/settings/people-credits";
+import { SarvamBalance } from "@/components/shell/sarvam-credits";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader, EmptyState } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm";
@@ -13,7 +15,7 @@ import { api, errorMessage } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
 import { useSession } from "@/lib/session";
 
-interface Admin { has_sarvam: boolean; sarvam_on: boolean; open_reports: number }
+interface Admin { has_sarvam: boolean; sarvam_on: boolean; open_reports: number; asking: number }
 interface Reported {
   id: number; source: "error" | "mira" | "page" | "other" | "server"; shown: string; said: string | null; note: string | null; page: string | null; code: string | null;
   request_id: string | null; browser: string | null; reporter_name: string | null; reporter_email: string | null; workspace_name: string | null; status: "open" | "fixed"; created_at: string;
@@ -58,6 +60,9 @@ export function AdminTab() {
           </Card>
         )}
       </DataState>
+      <SarvamBalance />
+      <PeopleCredits asking={admin.data?.asking ?? 0} />
+      <WelcomeCredits />
       <Reports open={admin.data?.open_reports ?? 0} />
       <ConfirmDialog open={asking} onOpenChange={(next) => { setAsking(next); flip.reset(); }} title="Switch Sarvam off for everyone?" confirmLabel="Switch off" busy={flip.isPending}
         error={flip.error ? errorMessage(flip.error) : null} onConfirm={() => flip.mutate(false)}>
