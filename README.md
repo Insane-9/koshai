@@ -30,7 +30,7 @@ salary weeks before it is due, and helps you get late customers to pay. In 11 In
 3. Press **View entry**. It is in the ledger, sealed to the entry before it.
 4. Ask **“Who is late to pay me?”**, then open **Cash plan** to see the day money runs short and who to ask for it.
 
-Every visitor starts with 50 AI credits. If they run out, press **Ask for more credits**.
+Every visitor starts with a few AI credits, enough for many questions. If they run out, press **Ask for more credits**.
 
 | | |
 |---|---|
@@ -38,7 +38,7 @@ Every visitor starts with 50 AI credits. If they run out, press **Ask for more c
 | **The problem** | Tax dates, bills and late customers sit in different places, so trouble shows up when it is too late |
 | **What is different** | It looks ahead, not back: what is due, whether your money lasts, and a link that gets a payment date from a late customer |
 | **Why you can trust it** | AI listens, reads and suggests. Plain code does every sum. Nothing is recorded until you say yes |
-| **Where it stands** | Live, open to try without an account, code public here, 1,820 backend tests. Tax rules on file are marked unverified until a CA checks them |
+| **Where it stands** | Live, open to try without an account, code public here, 1,821 backend tests. Tax rules on file are marked unverified until a CA checks them |
 
 **Jump to:** [Try it](#-try-it-in-one-minute-no-account) · [What is new](#-what-is-new) · [A day with KoshAI](#-a-day-with-koshai) · [Watch the films](#-watch-the-films) · [Built on Sarvam](#-built-on-sarvam-ai) · [Trust and limits](#-trust-and-limits) · [Run it yourself](#-quick-start-no-docker)
 
@@ -53,7 +53,7 @@ Every visitor starts with 50 AI credits. If they run out, press **Ask for more c
 | My credits went down just from clicking around | The number at the top was the whole server's balance. **Each person now has their own credits** and can see what used them. Opening pages is free |
 | A new workspace said 11 filings were overdue | Dates from before you joined now say **“Before you joined”**, not “Overdue” |
 
-**Credits, start to finish.** A new account gets 10, a demo visitor 50. One credit is about one rupee of Sarvam cost, estimated from Sarvam's prices and taken off
+**Credits, start to finish.** A new account gets 10 and a demo visitor 5, amounts the admin can change at any time. One credit is about one rupee of Sarvam cost, estimated from Sarvam's prices and taken off
 after each call. At zero, Mira says so and typed entries keep working. **Ask for more** opens a window for the admin in the app and sends them an email. When the admin adds
 credits, a person with an account gets an email too.
 
@@ -274,7 +274,7 @@ Emails such as invitations and signing links are printed to the API's console in
 
 ## ✅ Checks
 
-Status on 28 Dec 2026: 1,820 backend tests and 153 web tests pass; ruff, type-check, lint and the production build are clean.
+Status on 28 Dec 2026: 1,821 backend tests and 153 web tests pass; ruff, type-check, lint and the production build are clean.
 Every browser suite passes except `live.mjs`, which spends credits and was not re-run. `talk_live.mjs`, a real voice agent call, passes.
 
 <details>

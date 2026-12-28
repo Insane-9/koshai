@@ -70,6 +70,18 @@ async def test_ready_ones_are_used_first_and_old_ones_are_closed(world, containe
     assert (await guest.get("/auth/session")).status_code == 401
 
 
+async def test_a_new_starting_amount_counts_for_ones_already_waiting(world, container) -> None:
+    await service.make(container)       # waiting, with the amount of this moment
+    try:
+        async with container.db.system() as tx:
+            await tx.execute("SELECT app.ai_welcome_set(10000000, 5000000, 150000000)")
+        guest = await _visitor(world)
+        assert (await guest.ok("get", "/auth/session"))["credits_left_micro"] == 5_000_000
+    finally:
+        async with container.db.system() as tx:
+            await tx.execute("SELECT app.ai_welcome_set(10000000, 50000000, 150000000)")
+
+
 async def test_a_real_account_never_gets_in_this_way(world, container) -> None:
     import pytest
 
