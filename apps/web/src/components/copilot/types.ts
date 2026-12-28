@@ -52,7 +52,8 @@ export interface CalendarItem {
   note: string;
   applicability: "applies" | "to_confirm";
   reasons: string[];
-  status: "overdue" | "upcoming" | "completed";
+  /** "earlier": the date passed before this workspace existed. */
+  status: "overdue" | "earlier" | "upcoming" | "completed";
   completion: Completion | null;
   citation: RuleCitation;
 }

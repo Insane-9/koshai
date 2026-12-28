@@ -383,6 +383,7 @@ async def calendar(tx: Tx, *, as_of: date, entity_id: uuid.UUID | None, horizon_
     if overrides:
         facts = replace(facts, **overrides)
     rules = await load_rules(tx, facts.state)
+    joined = await tx.fetch_val("SELECT (created_at AT TIME ZONE 'Asia/Kolkata')::date FROM organizations WHERE id = app.current_org()")
     done = {r["occurrence_key"]: r for r in await tx.fetch_all(
         "SELECT occurrence_key, completed_on, reference, evidence_note FROM compliance_completions "
         "WHERE org_id = app.current_org()")}
@@ -411,7 +412,8 @@ async def calendar(tx: Tx, *, as_of: date, entity_id: uuid.UUID | None, horizon_
                 continue
             occurrence_key = f"{key}:{code}"
             completion = done.get(occurrence_key)
-            state = "completed" if completion else ("overdue" if due < as_of else "upcoming")
+            # A date that passed before this workspace existed was never ours to track: it may well have been filed.
+            state = "completed" if completion else "upcoming" if due >= as_of else "overdue" if due >= joined else "earlier"
             if state == "completed" and due < as_of:
                 continue
             note = rule.params.get("basis") or ""

@@ -214,5 +214,6 @@ function CompleteForm({ item, onDone }: { item: CalendarItem; onDone: () => void
 export function StatusPill({ item }: { item: CalendarItem }) {
   if (item.status === "completed") return <Badge tone="pos">Filed {item.completion ? fmtDate(item.completion.completed_on) : ""}</Badge>;
   if (item.status === "overdue") return <Badge tone="neg">Overdue</Badge>;
+  if (item.status === "earlier") return <Badge tone="neutral">Before you joined</Badge>;
   return <Badge tone="neutral">Upcoming</Badge>;
 }
