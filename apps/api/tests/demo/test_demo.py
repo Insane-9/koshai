@@ -22,7 +22,7 @@ async def test_a_visitor_gets_a_living_business(world, container) -> None:
     print(f"made in {time.perf_counter() - started:.1f} s")
     me = await guest.ok("get", "/auth/session")
     assert me["is_demo"] and not me["is_operator"] and me["email_verified"] and not me["remind_second_lock"]
-    assert me["workspace"]["name"] == "Filter & Bloom Coffee" and me["credits_left_micro"] == 50_000_000
+    assert me["workspace"]["name"] == "Filter & Bloom Coffee" and me["credits_left_micro"] == 5_000_000
     late = (await guest.ok("get", "/commerce/invoices"))["items"]
     assert {i["customer_name"] for i in late if i["outstanding_minor"]} == {"Meridian Cafés", "Lotus Stays"}, late
     assert next(i for i in late if i["customer_name"] == "Meridian Cafés")["outstanding_minor"] == 42_000_000
@@ -74,12 +74,12 @@ async def test_a_new_starting_amount_counts_for_ones_already_waiting(world, cont
     await service.make(container)       # waiting, with the amount of this moment
     try:
         async with container.db.system() as tx:
-            await tx.execute("SELECT app.ai_welcome_set(10000000, 5000000, 150000000)")
+            await tx.execute("SELECT app.ai_welcome_set(10000000, 8000000, 50000000)")
         guest = await _visitor(world)
-        assert (await guest.ok("get", "/auth/session"))["credits_left_micro"] == 5_000_000
+        assert (await guest.ok("get", "/auth/session"))["credits_left_micro"] == 8_000_000
     finally:
         async with container.db.system() as tx:
-            await tx.execute("SELECT app.ai_welcome_set(10000000, 50000000, 150000000)")
+            await tx.execute("SELECT app.ai_welcome_set(10000000, 5000000, 50000000)")
 
 
 async def test_a_real_account_never_gets_in_this_way(world, container) -> None:

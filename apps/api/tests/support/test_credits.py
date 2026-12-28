@@ -89,7 +89,7 @@ async def test_a_demo_visitor_can_ask_and_gets_no_mail(world, monkeypatch) -> No
     assert [m.to for m in mail.outbox] == [boss.email] and "demo visitor" in mail.outbox[0].subject
     await boss.ok("put", f"/support/admin/people/{guest.user_id}/credits", {"add_micro": 20 * MICRO})
     assert len(mail.outbox) == 1
-    assert (await guest.ok("get", "/support/credits"))["left_micro"] == 70 * MICRO
+    assert (await guest.ok("get", "/support/credits"))["left_micro"] == 25 * MICRO
 
 
 async def test_demo_visitors_share_a_daily_amount(world, container) -> None:
@@ -98,11 +98,11 @@ async def test_demo_visitors_share_a_daily_amount(world, container) -> None:
     await guest.refresh_session()
     async with container.db.system() as tx:
         await tx.execute("SELECT app.ai_credit_spend(%(u)s, 'chat', 4000000)", {"u": guest.user_id})
-        await tx.execute("SELECT app.ai_welcome_set(10000000, 50000000, 5000000)")
+        await tx.execute("SELECT app.ai_welcome_set(10000000, 5000000, 4500000)")
         try:
-            assert await tx.fetch_val("SELECT app.ai_credit_left(%(u)s)", {"u": guest.user_id}) <= 1_000_000
+            assert await tx.fetch_val("SELECT app.ai_credit_left(%(u)s)", {"u": guest.user_id}) <= 500_000
         finally:
-            await tx.execute("SELECT app.ai_welcome_set(10000000, 50000000, 150000000)")
+            await tx.execute("SELECT app.ai_welcome_set(10000000, 5000000, 50000000)")
 
 
 async def test_only_the_operator_sees_people_and_sets_credits(world, monkeypatch) -> None:
@@ -115,7 +115,7 @@ async def test_only_the_operator_sees_people_and_sets_credits(world, monkeypatch
     assert (await boss.put(f"/support/admin/people/{other.user_id}/credits", {})).status_code == 422
     found = await boss.ok("get", "/support/admin/people", params={"find": other.email[:20]})
     assert [f["email"] for f in found["items"]] == [other.email]
-    amounts = {"account_micro": 12 * MICRO, "demo_micro": 50 * MICRO, "demo_day_micro": 150 * MICRO}
+    amounts = {"account_micro": 12 * MICRO, "demo_micro": 5 * MICRO, "demo_day_micro": 50 * MICRO}
     try:
         assert await boss.ok("put", "/support/admin/welcome-credits", amounts) == amounts
         late = await world.founder()
