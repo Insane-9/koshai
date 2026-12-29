@@ -9,12 +9,13 @@ export function CardHeader({
   title, description, action, className,
 }: { title: ReactNode; description?: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <div className={cn("flex items-start justify-between gap-4 px-5 pt-4 pb-3", className)}>
-      <div className="min-w-0">
+    <div className={cn("flex flex-wrap items-start justify-between gap-x-4 gap-y-3 px-5 pt-4 pb-3", className)}>
+      {/* The text keeps a readable width; an action too wide to sit beside it goes below. */}
+      <div className="min-w-0 flex-1 basis-32">
         <h3 className="truncate text-[15px] font-semibold tracking-tight text-ink">{title}</h3>
         {description && <p className="mt-0.5 text-[13px] text-ink-3">{description}</p>}
       </div>
-      {action && <div className="shrink-0">{action}</div>}
+      {action && <div className="max-w-full shrink-0">{action}</div>}
     </div>
   );
 }
